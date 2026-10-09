@@ -1,0 +1,158 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { loadState, saveState } from './lib/storage'
+import { nanoId } from './lib/tools'
+import { DEFAULT_ENDPOINT, DEFAULT_SYSTEM_PROMPT } from './lib/ollama'
+
+/** Keeps the persisted transcript from growing without bound. */
+export const MAX_HISTORY = 80
+
+export const SCHEMA_VERSION = 1
+
+export const defaultState = () => ({
+  version: SCHEMA_VERSION,
+  settings: {
+    theme: 'obsidian',
+    displayName: 'DV',
+    focusMode: true,
+    faDigits: true,
+    autoProbePorts: true,
+    pomodoro: { focus: 25, short: 5, long: 15 },
+  },
+  tasks: [
+    { id: nanoId(), text: 'بررسی پول‌ریکوئست‌های گیت‌هاب', done: true },
+    { id: nanoId(), text: 'اعتبارسنجی payload ساختار JSON', done: true },
+    { id: nanoId(), text: 'بهینه‌سازی تایپ‌های TypeScript', done: false },
+    { id: nanoId(), text: 'بررسی لایه‌بندی در مرورگر Firefox', done: false },
+  ],
+  ports: [
+    { id: nanoId(), label: 'Next.js Client', url: 'http://localhost:3000', accent: 'emerald' },
+    { id: nanoId(), label: 'FastAPI Swagger', url: 'http://localhost:8000/docs', accent: 'cyan' },
+    { id: nanoId(), label: 'PostgreSQL Adminer', url: 'http://localhost:8080', accent: 'blue' },
+    { id: nanoId(), label: 'Supabase Studio', url: 'http://localhost:54323', accent: 'emerald' },
+  ],
+  columns: [
+    {
+      id: nanoId(),
+      title: 'علاقه‌مندی‌های روزانه',
+      accent: 'amber',
+      items: [
+        { id: nanoId(), title: 'Stack Overflow', url: 'https://stackoverflow.com' },
+        { id: nanoId(), title: 'MDN Web Docs', url: 'https://developer.mozilla.org' },
+        { id: nanoId(), title: 'Bundlephobia', url: 'https://bundlephobia.com' },
+      ],
+    },
+    {
+      id: nanoId(),
+      title: 'سرویس‌های ابری',
+      accent: 'cyan',
+      items: [
+        { id: nanoId(), title: 'Vercel Deployments', url: 'https://vercel.com/dashboard' },
+        { id: nanoId(), title: 'Supabase Cloud', url: 'https://supabase.com/dashboard' },
+        { id: nanoId(), title: 'Linear Tasks', url: 'https://linear.app' },
+      ],
+    },
+    {
+      id: nanoId(),
+      title: 'مستندات و مراجع',
+      accent: 'purple',
+      items: [
+        { id: nanoId(), title: 'React Docs', url: 'https://react.dev' },
+        { id: nanoId(), title: 'Tailwind CSS', url: 'https://tailwindcss.com/docs' },
+      ],
+    },
+  ],
+  scratch: {
+    json: JSON.stringify(
+      {
+        workspace: 'DevTab Studio',
+        developer: 'Frontend Engineer',
+        activeSessions: [
+          { port: 3000, project: 'Next.js App', status: 'running' },
+          { port: 8000, project: 'Python API', status: 'idle' },
+        ],
+        preferences: { offlineMode: true, theme: 'nordic-obsidian' },
+      },
+      null,
+      2,
+    ),
+    notes: '',
+  },
+  stats: { pomodoroSessions: 0, focusMinutes: 0, lastSessionAt: null },
+  ollama: {
+    endpoint: DEFAULT_ENDPOINT,
+    model: '',
+    systemPrompt: DEFAULT_SYSTEM_PROMPT,
+    showThinking: true,
+    showEvents: false,
+    temperature: 0.3,
+    history: [],
+  },
+})
+
+/** Fills in anything a backup or an older install is missing. */
+export function mergeState(incoming) {
+  const base = defaultState()
+  if (!incoming || typeof incoming !== 'object') return base
+  return {
+    ...base,
+    ...incoming,
+    version: SCHEMA_VERSION,
+    settings: { ...base.settings, ...incoming.settings, pomodoro: { ...base.settings.pomodoro, ...incoming.settings?.pomodoro } },
+    scratch: { ...base.scratch, ...incoming.scratch },
+    stats: { ...base.stats, ...incoming.stats },
+    ollama: {
+      ...base.ollama,
+      ...incoming.ollama,
+      history: Array.isArray(incoming.ollama?.history)
+        ? incoming.ollama.history.slice(-MAX_HISTORY)
+        : [],
+    },
+    tasks: Array.isArray(incoming.tasks) ? incoming.tasks : base.tasks,
+    ports: Array.isArray(incoming.ports) ? incoming.ports : base.ports,
+    columns: Array.isArray(incoming.columns) ? incoming.columns : base.columns,
+  }
+}
+
+const StoreContext = createContext(null)
+
+export function StoreProvider({ children }) {
+  const [state, setState] = useState(null)
+  const saveTimer = useRef(null)
+
+  useEffect(() => {
+    loadState().then((saved) => setState(saved ? mergeState(saved) : defaultState()))
+  }, [])
+
+  // Debounced write-back: typing in the JSON editor shouldn't hammer storage.
+  useEffect(() => {
+    if (!state) return
+    clearTimeout(saveTimer.current)
+    saveTimer.current = setTimeout(() => saveState(state), 250)
+    return () => clearTimeout(saveTimer.current)
+  }, [state])
+
+  const update = useCallback((patch) => {
+    setState((prev) => (typeof patch === 'function' ? patch(prev) : { ...prev, ...patch }))
+  }, [])
+
+  const setSettings = useCallback(
+    (patch) => update((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } })),
+    [update],
+  )
+
+  const replaceAll = useCallback((next) => setState(mergeState(next)), [])
+
+  if (!state) return null
+
+  return (
+    <StoreContext.Provider value={{ state, update, setSettings, replaceAll }}>
+      {children}
+    </StoreContext.Provider>
+  )
+}
+
+export const useStore = () => {
+  const ctx = useContext(StoreContext)
+  if (!ctx) throw new Error('useStore must be used inside <StoreProvider>')
+  return ctx
+}
