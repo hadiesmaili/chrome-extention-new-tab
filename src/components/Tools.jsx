@@ -1,0 +1,550 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useStore } from '../store'
+import { Button, Card, CardHead, Field, Icons, Select, useToast } from './ui'
+import { toFa } from '../lib/datetime'
+import {
+  copyToClipboard,
+  countWords,
+  decodeBase64,
+  decodeJwt,
+  encodeBase64,
+  formatJson,
+  generateLorem,
+  jsonStats,
+  minifyJson,
+  randomPassword,
+  sha256,
+  uuidV4,
+} from '../lib/tools'
+
+const num = (v, fa) => (fa ? toFa(v) : String(v))
+
+/* ------------------------------------------------------------ JSON tool -- */
+
+function JsonTool() {
+  const { state, update } = useStore()
+  const toast = useToast()
+  const fa = state.settings.faDigits
+  const text = state.scratch.json
+  const [feedback, setFeedback] = useState(null)
+  const [indent, setIndent] = useState(2)
+
+  const setText = (value) =>
+    update((prev) => ({ ...prev, scratch: { ...prev.scratch, json: value } }))
+
+  const parsed = useMemo(() => {
+    if (!text.trim()) return { ok: null }
+    try {
+      return { ok: true, value: JSON.parse(text) }
+    } catch (err) {
+      return { ok: false, error: err.message }
+    }
+  }, [text])
+
+  const run = (fn, successMsg) => {
+    const started = performance.now()
+    try {
+      setText(fn(text))
+      const stats = jsonStats(JSON.parse(text))
+      setFeedback({
+        ok: true,
+        message: `${successMsg} — ${num(stats.keys, fa)} کلید، عمق ${num(stats.depth, fa)}`,
+        ms: Math.round(performance.now() - started),
+      })
+    } catch (err) {
+      setFeedback({ ok: false, message: err.message, ms: Math.round(performance.now() - started) })
+    }
+  }
+
+  const status = parsed.ok === null ? 'خالی' : parsed.ok ? 'معتبر' : 'خطای سینتکس'
+
+  return (
+    <Card className="p-5 sm:p-6 space-y-4">
+      <CardHead
+        icon="{ }"
+        title="فرمتور و اعتبارسنجی JSON"
+        subtitle="زیباسازی ایندنت، فشرده‌سازی و بررسی سینتکس"
+        aside={
+          <div className="flex items-center gap-2 shrink-0">
+            <span
+              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                parsed.ok === false
+                  ? 'bg-rose-500/20 text-danger'
+                  : 'bg-emerald-500/20 text-brand'
+              }`}
+            >
+              {status}
+            </span>
+            <span className="text-[11px] text-fgMuted font-mono hidden sm:inline">
+              {num(text.length, fa)} کاراکتر
+            </span>
+          </div>
+        }
+      />
+
+      <div className="flex items-center justify-between gap-2 bg-canvas p-2 rounded-2xl border border-borderDark flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Button
+            variant="primary"
+            className="px-3 py-1.5"
+            onClick={() => run((t) => formatJson(t, indent), 'زیباسازی شد')}
+          >
+            زیباسازی
+          </Button>
+          <Button className="px-3 py-1.5" onClick={() => run(minifyJson, 'فشرده شد')}>
+            فشرده‌سازی
+          </Button>
+          <Button
+            className="px-3 py-1.5"
+            onClick={() =>
+              run((t) => {
+                JSON.parse(t)
+                return t
+              }, 'سینتکس درست است')
+            }
+          >
+            بررسی سینتکس
+          </Button>
+          <select
+            value={indent}
+            onChange={(e) => setIndent(Number(e.target.value))}
+            className="bg-surface border border-borderDark rounded-xl text-[11px] text-fgBody px-2 py-1.5"
+            title="اندازه ایندنت"
+          >
+            <option value={2}>۲ فاصله</option>
+            <option value={4}>۴ فاصله</option>
+          </select>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Button
+            className="px-3 py-1.5"
+            onClick={async () => {
+              await copyToClipboard(text)
+              toast('متن JSON کپی شد')
+            }}
+          >
+            <Icons.copy className="w-3.5 h-3.5" />
+            کپی
+          </Button>
+          <button
+            type="button"
+            onClick={() => {
+              setText('')
+              setFeedback(null)
+            }}
+            className="text-fgMuted hover:text-danger p-1.5 rounded-lg transition"
+            title="پاک‌سازی"
+          >
+            <Icons.trash className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      <div className="relative bg-canvas border border-borderDark rounded-2xl overflow-hidden focus-within:border-emerald-500/70 transition">
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          spellCheck={false}
+          dir="ltr"
+          className="w-full h-64 bg-transparent text-fgBody code-font text-xs p-4 focus:outline-none border-0 resize-y leading-relaxed"
+        />
+      </div>
+
+      <div
+        className={`text-xs px-3.5 py-2 rounded-xl flex items-center justify-between gap-3 border ${
+          feedback?.ok === false || parsed.ok === false
+            ? 'text-danger bg-rose-500/10 border-rose-500/20'
+            : 'text-brand bg-emerald-500/10 border-emerald-500/20'
+        }`}
+      >
+        <span className="min-w-0 truncate">
+          {feedback
+            ? `${feedback.ok ? '✓' : '✕'} ${feedback.message}`
+            : parsed.ok === false
+              ? `✕ ${parsed.error}`
+              : '✓ آماده — ورودی را بچسبانید یا ویرایش کنید.'}
+        </span>
+        <span className="text-[10px] text-fgMuted font-mono shrink-0">
+          {feedback ? `${feedback.ms}ms` : ''}
+        </span>
+      </div>
+    </Card>
+  )
+}
+
+/* ----------------------------------------------------------- lorem tool -- */
+
+function LoremTool() {
+  const { state } = useStore()
+  const toast = useToast()
+  const fa = state.settings.faDigits
+  const [lang, setLang] = useState('fa')
+  const [paragraphs, setParagraphs] = useState(2)
+  const [length, setLength] = useState('medium')
+  const [text, setText] = useState('')
+
+  useEffect(() => {
+    setText(generateLorem({ lang, paragraphs, length }))
+  }, [lang, paragraphs, length])
+
+  return (
+    <Card className="p-5 sm:p-6 space-y-4">
+      <CardHead
+        icon="¶"
+        title="تولید متن لورم ایپسوم"
+        aside={
+          <div className="flex items-center bg-canvas p-1 rounded-xl border border-borderDark text-xs shrink-0">
+            {[
+              ['fa', 'فارسی'],
+              ['en', 'Latin'],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setLang(key)}
+                className={`px-2.5 py-1 rounded-lg transition ${
+                  lang === key
+                    ? 'bg-emerald-500 text-slate-950 font-bold'
+                    : 'text-fgMuted hover:text-fg'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="تعداد پاراگراف">
+          <Select value={paragraphs} onChange={(e) => setParagraphs(Number(e.target.value))}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                {num(n, fa)} پاراگراف
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="طول متن">
+          <Select value={length} onChange={(e) => setLength(e.target.value)}>
+            <option value="short">کوتاه</option>
+            <option value="medium">متوسط</option>
+            <option value="long">طولانی</option>
+          </Select>
+        </Field>
+      </div>
+
+      <div className="bg-canvas border border-borderDark rounded-2xl p-3.5 space-y-2">
+        <div className="flex items-center justify-between text-[11px] text-fgMuted">
+          <span>
+            {num(paragraphs, fa)} پاراگراف • {num(countWords(text), fa)} کلمه
+          </span>
+          <button
+            type="button"
+            className="text-brand hover:text-brandSoft font-medium text-xs"
+            onClick={async () => {
+              await copyToClipboard(text)
+              toast('متن کپی شد')
+            }}
+          >
+            کپی متن
+          </button>
+        </div>
+        <div
+          dir={lang === 'fa' ? 'rtl' : 'ltr'}
+          className="text-xs text-fgBody leading-relaxed max-h-36 overflow-y-auto whitespace-pre-line"
+        >
+          {text}
+        </div>
+      </div>
+
+      <Button
+        className="w-full py-2"
+        onClick={() => setText(generateLorem({ lang, paragraphs, length }))}
+      >
+        <Icons.refresh className="w-3.5 h-3.5" />
+        تولید مجدد متن
+      </Button>
+    </Card>
+  )
+}
+
+/* ----------------------------------------------------------- micro tools -- */
+
+function MicroTools() {
+  const toast = useToast()
+  const [uuid, setUuid] = useState(uuidV4)
+  const [epoch, setEpoch] = useState(() => Math.floor(Date.now() / 1000))
+
+  useEffect(() => {
+    const id = setInterval(() => setEpoch(Math.floor(Date.now() / 1000)), 1000)
+    return () => clearInterval(id)
+  }, [])
+
+  const copy = async (value, label) => {
+    await copyToClipboard(value)
+    toast(`${label} کپی شد`)
+  }
+
+  return (
+    <Card className="p-5 sm:p-6 space-y-3">
+      <CardHead
+        title="ابزارهای تک‌کلیکی"
+        aside={<span className="text-[11px] text-fgMuted font-mono shrink-0">Client-side</span>}
+      />
+
+      <Row label="شناسه تصادفی UUID v4" value={uuid}>
+        <IconBtn onClick={() => setUuid(uuidV4())} title="تولید مجدد">
+          <Icons.refresh className="w-3.5 h-3.5" />
+        </IconBtn>
+        <SmallBtn onClick={() => copy(uuid, 'UUID')}>کپی</SmallBtn>
+      </Row>
+
+      <Row label="تایم‌استمپ زنده (Epoch)" value={String(epoch)} valueClass="text-warn">
+        <SmallBtn onClick={() => copy(String(epoch), 'تایم‌استمپ')}>کپی</SmallBtn>
+      </Row>
+
+      <PasswordRow onCopy={copy} />
+    </Card>
+  )
+}
+
+const Row = ({ label, value, valueClass = 'text-fgBody', children }) => (
+  <div className="bg-canvas p-3 rounded-2xl border border-borderDark flex items-center justify-between gap-2">
+    <div className="min-w-0">
+      <span className="block text-[11px] text-fgMuted">{label}</span>
+      <span
+        dir="ltr"
+        className={`block font-mono text-xs font-semibold select-all truncate ${valueClass}`}
+      >
+        {value}
+      </span>
+    </div>
+    <div className="flex items-center gap-1.5 shrink-0">{children}</div>
+  </div>
+)
+
+const IconBtn = ({ children, ...rest }) => (
+  <button
+    type="button"
+    className="p-1.5 rounded-lg bg-elevated text-fgBody hover:text-brand transition"
+    {...rest}
+  >
+    {children}
+  </button>
+)
+
+const SmallBtn = ({ children, ...rest }) => (
+  <button
+    type="button"
+    className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-brand text-xs font-semibold hover:bg-emerald-500/20 transition"
+    {...rest}
+  >
+    {children}
+  </button>
+)
+
+function PasswordRow({ onCopy }) {
+  const [pw, setPw] = useState(() => randomPassword(20))
+  return (
+    <Row label="رمز عبور تصادفی امن" value={pw}>
+      <IconBtn onClick={() => setPw(randomPassword(20))} title="تولید مجدد">
+        <Icons.refresh className="w-3.5 h-3.5" />
+      </IconBtn>
+      <SmallBtn onClick={() => onCopy(pw, 'رمز عبور')}>کپی</SmallBtn>
+    </Row>
+  )
+}
+
+/* ---------------------------------------------------------- transformer -- */
+
+const MODES = [
+  { key: 'base64-encode', label: 'Base64 رمزگذاری' },
+  { key: 'base64-decode', label: 'Base64 رمزگشایی' },
+  { key: 'url-encode', label: 'URL Encode' },
+  { key: 'url-decode', label: 'URL Decode' },
+  { key: 'sha256', label: 'هش SHA-256' },
+  { key: 'jwt', label: 'رمزگشایی JWT' },
+]
+
+function Transformer() {
+  const toast = useToast()
+  const [mode, setMode] = useState('base64-encode')
+  const [input, setInput] = useState('DevTab Client')
+  const [output, setOutput] = useState('')
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    let cancelled = false
+    const compute = async () => {
+      try {
+        let result
+        switch (mode) {
+          case 'base64-encode':
+            result = encodeBase64(input)
+            break
+          case 'base64-decode':
+            result = decodeBase64(input)
+            break
+          case 'url-encode':
+            result = encodeURIComponent(input)
+            break
+          case 'url-decode':
+            result = decodeURIComponent(input)
+            break
+          case 'sha256':
+            result = await sha256(input)
+            break
+          case 'jwt':
+            result = JSON.stringify(decodeJwt(input), null, 2)
+            break
+          default:
+            result = ''
+        }
+        if (!cancelled) {
+          setOutput(result)
+          setError(null)
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setOutput('')
+          setError(err.message)
+        }
+      }
+    }
+    compute()
+    return () => {
+      cancelled = true
+    }
+  }, [mode, input])
+
+  return (
+    <Card className="p-5 sm:p-6 space-y-4">
+      <CardHead
+        icon="⇄"
+        title="مبدل متن و رمزنگاری"
+        subtitle="Base64، URL، SHA-256 و بازگشایی JWT — همگی در مرورگر"
+      />
+
+      <div className="flex flex-wrap gap-1.5">
+        {MODES.map((m) => (
+          <button
+            key={m.key}
+            type="button"
+            onClick={() => setMode(m.key)}
+            className={`px-3 py-1.5 rounded-xl text-xs transition border ${
+              mode === m.key
+                ? 'bg-emerald-500 text-slate-950 font-bold border-emerald-500'
+                : 'bg-canvas text-fgBody border-borderDark hover:bg-elevated'
+            }`}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <Field label="ورودی">
+          <textarea
+            dir="ltr"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            spellCheck={false}
+            className="w-full h-32 bg-canvas border border-borderDark rounded-2xl code-font text-xs p-3 text-fgBody focus:outline-none focus:border-emerald-500 resize-y"
+          />
+        </Field>
+        <Field label="خروجی">
+          <div className="relative">
+            <textarea
+              dir="ltr"
+              readOnly
+              value={error ? '' : output}
+              className="w-full h-32 bg-canvas border border-borderDark rounded-2xl code-font text-xs p-3 text-brandSoft focus:outline-none resize-y"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                await copyToClipboard(output)
+                toast('خروجی کپی شد')
+              }}
+              disabled={!output}
+              className="absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-elevated text-xs text-fgBody hover:text-brand transition disabled:opacity-40"
+            >
+              کپی
+            </button>
+          </div>
+        </Field>
+      </div>
+
+      {error && (
+        <p className="text-xs text-danger bg-rose-500/10 border border-rose-500/20 px-3.5 py-2 rounded-xl">
+          ✕ {error}
+        </p>
+      )}
+    </Card>
+  )
+}
+
+/* ------------------------------------------------------------------ tab -- */
+
+export default function Tools() {
+  const { update } = useStore()
+  const toast = useToast()
+
+  const loadSample = () => {
+    update((prev) => ({
+      ...prev,
+      scratch: {
+        ...prev.scratch,
+        json: JSON.stringify(
+          {
+            status: 200,
+            api: '/v2/workspace/pulse',
+            services: ['postgres', 'redis', 'nextjs'],
+            healthy: true,
+            meta: { requestId: uuidV4(), tookMs: 12 },
+          },
+          null,
+          2,
+        ),
+      },
+    }))
+    toast('نمونه تستی بارگذاری شد')
+  }
+
+  return (
+    <div className="space-y-6 fade-in">
+      <Card className="p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs font-semibold mb-2">
+              <Icons.shield className="w-3.5 h-3.5" />
+              <span>پردازش کامل در مرورگر • ۱۰۰٪ آفلاین</span>
+            </div>
+            <h1 className="text-2xl font-extrabold text-fg">جعبه‌ابزار فوری برنامه‌نویس</h1>
+            <p className="text-xs text-fgMuted mt-1">
+              مرتب‌سازی JSON، تولید UUID و رمز، مبدل Base64/JWT و لورم ایپسوم — بدون ارسال هیچ داده‌ای
+              به سرور.
+            </p>
+          </div>
+          <Button className="shrink-0" onClick={loadSample}>
+            بارگذاری JSON تستی
+          </Button>
+        </div>
+      </Card>
+
+      {/* Two independent stacks rather than one 12-column flow: a grid row is
+          as tall as its tallest cell, which left a gap under the JSON card. */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-7 space-y-6">
+          <JsonTool />
+          <Transformer />
+        </div>
+        <div className="lg:col-span-5 space-y-6">
+          <MicroTools />
+          <LoremTool />
+        </div>
+      </div>
+    </div>
+  )
+}
