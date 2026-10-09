@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import Bookmarks from "./components/Bookmarks";
+import { ChatProvider } from "./chat";
 import Dashboard from "./components/Dashboard";
 import LocalAI from "./components/LocalAI";
 import Settings from "./components/Settings";
 import Tools from "./components/Tools";
+import Welcome from "./components/Welcome";
 import { Icons, ToastProvider, useToast } from "./components/ui";
 import { useStore } from "./store";
 
@@ -79,6 +81,7 @@ function Shell() {
 
   return (
     <div className="min-h-screen flex flex-col antialiased selection:bg-emerald-500 selection:text-white">
+      <Welcome />
       <header className="w-full px-4 sm:px-8 py-3.5 flex items-center justify-between gap-3 border-b border-borderDark/80 sticky top-0 z-40 bg-canvas/90 backdrop-blur-xl">
         <button
           type="button"
@@ -164,7 +167,10 @@ function Shell() {
 export default function App() {
   return (
     <ToastProvider>
-      <Shell />
+      {/* Above <Shell>, so switching tabs cannot unmount a running stream. */}
+      <ChatProvider>
+        <Shell />
+      </ChatProvider>
     </ToastProvider>
   );
 }
