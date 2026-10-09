@@ -13,6 +13,9 @@ export const defaultState = () => ({
   settings: {
     theme: 'obsidian',
     displayName: 'DV',
+    // Flipped by the first-run modal. A backup taken after this field existed
+    // carries its own value; one taken before it will show the intro once.
+    onboarded: false,
     focusMode: true,
     faDigits: true,
     autoProbePorts: true,
@@ -85,6 +88,8 @@ export const defaultState = () => ({
     showThinking: true,
     showEvents: false,
     temperature: 0.3,
+    // Kept only so an old install's plaintext transcript can be migrated into
+    // the encrypted vault on first load; see ChatProvider.
     history: [],
   },
 })
