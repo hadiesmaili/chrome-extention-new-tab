@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 
 /* ---------------------------------------------------------------- icons -- */
 
@@ -141,6 +142,71 @@ export const Icons = {
       <path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z" />
     </I>
   ),
+  alignRight: (p) => (
+    <I strokeWidth={2} {...p}>
+      <path d="M4 6h16M8 12h12M10 18h10" />
+    </I>
+  ),
+  alignCenter: (p) => (
+    <I strokeWidth={2} {...p}>
+      <path d="M4 6h16M6 12h12M8 18h8" />
+    </I>
+  ),
+  alignLeft: (p) => (
+    <I strokeWidth={2} {...p}>
+      <path d="M4 6h16M4 12h12M4 18h10" />
+    </I>
+  ),
+  listBullet: (p) => (
+    <I strokeWidth={2} {...p}>
+      <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+    </I>
+  ),
+  listNumber: (p) => (
+    <I strokeWidth={2} {...p}>
+      <path d="M10 6h10M10 12h10M10 18h10M4 5h1v4M4 13h2l-2 3h2" />
+    </I>
+  ),
+  eraser: (p) => (
+    <I strokeWidth={1.9} {...p}>
+      <path d="M8 20H5l-2-2a1.4 1.4 0 010-2l9-9a1.4 1.4 0 012 0l5 5a1.4 1.4 0 010 2l-6 6H8z" />
+      <path d="M8.5 11.5l5 5" />
+    </I>
+  ),
+  note: (p) => (
+    <I strokeWidth={1.8} {...p}>
+      <path d="M5 4h9l5 5v11a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z" />
+      <path d="M14 4v5h5M8 13h8M8 17h5" />
+    </I>
+  ),
+  pencil: (p) => (
+    <I strokeWidth={1.9} {...p}>
+      <path d="M4 20h4l10-10-4-4L4 16v4z" />
+      <path d="M14.5 5.5l4 4" />
+    </I>
+  ),
+  chevron: (p) => (
+    <I strokeWidth={2.2} {...p}>
+      <path d="M6 9l6 6 6-6" />
+    </I>
+  ),
+  filter: (p) => (
+    <I strokeWidth={1.9} {...p}>
+      <path d="M4 5h16l-6 7v6l-4 2v-8L4 5z" />
+    </I>
+  ),
+  tag: (p) => (
+    <I strokeWidth={1.8} {...p}>
+      <path d="M12.5 3H20a1 1 0 011 1v7.5a2 2 0 01-.6 1.4l-7 7a2 2 0 01-2.8 0l-6.5-6.5a2 2 0 010-2.8l7-7A2 2 0 0112.5 3z" />
+      <path d="M16.5 7.5h.01" />
+    </I>
+  ),
+  timer: (p) => (
+    <I strokeWidth={1.9} {...p}>
+      <circle cx="12" cy="13.5" r="8" />
+      <path d="M12 9.5v4l2.5 2M9 2h6" />
+    </I>
+  ),
 };
 
 /* ---------------------------------------------------------------- toast -- */
@@ -252,6 +318,13 @@ export const Input = ({ className = "", ...rest }) => (
   />
 );
 
+export const Textarea = ({ className = "", ...rest }) => (
+  <textarea
+    className={`w-full bg-canvas border border-borderDark text-xs text-fg rounded-xl px-3 py-2.5 leading-relaxed focus:outline-none focus:border-emerald-500 placeholder:text-fgSubtle transition resize-y ${className}`}
+    {...rest}
+  />
+);
+
 export const Select = ({ className = "", children, ...rest }) => (
   <select
     className={`w-full bg-canvas border border-borderDark rounded-xl text-xs text-fgBody px-3 py-2.5 focus:outline-none focus:border-emerald-500 ${className}`}
@@ -348,7 +421,9 @@ export const Switch = ({ checked, onChange, label, hint }) => (
 
 /* ---------------------------------------------------------------- modal -- */
 
-export function Modal({ open, title, onClose, children, footer }) {
+const MODAL_WIDTHS = { md: "max-w-md", lg: "max-w-2xl" };
+
+export function Modal({ open, title, onClose, children, footer, size = "md" }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -357,13 +432,19 @@ export function Modal({ open, title, onClose, children, footer }) {
   }, [open, onClose]);
 
   if (!open) return null;
-  return (
+  // Portalled to <body> so no ancestor can affect it — the task card that
+  // opens this dialog is itself dimmed and click-blocked by focus mode.
+  return createPortal(
     <div
       className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="glass-card rounded-3xl shadow-bento w-full max-w-md fade-in">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-borderDark/60">
+      <div
+        className={`glass-card rounded-3xl shadow-bento w-full fade-in flex flex-col max-h-[90vh] ${
+          MODAL_WIDTHS[size] ?? MODAL_WIDTHS.md
+        }`}
+      >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-borderDark/60 shrink-0">
           <h3 className="text-sm font-bold text-fg">{title}</h3>
           <button
             type="button"
@@ -374,14 +455,16 @@ export function Modal({ open, title, onClose, children, footer }) {
             <Icons.close />
           </button>
         </div>
-        <div className="px-5 py-4 space-y-3">{children}</div>
+        {/* A tall body scrolls inside the dialog so the footer stays reachable. */}
+        <div className="px-5 py-4 space-y-3 overflow-y-auto">{children}</div>
         {footer && (
-          <div className="px-5 py-4 border-t border-borderDark/60 flex items-center gap-2 justify-end">
+          <div className="px-5 py-4 border-t border-borderDark/60 flex items-center gap-2 justify-end shrink-0">
             {footer}
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
