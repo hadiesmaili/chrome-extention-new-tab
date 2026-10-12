@@ -378,7 +378,7 @@ export default function Settings() {
             <div className="space-y-3 pt-1">
               <Switch
                 label="حالت مینیمال فوکوس"
-                hint="هنگام جلسهٔ تمرکز، تایمر و یادداشت روشن می‌مانند و کارت تسک‌ها کم‌رنگ می‌شود"
+                hint="تا وقتی تایمر در حال اجراست (تمرکز یا استراحت) فقط تایمر روشن می‌ماند و کارت‌های تسک و یادداشت کم‌رنگ می‌شوند"
                 checked={s.focusMode}
                 onChange={(v) => setSettings({ focusMode: v })}
               />

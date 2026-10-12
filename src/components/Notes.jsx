@@ -246,8 +246,8 @@ export default function Notes({ className = "" }) {
   const blank = isBlankHtml(note.html);
 
   return (
-    // No `focus-dim`: this is the card you reach for mid-session to park a
-    // stray thought, so minimal mode leaves it usable alongside the timer.
+    // Whether minimal mode dims this card is the caller's call: the تمرکز tab
+    // passes `focus-dim`, so a running timer leaves only the timer itself lit.
     // A column, so the editor can take whatever height the card is given when
     // the layout around it is height-constrained (the تمرکز tab on desktop).
     <Card className={`p-6 lg:p-7 flex flex-col gap-3 ${className}`}>

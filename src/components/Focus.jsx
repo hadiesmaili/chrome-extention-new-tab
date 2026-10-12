@@ -96,14 +96,22 @@ function Pomodoro() {
   const progress = total > 0 ? ((total - left) / total) * 100 : 0;
   const current = MODES.find((m) => m.key === mode);
 
-  // Focus mode dims the rest of the page while a focus session is running.
+  // Focus mode dims the rest of the page while the timer runs — in any mode,
+  // so a break is as undisturbed as a focus session.
   useEffect(() => {
-    const on = state.settings.focusMode && running && mode === "focus";
+    const on = state.settings.focusMode && running;
     document.body.dataset.focus = on ? "on" : "off";
+    // `pointer-events: none` stops clicks but not keystrokes, so a caret left
+    // inside a dimmed card (the note editor, a task field) would keep taking
+    // input it no longer shows. Drop it; the note flushes its save on blur.
+    if (on) {
+      const el = document.activeElement;
+      if (el && el !== document.body && el.closest?.(".focus-dim")) el.blur();
+    }
     return () => {
       document.body.dataset.focus = "off";
     };
-  }, [state.settings.focusMode, running, mode]);
+  }, [state.settings.focusMode, running]);
 
   return (
     <Card className="p-6 lg:p-7 flex flex-col justify-between relative overflow-hidden z-10 shrink-0">
@@ -189,9 +197,9 @@ export default function Focus() {
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 fade-in lg:h-[calc(100vh-9rem)] lg:min-h-[34rem]">
       <div className="lg:col-span-5 flex flex-col gap-6 min-h-0">
         <Pomodoro />
-        <Notes className="flex-1 min-h-0" />
+        <Notes className="flex-1 min-h-0 focus-dim" />
       </div>
-      {/* Minimal mode (تنظیمات) dims this one; the timer and the note stay lit. */}
+      {/* Minimal mode (تنظیمات) dims both of these; only the timer stays lit. */}
       <TasksCard className="lg:col-span-7 focus-dim min-h-0" />
     </div>
   );
