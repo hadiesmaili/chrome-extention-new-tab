@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Bookmarks from "./components/Bookmarks";
 import { ChatProvider } from "./chat";
+import { TasksProvider } from "./tasks";
 import Dashboard from "./components/Dashboard";
+import Focus from "./components/Focus";
 import LocalAI from "./components/LocalAI";
 import Settings from "./components/Settings";
 import Tools from "./components/Tools";
@@ -12,49 +14,71 @@ import { useStore } from "./store";
 const TABS = [
   {
     id: "dashboard",
-    label: "داشبورد و تمرکز",
+    label: "داشبورد",
     key: "1",
     icon: Icons.grid,
     Panel: Dashboard,
   },
   {
+    id: "focus",
+    label: "تمرکز",
+    key: "2",
+    icon: Icons.timer,
+    Panel: Focus,
+  },
+  {
     id: "tools",
     label: "ابزارهای فوری",
-    key: "2",
+    key: "3",
     icon: Icons.bolt,
     Panel: Tools,
   },
   {
     id: "bookmarks",
     label: "تب‌ها و نشانک‌ها",
-    key: "3",
+    key: "4",
     icon: Icons.bookmark,
     Panel: Bookmarks,
   },
   {
     id: "localai",
     label: "هوش لوکال",
-    key: "4",
+    key: "5",
     icon: Icons.spark,
     Panel: LocalAI,
   },
   {
     id: "settings",
     label: "تنظیمات",
-    key: "5",
+    key: "6",
     icon: Icons.gear,
     Panel: Settings,
   },
 ];
 
 function Shell() {
-  const { state } = useStore();
+  const { state, setSettings } = useStore();
   const toast = useToast();
-  const [active, setActive] = useState("dashboard");
+  // Reopens on the tab last used. Validated against TABS, so a tab that was
+  // renamed or removed between versions falls back instead of blanking.
+  const [active, setActive] = useState(() =>
+    TABS.some((t) => t.id === state.settings.activeTab)
+      ? state.settings.activeTab
+      : "dashboard",
+  );
 
   useEffect(() => {
     document.documentElement.dataset.theme = state.settings.theme;
   }, [state.settings.theme]);
+
+  const go = useCallback(
+    (id) => {
+      setActive(id);
+      setSettings({ activeTab: id });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [setSettings],
+  );
 
   // Number keys jump between tabs, unless the user is typing.
   useEffect(() => {
@@ -63,19 +87,11 @@ function Shell() {
       const tag = document.activeElement?.tagName.toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;
       const hit = TABS.find((t) => t.key === e.key);
-      if (hit) {
-        setActive(hit.id);
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
+      if (hit) go(hit.id);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  const go = (id) => {
-    setActive(id);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  }, [go]);
 
   const Panel = TABS.find((t) => t.id === active).Panel;
 
@@ -99,7 +115,9 @@ function Shell() {
           </span> */}
         </button>
 
-        <nav className="flex items-center bg-surface border border-borderDark rounded-full p-1 shadow-inner text-xs sm:text-sm font-medium overflow-x-auto">
+        {/* Six tabs no longer fit with labels at `md`, so the labels appear a
+            breakpoint later and the rail scrolls below that. */}
+        <nav className="flex items-center min-w-0 bg-surface border border-borderDark rounded-full p-1 shadow-inner text-xs sm:text-sm font-medium overflow-x-auto">
           {TABS.map((t) => {
             const on = active === t.id;
             const Icon = t.icon;
@@ -115,8 +133,8 @@ function Shell() {
                     : "text-fgMuted hover:text-fg hover:bg-elevated"
                 }`}
               >
-                <Icon className="w-4 h-4" />
-                <span className="hidden md:inline">{t.label}</span>
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="hidden lg:inline">{t.label}</span>
                 {/* <kbd
                   className={`hidden xl:inline-block font-mono text-[9px] px-1 rounded ${
                     on
@@ -167,10 +185,13 @@ function Shell() {
 export default function App() {
   return (
     <ToastProvider>
-      {/* Above <Shell>, so switching tabs cannot unmount a running stream. */}
-      <ChatProvider>
-        <Shell />
-      </ChatProvider>
+      {/* Both providers sit above <Shell>: switching tabs must not unmount a
+          running stream, nor re-read the task store. */}
+      <TasksProvider>
+        <ChatProvider>
+          <Shell />
+        </ChatProvider>
+      </TasksProvider>
     </ToastProvider>
   );
 }

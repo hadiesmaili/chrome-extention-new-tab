@@ -20,13 +20,13 @@ export const defaultState = () => ({
     faDigits: true,
     autoProbePorts: true,
     pomodoro: { focus: 25, short: 5, long: 15 },
+    // Which tab the next new tab opens on; written on every tab click.
+    activeTab: 'dashboard',
   },
-  tasks: [
-    { id: nanoId(), text: 'بررسی پول‌ریکوئست‌های گیت‌هاب', done: true },
-    { id: nanoId(), text: 'اعتبارسنجی payload ساختار JSON', done: true },
-    { id: nanoId(), text: 'بهینه‌سازی تایپ‌های TypeScript', done: false },
-    { id: nanoId(), text: 'بررسی لایه‌بندی در مرورگر Firefox', done: false },
-  ],
+  // Tasks live in IndexedDB (see lib/tasksdb.js). This field is kept only so
+  // an install from before that move — or a backup taken then — can have its
+  // flat checklist migrated once, after which TasksProvider empties it.
+  tasks: [],
   ports: [
     { id: nanoId(), label: 'Next.js Client', url: 'http://localhost:3000', accent: 'emerald' },
     { id: nanoId(), label: 'FastAPI Swagger', url: 'http://localhost:8000/docs', accent: 'cyan' },
