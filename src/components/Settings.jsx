@@ -10,6 +10,8 @@ import {
   FILE_EXT,
 } from '../lib/crypto'
 import { storageBytes } from '../lib/storage'
+import { fromLegacyTasks } from '../lib/tasks'
+import { useTasks } from '../tasks'
 import {
   hasPermission,
   isExtension,
@@ -97,6 +99,10 @@ function PermissionsCard() {
 
 function BackupCard() {
   const { state, replaceAll } = useStore()
+  // Tasks are no longer part of `state`, so the envelope has to collect them
+  // from IndexedDB itself — otherwise a backup would quietly omit them.
+  const { snapshot, replaceAll: replaceTasks, tasks: taskList } = useTasks()
+  const taskCount = taskList.length
   const toast = useToast()
   const fileRef = useRef(null)
   const [exportOpen, setExportOpen] = useState(false)
@@ -115,7 +121,10 @@ function BackupCard() {
     if (password !== confirmPw) return toast('رمز عبور و تکرار آن یکسان نیستند', 'error')
     setBusy(true)
     try {
-      const file = await encryptBackup({ app: 'DevTab', version: state.version, state }, password)
+      const file = await encryptBackup(
+        { app: 'DevTab', version: state.version, state, tasks: snapshot() },
+        password,
+      )
       downloadText(backupFileName(), file)
       toast('فایل پشتیبان رمزنگاری‌شده ساخته شد')
       setExportOpen(false)
@@ -148,6 +157,19 @@ function BackupCard() {
       const payload = await decryptBackup(pendingFile.text, password)
       const incoming = payload?.state ?? payload
       replaceAll(incoming)
+
+      if (payload?.tasks) {
+        await replaceTasks(payload.tasks)
+      } else if (Array.isArray(incoming?.tasks) && incoming.tasks.length) {
+        // A backup taken before the move: a flat checklist and no taxonomies,
+        // so the labels and priorities already in this profile are kept.
+        const current = snapshot()
+        await replaceTasks({
+          tasks: fromLegacyTasks(incoming.tasks),
+          labels: current.labels,
+          priorities: current.priorities,
+        })
+      }
       toast('اطلاعات با موفقیت بازیابی شد')
       setImportOpen(false)
       setPendingFile(null)
@@ -171,8 +193,12 @@ function BackupCard() {
         عبور، فایل قابل بازگشایی نیست — حتی توسط ما.
       </p>
       <div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-        <span>حجم داده محلی</span>
+        <span>حجم تنظیمات و نشانک‌ها</span>
         <span className="text-brand">{toFa((bytes / 1024).toFixed(1))} کیلوبایت</span>
+      </div>
+      <div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+        <span>تسک‌ها در IndexedDB</span>
+        <span className="text-brand">{toFa(taskCount)} تسک</span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <Button variant="primary" onClick={() => setExportOpen(true)}>
@@ -270,6 +296,7 @@ function BackupCard() {
 
 export default function Settings() {
   const { state, setSettings, replaceAll } = useStore()
+  const { resetAll: resetTasks } = useTasks()
   const toast = useToast()
   const s = state.settings
   const [resetOpen, setResetOpen] = useState(false)
@@ -351,7 +378,7 @@ export default function Settings() {
             <div className="space-y-3 pt-1">
               <Switch
                 label="حالت مینیمال فوکوس"
-                hint="کم‌رنگ کردن بقیه کارت‌ها هنگام اجرای پومودورو"
+                hint="هنگام جلسهٔ تمرکز، تایمر و یادداشت روشن می‌مانند و کارت تسک‌ها کم‌رنگ می‌شود"
                 checked={s.focusMode}
                 onChange={(v) => setSettings({ focusMode: v })}
               />
@@ -420,13 +447,14 @@ export default function Settings() {
         {/* Hotkeys */}
         <div className="bg-canvas border border-borderDark rounded-2xl p-4 text-xs space-y-2">
           <span className="font-bold text-fgBody">کلیدهای میانبر:</span>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 pt-1">
             {[
-              ['۱', 'داشبورد و تمرکز'],
-              ['۲', 'ابزارهای فوری'],
-              ['۳', 'تب‌ها و نشانک‌ها'],
-              ['۴', 'هوش لوکال'],
-              ['۵', 'تنظیمات'],
+              ['۱', 'داشبورد'],
+              ['۲', 'تمرکز'],
+              ['۳', 'ابزارهای فوری'],
+              ['۴', 'تب‌ها و نشانک‌ها'],
+              ['۵', 'هوش لوکال'],
+              ['۶', 'تنظیمات'],
               ['Esc', 'بستن پنجره‌ها'],
             ].map(([key, label]) => (
               <div
@@ -463,8 +491,11 @@ export default function Settings() {
             <Button onClick={() => setResetOpen(false)}>انصراف</Button>
             <Button
               variant="danger"
-              onClick={() => {
+              onClick={async () => {
                 replaceAll(defaultState())
+                // chrome.storage and the task database are two stores now;
+                // half a reset would leave old tasks beside fresh settings.
+                await resetTasks()
                 setResetOpen(false)
                 toast('DevTab به حالت اولیه بازگشت')
               }}
