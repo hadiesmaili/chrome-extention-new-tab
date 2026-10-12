@@ -13,6 +13,15 @@ export function persianDate(date = new Date()) {
   return persianFmt.format(date)
 }
 
+// Day + month only ("۱۹ مهر") for due-date chips. The `-u-nu-latn` twin keeps
+// the Latin-digit setting honest, since fa-IR numbers Persian by default.
+const dayMonthFa = new Intl.DateTimeFormat('fa-IR', { day: 'numeric', month: 'long' })
+const dayMonthLatn = new Intl.DateTimeFormat('fa-IR-u-nu-latn', { day: 'numeric', month: 'long' })
+
+export function persianDayMonth(date, fa = true) {
+  return (fa ? dayMonthFa : dayMonthLatn).format(date)
+}
+
 export function timeZoneLabel() {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone
