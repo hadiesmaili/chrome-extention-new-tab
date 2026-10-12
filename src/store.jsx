@@ -64,6 +64,10 @@ export const defaultState = () => ({
       ],
     },
   ],
+  // The rich-text scratchpad under the pomodoro timer. `html` is sanitized on
+  // the way in and out (lib/richtext.js); font, size and dir are
+  // document-level settings the toolbar writes.
+  note: { html: '', font: 'sans', size: 'md', dir: 'rtl', updatedAt: null },
   scratch: {
     json: JSON.stringify(
       {
@@ -103,6 +107,7 @@ export function mergeState(incoming) {
     ...incoming,
     version: SCHEMA_VERSION,
     settings: { ...base.settings, ...incoming.settings, pomodoro: { ...base.settings.pomodoro, ...incoming.settings?.pomodoro } },
+    note: { ...base.note, ...incoming.note },
     scratch: { ...base.scratch, ...incoming.scratch },
     stats: { ...base.stats, ...incoming.stats },
     ollama: {
