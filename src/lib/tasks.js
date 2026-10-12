@@ -21,9 +21,21 @@ export const EXPORT_KIND = 'devtab-tasks'
 export const COLORS = ['emerald', 'cyan', 'blue', 'amber', 'purple', 'rose']
 
 const clampColor = (c) => (COLORS.includes(c) ? c : 'emerald')
+
+// Label and priority names only ever render as a one-line chip, so they stay
+// short. Task titles do not — see `clampTitle`.
 const clampName = (v, fallback = '') => {
   const s = String(v ?? '').trim()
   return s ? s.slice(0, 40) : fallback
+}
+
+// Task and subtask titles wrap in their row, so no length keeps the layout
+// honest and none is imposed on the user. The cap is only a storage guard
+// against a whole document pasted into the field.
+const TITLE_MAX = 2000
+const clampTitle = (v, fallback = '') => {
+  const s = String(v ?? '').trim()
+  return s ? s.slice(0, TITLE_MAX) : fallback
 }
 
 export const emptyLabel = (patch = {}) => ({
@@ -132,7 +144,7 @@ export function normalizeTask(raw) {
   return {
     id: String(raw?.id || base.id),
     // `text` is the field name the first version of the checklist used.
-    title: clampName(raw?.title ?? raw?.text, 'بدون عنوان').slice(0, 200),
+    title: clampTitle(raw?.title ?? raw?.text, 'بدون عنوان'),
     notes: String(raw?.notes ?? '').slice(0, 4000),
     status: done ? 'done' : 'open',
     priorityId: raw?.priorityId ? String(raw.priorityId) : null,
@@ -142,7 +154,7 @@ export function normalizeTask(raw) {
     subtasks: Array.isArray(raw?.subtasks)
       ? raw.subtasks.map((s) => ({
           id: String(s?.id || nanoId()),
-          title: clampName(s?.title, 'بدون عنوان').slice(0, 200),
+          title: clampTitle(s?.title, 'بدون عنوان'),
           done: Boolean(s?.done),
         }))
       : [],

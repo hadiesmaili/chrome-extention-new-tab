@@ -367,7 +367,6 @@ function TaskEditor({ task, onClose }) {
         <Input
           autoFocus
           value={draft.title}
-          maxLength={200}
           onChange={(e) => patch({ title: e.target.value })}
           onKeyDown={(e) => e.key === "Enter" && save()}
           placeholder="مثلاً: رفع باگ اسکرول در سایدبار"

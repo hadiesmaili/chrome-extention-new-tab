@@ -220,6 +220,14 @@ test("normalizeTask repairs junk and reads the legacy field names", () => {
   assert.equal(normalizeTask({}).title, "بدون عنوان");
 });
 
+test("a long title survives normalization — only an absurd one is cut", () => {
+  const long = "ب".repeat(500);
+  const t = normalizeTask({ title: long, subtasks: [{ title: long }] });
+  assert.equal(t.title, long);
+  assert.equal(t.subtasks[0].title, long);
+  assert.equal(normalizeTask({ title: "ب".repeat(5000) }).title.length, 2000);
+});
+
 test("pruneRefs drops labels and priorities that no longer exist", () => {
   const [pruned] = pruneRefs(
     [task({ labelIds: ["l-dev", "ghost"], priorityId: "ghost" })],
