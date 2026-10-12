@@ -851,6 +851,7 @@ export default function TasksCard({ className = "" }) {
     <Card className={`p-6 lg:p-7 space-y-4 flex flex-col ${className}`}>
       <CardHead
         icon="✓"
+        className="shrink-0"
         title="تسک‌ها و اهداف"
         subtitle="ساب‌تسک، لیبل، سررسید و اولویت — همه در IndexedDB"
         aside={
@@ -882,7 +883,7 @@ export default function TasksCard({ className = "" }) {
       />
 
       {/* Counts first: what is late, what is due today, how much is left. */}
-      <div className="flex items-center flex-wrap gap-1.5">
+      <div className="flex items-center flex-wrap gap-1.5 shrink-0">
         <span className="text-[10px] px-2 py-0.5 rounded-full border bg-canvas border-borderDark text-fgMuted font-mono">
           {num(stats.open, fa)} باز
         </span>
@@ -919,14 +920,14 @@ export default function TasksCard({ className = "" }) {
         )}
       </div>
 
-      <div className="w-full bg-canvas rounded-full h-1.5 overflow-hidden">
+      <div className="w-full bg-canvas rounded-full h-1.5 overflow-hidden shrink-0">
         <div
           className="bg-gradient-to-l from-emerald-400 to-cyan-400 h-1.5 rounded-full transition-all duration-300"
           style={{ width: `${stats.pct}%` }}
         />
       </div>
 
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex items-center gap-2 flex-wrap shrink-0">
         <div className="flex-1 min-w-[10rem]">
           <Input
             value={filters.text}
@@ -953,7 +954,7 @@ export default function TasksCard({ className = "" }) {
       </div>
 
       {showFilters && (
-        <div className="space-y-3 bg-canvas border border-borderDark rounded-2xl p-3.5">
+        <div className="space-y-3 bg-canvas border border-borderDark rounded-2xl p-3.5 shrink-0">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <Segmented
               options={STATUS_FILTERS}
@@ -1016,7 +1017,9 @@ export default function TasksCard({ className = "" }) {
         </div>
       )}
 
-      <div className="space-y-2.5 flex-1 min-h-0 max-h-[32rem] overflow-y-auto pl-1">
+      {/* The only part of the card that grows: on desktop the page gives the
+          card a fixed height, so the list takes what is left and scrolls. */}
+      <div className="space-y-2.5 flex-1 min-h-0 max-h-[32rem] lg:max-h-none overflow-y-auto pl-1">
         {visible.map((task) => (
           <TaskRow
             key={task.id}
@@ -1041,7 +1044,7 @@ export default function TasksCard({ className = "" }) {
         )}
       </div>
 
-      <div className="flex items-center gap-2 pt-3 border-t border-borderDark/50">
+      <div className="flex items-center gap-2 pt-3 border-t border-borderDark/50 shrink-0">
         <Input
           value={quick}
           onChange={(e) => setQuick(e.target.value)}

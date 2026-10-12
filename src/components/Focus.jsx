@@ -106,7 +106,7 @@ function Pomodoro() {
   }, [state.settings.focusMode, running, mode]);
 
   return (
-    <Card className="p-6 lg:p-7 flex flex-col justify-between relative overflow-hidden z-10">
+    <Card className="p-6 lg:p-7 flex flex-col justify-between relative overflow-hidden z-10 shrink-0">
       <div className="absolute -top-24 -left-24 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
       <div className="space-y-4 relative z-10">
         <div className="flex items-center justify-between pb-3 border-b border-borderDark/60">
@@ -181,16 +181,18 @@ function Pomodoro() {
 
 export default function Focus() {
   return (
-    // Two independent stacks rather than one 12-column flow, so the note card
-    // sits directly under the timer instead of being stretched to the height
-    // of the task list beside it.
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start fade-in">
-      <div className="lg:col-span-5 space-y-6">
+    // On desktop the two columns share one fixed, viewport-tall row: the timer
+    // keeps its natural height and the note fills what is left beside the task
+    // list, so both columns end level and the long lists scroll inside their
+    // own card instead of stretching the page. Below `lg` the row height is
+    // dropped and the stacks grow naturally.
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 fade-in lg:h-[calc(100vh-9rem)] lg:min-h-[34rem]">
+      <div className="lg:col-span-5 flex flex-col gap-6 min-h-0">
         <Pomodoro />
-        <Notes />
+        <Notes className="flex-1 min-h-0" />
       </div>
       {/* Minimal mode (تنظیمات) dims this one; the timer and the note stay lit. */}
-      <TasksCard className="lg:col-span-7 focus-dim" />
+      <TasksCard className="lg:col-span-7 focus-dim min-h-0" />
     </div>
   );
 }

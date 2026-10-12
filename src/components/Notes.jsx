@@ -248,11 +248,14 @@ export default function Notes({ className = "" }) {
   return (
     // No `focus-dim`: this is the card you reach for mid-session to park a
     // stray thought, so minimal mode leaves it usable alongside the timer.
-    <Card className={`p-6 lg:p-7 space-y-3 ${className}`}>
+    // A column, so the editor can take whatever height the card is given when
+    // the layout around it is height-constrained (the تمرکز tab on desktop).
+    <Card className={`p-6 lg:p-7 flex flex-col gap-3 ${className}`}>
       <CardHead
         icon={<Icons.note className="w-4 h-4" />}
         title="یادداشت"
         subtitle="ذخیرهٔ خودکار در همین مرورگر"
+        className="shrink-0"
         aside={
           <div className="flex items-center gap-2 shrink-0">
             <span className="text-[10px] text-fgSubtle font-mono">
@@ -277,7 +280,7 @@ export default function Notes({ className = "" }) {
       />
 
       {/* Document-level typography. */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 shrink-0">
         <Select
           value={note.font}
           onChange={(e) => setNote({ font: e.target.value })}
@@ -321,7 +324,7 @@ export default function Notes({ className = "" }) {
       </div>
 
       {/* Selection-level formatting. */}
-      <div className="flex items-center flex-wrap gap-1">
+      <div className="flex items-center flex-wrap gap-1 shrink-0">
         <ToolButton
           on={marks.bold}
           label="درشت (Ctrl+B)"
@@ -438,7 +441,7 @@ export default function Notes({ className = "" }) {
         onKeyUp={syncMarks}
         onMouseUp={syncMarks}
         onPaste={onPaste}
-        className="rich-note min-h-[9rem] max-h-80 overflow-y-auto bg-canvas border border-borderDark rounded-2xl px-3.5 py-3 text-fgBody leading-relaxed focus:outline-none focus:border-emerald-500 transition"
+        className="rich-note flex-1 min-h-[9rem] max-h-80 lg:max-h-none overflow-y-auto bg-canvas border border-borderDark rounded-2xl px-3.5 py-3 text-fgBody leading-relaxed focus:outline-none focus:border-emerald-500 transition"
         style={{ fontFamily: fontCss(note.font), fontSize: sizeCss(note.size) }}
       />
 
