@@ -12,6 +12,9 @@ import {
 import { useStore } from "../store";
 import { Button, Card, CardHead, Icons, Modal, Select, useToast } from "./ui";
 
+// Used by the word/character counter below the editor, which is commented out
+// for now — kept so turning the counter back on needs no rework.
+// biome-ignore lint/correctness/noUnusedVariables: see above
 const num = (v, fa) => (fa ? toFa(v) : String(v));
 
 /**
@@ -110,6 +113,7 @@ export default function Notes({ className = "" }) {
 	const { state: store, update } = useStore();
 	const toast = useToast();
 	const note = store.note;
+	// biome-ignore lint/correctness/noUnusedVariables: read by the commented-out counter
 	const fa = store.settings.faDigits;
 
 	const editorRef = useRef(null);
@@ -121,6 +125,8 @@ export default function Notes({ className = "" }) {
 
 	const [marks, setMarks] = useState({});
 	const [dirty, setDirty] = useState(false);
+	// `counts` is read by the commented-out counter; `recount` still maintains it.
+	// biome-ignore lint/correctness/noUnusedVariables: see above
 	const [counts, setCounts] = useState({ words: 0, chars: 0 });
 	const [clearOpen, setClearOpen] = useState(false);
 
@@ -423,11 +429,16 @@ export default function Notes({ className = "" }) {
 				</ToolButton>
 			</div>
 
+			{/* A rich-text surface has to be contentEditable — a <textarea> cannot
+			    hold the bold/italic/list markup this editor produces — so the
+			    semantic-element suggestion does not apply. */}
+			{/* biome-ignore lint/a11y/useSemanticElements: see above */}
 			<div
 				ref={editorRef}
 				contentEditable
 				suppressContentEditableWarning
 				role="textbox"
+				tabIndex={0}
 				aria-multiline="true"
 				aria-label="متن یادداشت"
 				dir={dir}

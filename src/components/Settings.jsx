@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	hasPermission,
 	isExtension,
@@ -108,7 +108,7 @@ function PermissionsCard() {
 	const { syncReminders } = useTasks();
 	const [granted, setGranted] = useState({});
 
-	const refresh = async () => {
+	const refresh = useCallback(async () => {
 		const entries = await Promise.all(
 			OPTIONAL.map(async (p) => [
 				p.key,
@@ -120,11 +120,11 @@ function PermissionsCard() {
 			await hasPermission({ origins: LOCALHOST_ORIGINS }),
 		]);
 		setGranted(Object.fromEntries(entries));
-	};
+	}, []);
 
 	useEffect(() => {
 		refresh();
-	}, []);
+	}, [refresh]);
 
 	const toggle = async (key, next) => {
 		const request =
@@ -194,6 +194,9 @@ function BackupCard() {
 	const [busy, setBusy] = useState(false);
 	const [bytes, setBytes] = useState(0);
 
+	// `storageBytes` reads storage rather than `state`, so `state` is not a true
+	// dependency — it is the trigger for re-measuring after anything changes.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: see above
 	useEffect(() => {
 		storageBytes().then(setBytes);
 	}, [state]);
@@ -396,22 +399,22 @@ function BackupCard() {
    custom property so the filled half always stops exactly at the thumb. */
 const MixerIcons = {
 	image: (p) => (
-		<svg viewBox="0 0 24 24" fill="currentColor" {...p}>
+		<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...p}>
 			<path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z" />
 		</svg>
 	),
 	blur: (p) => (
-		<svg viewBox="0 0 24 24" fill="currentColor" {...p}>
+		<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...p}>
 			<path d="M6 13a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm0-4a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm4 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm0-4.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM10 4a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm4 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0-5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0-4a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm4 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm0-4.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z" />
 		</svg>
 	),
 	glass: (p) => (
-		<svg viewBox="0 0 24 24" fill="currentColor" {...p}>
+		<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...p}>
 			<path d="M5 3h14l-1.4 15.1A3 3 0 0 1 14.6 21H9.4a3 3 0 0 1-3-2.9L5 3zm2.2 2 .3 3h9l.3-3h-9.6z" />
 		</svg>
 	),
 	droplet: (p) => (
-		<svg viewBox="0 0 24 24" fill="currentColor" {...p}>
+		<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...p}>
 			<path d="M12 2.7l4.9 6.1a6.3 6.3 0 1 1-9.8 0L12 2.7z" />
 		</svg>
 	),

@@ -166,6 +166,9 @@ const LinkRow = ({ url, title, subtitle, onClick, onRemove, removeTitle }) => (
 
 /* ------------------------------------------------------- custom columns -- */
 
+// The custom-columns card is commented out in the tab below for now; this
+// column and its two handlers are kept so re-enabling it needs no rework.
+// biome-ignore lint/correctness/noUnusedVariables: see above
 function CustomColumn({ column, onAddItem, onRemoveItem, onEdit, onRemove }) {
 	const { state } = useStore();
 	const a = accent(column.accent);
@@ -274,6 +277,7 @@ export default function Bookmarks() {
 		toast("ستون ذخیره شد");
 	};
 
+	// biome-ignore lint/correctness/noUnusedVariables: used by the commented-out CustomColumn card
 	const removeColumn = (id) => {
 		update((prev) => ({
 			...prev,
@@ -282,6 +286,7 @@ export default function Bookmarks() {
 		toast("ستون حذف شد");
 	};
 
+	// biome-ignore lint/correctness/noUnusedVariables: used by the commented-out CustomColumn card
 	const removeItem = (columnId, itemId) =>
 		update((prev) => ({
 			...prev,

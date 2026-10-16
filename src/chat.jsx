@@ -92,6 +92,9 @@ export function ChatProvider({ children }) {
 		setReady(true);
 	}, []);
 
+	// Runs once; `state.ollama.history` and `update` are only touched by the
+	// one-time migration, which must not re-run when either changes.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: see above
 	useEffect(() => {
 		let cancelled = false;
 		(async () => {
@@ -127,8 +130,6 @@ export function ChatProvider({ children }) {
 		return () => {
 			cancelled = true;
 		};
-		// Runs once; `state.ollama.history` is only read for the migration.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
 	// Persist whatever the transcript currently is, debounced so streaming

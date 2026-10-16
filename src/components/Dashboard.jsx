@@ -222,10 +222,11 @@ function PortsCard() {
 		setChecking(false);
 	}, []);
 
+	// Only on mount / permission change — probing every port on each edit to the
+	// list would be wasteful, and manual refresh covers the rest.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: see above
 	useEffect(() => {
 		if (granted && state.settings.autoProbePorts) checkAll(state.ports);
-		// Only on mount / permission change — manual refresh covers the rest.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [granted, state.settings.autoProbePorts]);
 
 	const grant = async () => {

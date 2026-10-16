@@ -31,8 +31,8 @@ export function splitAnswer(text) {
 	const parts = [];
 	const re = /```([^\n`]*)\n([\s\S]*?)(?:```|$)/g;
 	let last = 0;
-	let m;
-	while ((m = re.exec(text))) {
+	let m = re.exec(text);
+	for (; m !== null; m = re.exec(text)) {
 		if (m.index > last)
 			parts.push({ type: "text", value: text.slice(last, m.index) });
 		parts.push({ type: "code", lang: m[1].trim(), value: m[2] });
@@ -69,10 +69,15 @@ function CodeBlock({ lang, value }) {
 
 const Answer = ({ text }) => (
 	<>
+		{/* Parts carry no identity of their own, and while an answer streams the
+		    earlier ones stay put while only the last grows — so position is
+		    exactly the right key here. */}
 		{splitAnswer(text).map((part, i) =>
 			part.type === "code" ? (
+				// biome-ignore lint/suspicious/noArrayIndexKey: see above
 				<CodeBlock key={i} lang={part.lang} value={part.value} />
 			) : (
+				// biome-ignore lint/suspicious/noArrayIndexKey: see above
 				<span key={i} className="whitespace-pre-wrap break-words">
 					{part.value}
 				</span>
@@ -309,6 +314,9 @@ export default function LocalAI() {
 
 	// Re-pins to the bottom on each streamed chunk and when the tab is re-entered
 	// mid-answer.
+	// `scrollToEnd` reads neither value, so they are triggers rather than real
+	// dependencies — they are exactly what should re-pin the view.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: see above
 	useEffect(scrollToEnd, [history, streamId]);
 
 	const submit = async (value) => {

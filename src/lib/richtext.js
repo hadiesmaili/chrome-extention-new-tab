@@ -139,6 +139,7 @@ export function isSafeUrl(url) {
 	if (!trimmed) return false;
 	// Strip the control characters browsers tolerate inside schemes
 	// ("java\tscript:") before testing.
+	// biome-ignore lint/suspicious/noControlCharactersInRegex: matching them is the point -- stripping them is what defeats a tab-smuggled scheme
 	const bare = trimmed.replace(/[\u0000-\u0020]/g, "").toLowerCase();
 	if (/^(javascript|vbscript|file|blob|about):/.test(bare)) return false;
 	if (bare.startsWith("data:")) return false;

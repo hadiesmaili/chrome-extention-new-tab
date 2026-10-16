@@ -148,6 +148,9 @@ export function TasksProvider({ children }) {
 
 	/* ---------------------------------------------------------------- boot -- */
 
+	// Runs once; `state.tasks` and `apply`/`update` are only touched by the
+	// one-time migration, which must not re-run when any of them changes.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: see above
 	useEffect(() => {
 		let cancelled = false;
 		(async () => {
@@ -197,8 +200,6 @@ export function TasksProvider({ children }) {
 		return () => {
 			cancelled = true;
 		};
-		// Runs once; `state.tasks` is only read for the one-time migration.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
 	/* ---------------------------------------------------------------- tasks -- */

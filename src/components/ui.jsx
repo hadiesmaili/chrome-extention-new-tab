@@ -441,6 +441,9 @@ export function Modal({ open, title, onClose, children, footer, size = "md" }) {
 	// Portalled to <body> so no ancestor can affect it — the task card that
 	// opens this dialog is itself dimmed and click-blocked by focus mode.
 	return createPortal(
+		// The backdrop closes on click as a convenience only; keyboard users get
+		// the Escape handler above, so it needs no key handler of its own.
+		// biome-ignore lint/a11y/noStaticElementInteractions: see above
 		<div
 			className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
 			onMouseDown={(e) => e.target === e.currentTarget && onClose()}
@@ -475,6 +478,9 @@ export function Modal({ open, title, onClose, children, footer, size = "md" }) {
 }
 
 export const Field = ({ label, children, hint }) => (
+	// The control arrives as `children`, so the rule cannot see it from here;
+	// every call site passes a real input.
+	// biome-ignore lint/a11y/noLabelWithoutControl: see above
 	<label className="block space-y-1.5">
 		<span className="block text-xs text-fgMuted">{label}</span>
 		{children}

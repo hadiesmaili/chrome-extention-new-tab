@@ -39,7 +39,7 @@ export async function listOpenTabs() {
 	const tabs = await api.tabs.query({ currentWindow: true });
 	return tabs
 		.filter(
-			(t) => t.url && !t.url.startsWith("chrome-extension://" + api.runtime.id),
+			(t) => t.url && !t.url.startsWith(`chrome-extension://${api.runtime.id}`),
 		)
 		.map((t) => ({
 			id: t.id,

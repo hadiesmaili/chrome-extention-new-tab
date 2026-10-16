@@ -81,7 +81,10 @@ export function jsonStats(value) {
 	const walk = (v, d) => {
 		nodes++;
 		depth = Math.max(depth, d);
-		if (Array.isArray(v)) v.forEach((x) => walk(x, d + 1));
+		if (Array.isArray(v))
+			v.forEach((x) => {
+				walk(x, d + 1);
+			});
 		else if (v && typeof v === "object")
 			Object.values(v).forEach((x) => {
 				keys++;

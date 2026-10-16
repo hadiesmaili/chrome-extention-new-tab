@@ -88,6 +88,9 @@ export default function LockScreen({ settings, onUnlock }) {
 					title="بازگشت به برنامه"
 					aria-label="بازگشت به برنامه"
 					onClick={onUnlock}
+					// The lock screen owns the whole viewport, so sending focus to the
+					// one way out is the intended behaviour here.
+					// biome-ignore lint/a11y/noAutofocus: see above
 					autoFocus
 				>
 					<Icons.unlock className="w-4 h-4" />

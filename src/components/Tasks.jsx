@@ -59,7 +59,6 @@ const fileStamp = (date = new Date()) =>
 
 const dateTimeInputValue = (timestamp) => {
 	if (!timestamp) return "";
-	const date = new Date(timestamp);
 	return `${dateInputValue(timestamp)}T${timeInputValue(timestamp)}`;
 };
 

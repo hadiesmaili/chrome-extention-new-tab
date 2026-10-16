@@ -59,10 +59,14 @@ export default function Welcome() {
 					</div>
 
 					<div className="pt-1">
-						<label className="block text-xs text-fgMuted mb-1.5">
+						<label
+							htmlFor="welcome-name"
+							className="block text-xs text-fgMuted mb-1.5"
+						>
 							شما را چه صدا کنیم؟
 						</label>
 						<Input
+							id="welcome-name"
 							autoFocus
 							value={name}
 							maxLength={24}

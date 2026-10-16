@@ -78,8 +78,7 @@ function registerAlarmListener() {
 		try {
 			const task = await readTask(taskId);
 			if (
-				!task ||
-				task.status !== "open" ||
+				task?.status !== "open" ||
 				!task.reminderAt ||
 				task.reminderAt > Date.now()
 			)
