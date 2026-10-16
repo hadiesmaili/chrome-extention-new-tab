@@ -1,23 +1,39 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { useStore } from './store'
-import { tasksDb } from './lib/tasksdb'
 import {
-  dueInDays,
-  emptyTask,
-  fromLegacyTasks,
-  mergeImport,
-  movePriority,
-  normalizeLabel,
-  normalizePriority,
-  normalizeTask,
-  parseJsonImport,
-  pruneRefs,
-  reRank,
-  seedLabels,
-  seedPriorities,
-  taskStats,
-  toggleStatus,
-} from './lib/tasks'
+	createContext,
+	useCallback,
+	useContext,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+import {
+	removeTaskReminder,
+	syncTaskReminder,
+	syncTaskReminders,
+} from "./lib/browser";
+import {
+	dueInDays,
+	emptyTask,
+	fromLegacyTasks,
+	mergeImport,
+	movePriority,
+	nextRecurringTask,
+	normalizeLabel,
+	normalizePriority,
+	normalizeProject,
+	normalizeTask,
+	parseJsonImport,
+	pruneRefs,
+	recordFocusTime,
+	reRank,
+	seedLabels,
+	seedPriorities,
+	taskStats,
+	toggleStatus,
+} from "./lib/tasks";
+import { tasksDb } from "./lib/tasksdb";
+import { useStore } from "./store";
 
 /**
  * Owns the task list, its labels and its priorities.
@@ -33,351 +49,467 @@ import {
  * There is no debounce: a task edit is a deliberate act, not a keystroke.
  */
 
-const TasksContext = createContext(null)
+const TasksContext = createContext(null);
 
 export const useTasks = () => {
-  const ctx = useContext(TasksContext)
-  if (!ctx) throw new Error('useTasks must be used inside <TasksProvider>')
-  return ctx
-}
+	const ctx = useContext(TasksContext);
+	if (!ctx) throw new Error("useTasks must be used inside <TasksProvider>");
+	return ctx;
+};
 
 /** What a fresh install opens with — a tour of the model, not real work. */
 function seedTasks(labels, priorities) {
-  const label = (name) => labels.find((l) => l.name === name)?.id
-  const priority = (name) => priorities.find((p) => p.name === name)?.id ?? null
-  return [
-    emptyTask({
-      title: 'راه‌اندازی محیط توسعه',
-      notes: 'یک نمونه است؛ آزادانه ویرایش یا حذفش کنید.',
-      priorityId: priority('بالا'),
-      labelIds: [label('توسعه')].filter(Boolean),
-      dueAt: dueInDays(0),
-      subtasks: [
-        { id: 'seed-s1', title: 'نصب وابستگی‌ها', done: true },
-        { id: 'seed-s2', title: 'اجرای سرور لوکال', done: false },
-        { id: 'seed-s3', title: 'بررسی پورت‌ها در داشبورد', done: false },
-      ],
-    }),
-    emptyTask({
-      title: 'رفع باگ لایه‌بندی در فایرفاکس',
-      priorityId: priority('فوری'),
-      labelIds: [label('باگ')].filter(Boolean),
-      dueAt: dueInDays(2),
-    }),
-    emptyTask({
-      title: 'مطالعهٔ مستندات IndexedDB',
-      priorityId: priority('پایین'),
-      labelIds: [label('یادگیری')].filter(Boolean),
-    }),
-  ]
+	const label = (name) => labels.find((l) => l.name === name)?.id;
+	const priority = (name) =>
+		priorities.find((p) => p.name === name)?.id ?? null;
+	return [
+		emptyTask({
+			title: "راه‌اندازی محیط توسعه",
+			notes: "یک نمونه است؛ آزادانه ویرایش یا حذفش کنید.",
+			priorityId: priority("بالا"),
+			labelIds: [label("توسعه")].filter(Boolean),
+			dueAt: dueInDays(0),
+			subtasks: [
+				{ id: "seed-s1", title: "نصب وابستگی‌ها", done: true },
+				{ id: "seed-s2", title: "اجرای سرور لوکال", done: false },
+				{ id: "seed-s3", title: "بررسی پورت‌ها در داشبورد", done: false },
+			],
+		}),
+		emptyTask({
+			title: "رفع باگ لایه‌بندی در فایرفاکس",
+			priorityId: priority("فوری"),
+			labelIds: [label("باگ")].filter(Boolean),
+			dueAt: dueInDays(2),
+		}),
+		emptyTask({
+			title: "مطالعهٔ مستندات IndexedDB",
+			priorityId: priority("پایین"),
+			labelIds: [label("یادگیری")].filter(Boolean),
+		}),
+	];
 }
 
 export function TasksProvider({ children }) {
-  const { state, update } = useStore()
+	const { state, update } = useStore();
 
-  const [tasks, setTasks] = useState([])
-  const [labels, setLabels] = useState([])
-  const [priorities, setPriorities] = useState([])
-  const [ready, setReady] = useState(false)
+	const [tasks, setTasks] = useState([]);
+	const [labels, setLabels] = useState([]);
+	const [priorities, setPriorities] = useState([]);
+	const [projects, setProjects] = useState([]);
+	const [ready, setReady] = useState(false);
 
-  const tasksRef = useRef([])
-  const labelsRef = useRef([])
-  const prioritiesRef = useRef([])
+	const tasksRef = useRef([]);
+	const labelsRef = useRef([]);
+	const prioritiesRef = useRef([]);
+	const projectsRef = useRef([]);
 
-  const putTasks = useCallback((next) => {
-    tasksRef.current = next
-    setTasks(next)
-  }, [])
+	const putTasks = useCallback((next) => {
+		tasksRef.current = next;
+		setTasks(next);
+	}, []);
 
-  const putLabels = useCallback((next) => {
-    labelsRef.current = next
-    setLabels(next)
-  }, [])
+	const putLabels = useCallback((next) => {
+		labelsRef.current = next;
+		setLabels(next);
+	}, []);
 
-  const putPriorities = useCallback((next) => {
-    const ranked = reRank(next)
-    prioritiesRef.current = ranked
-    setPriorities(ranked)
-    return ranked
-  }, [])
+	const putPriorities = useCallback((next) => {
+		const ranked = reRank(next);
+		prioritiesRef.current = ranked;
+		setPriorities(ranked);
+		return ranked;
+	}, []);
 
-  const apply = useCallback(
-    ({ tasks: t, labels: l, priorities: p }) => {
-      putTasks(t)
-      putLabels(l)
-      putPriorities(p)
-    },
-    [putTasks, putLabels, putPriorities],
-  )
+	const putProjects = useCallback((next) => {
+		projectsRef.current = next;
+		setProjects(next);
+	}, []);
 
-  const reload = useCallback(async () => {
-    const loaded = await tasksDb.load()
-    apply(loaded)
-    return loaded
-  }, [apply])
+	const apply = useCallback(
+		({ tasks: t, labels: l, priorities: p, projects: g = [] }) => {
+			putTasks(t);
+			putLabels(l);
+			putPriorities(p);
+			putProjects(g);
+		},
+		[putTasks, putLabels, putPriorities, putProjects],
+	);
 
-  /* ---------------------------------------------------------------- boot -- */
+	const reload = useCallback(async () => {
+		const loaded = await tasksDb.load();
+		apply(loaded);
+		return loaded;
+	}, [apply]);
 
-  useEffect(() => {
-    let cancelled = false
-    ;(async () => {
-      const loaded = await tasksDb.load()
-      let { tasks: nextTasks, labels: nextLabels, priorities: nextPriorities } = loaded
+	const syncReminders = useCallback(
+		() => syncTaskReminders(tasksRef.current),
+		[],
+	);
 
-      // First run in this profile: lay down the taxonomies, then either carry
-      // over the old flat checklist from chrome.storage or seed the examples.
-      if (!loaded.seeded && !nextTasks.length) {
-        nextLabels = nextLabels.length ? nextLabels : seedLabels()
-        nextPriorities = nextPriorities.length ? nextPriorities : seedPriorities()
-        const legacy = fromLegacyTasks(state.tasks)
-        nextTasks = legacy.length ? legacy : seedTasks(nextLabels, nextPriorities)
-        await tasksDb.replaceAll({
-          tasks: nextTasks,
-          labels: nextLabels,
-          priorities: nextPriorities,
-        })
-      }
+	/* ---------------------------------------------------------------- boot -- */
 
-      // The legacy array has served its purpose either way; drop it so the
-      // migration cannot run twice and chrome.storage stops carrying tasks.
-      if (Array.isArray(state.tasks) && state.tasks.length) {
-        update((prev) => ({ ...prev, tasks: [] }))
-      }
+	useEffect(() => {
+		let cancelled = false;
+		(async () => {
+			const loaded = await tasksDb.load();
+			let {
+				tasks: nextTasks,
+				labels: nextLabels,
+				priorities: nextPriorities,
+				projects: nextProjects,
+			} = loaded;
 
-      if (cancelled) return
-      apply({ tasks: nextTasks, labels: nextLabels, priorities: nextPriorities })
-      setReady(true)
-    })()
-    return () => {
-      cancelled = true
-    }
-    // Runs once; `state.tasks` is only read for the one-time migration.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+			// First run in this profile: lay down the taxonomies, then either carry
+			// over the old flat checklist from chrome.storage or seed the examples.
+			if (!loaded.seeded && !nextTasks.length) {
+				nextLabels = nextLabels.length ? nextLabels : seedLabels();
+				nextPriorities = nextPriorities.length
+					? nextPriorities
+					: seedPriorities();
+				const legacy = fromLegacyTasks(state.tasks);
+				nextTasks = legacy.length
+					? legacy
+					: seedTasks(nextLabels, nextPriorities);
+				await tasksDb.replaceAll({
+					tasks: nextTasks,
+					labels: nextLabels,
+					priorities: nextPriorities,
+					projects: nextProjects,
+				});
+			}
 
-  /* ---------------------------------------------------------------- tasks -- */
+			// The legacy array has served its purpose either way; drop it so the
+			// migration cannot run twice and chrome.storage stops carrying tasks.
+			if (Array.isArray(state.tasks) && state.tasks.length) {
+				update((prev) => ({ ...prev, tasks: [] }));
+			}
 
-  const saveTask = useCallback(
-    async (draft) => {
-      const task = normalizeTask({ ...draft, updatedAt: Date.now() })
-      const current = tasksRef.current
-      putTasks(
-        current.some((t) => t.id === task.id)
-          ? current.map((t) => (t.id === task.id ? task : t))
-          : [...current, task],
-      )
-      await tasksDb.putTask(task)
-      return task
-    },
-    [putTasks],
-  )
+			if (cancelled) return;
+			apply({
+				tasks: nextTasks,
+				labels: nextLabels,
+				priorities: nextPriorities,
+				projects: nextProjects,
+			});
+			await syncTaskReminders(nextTasks);
+			setReady(true);
+		})();
+		return () => {
+			cancelled = true;
+		};
+		// Runs once; `state.tasks` is only read for the one-time migration.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
 
-  /** Fast path for the quick-add box: a title is enough to make a task. */
-  const createTask = useCallback(
-    async (patch) => saveTask(emptyTask(typeof patch === 'string' ? { title: patch } : patch)),
-    [saveTask],
-  )
+	/* ---------------------------------------------------------------- tasks -- */
 
-  const removeTask = useCallback(
-    async (id) => {
-      putTasks(tasksRef.current.filter((t) => t.id !== id))
-      await tasksDb.deleteTask(id)
-    },
-    [putTasks],
-  )
+	const saveTask = useCallback(
+		async (draft) => {
+			const task = normalizeTask({ ...draft, updatedAt: Date.now() });
+			const current = tasksRef.current;
+			putTasks(
+				current.some((t) => t.id === task.id)
+					? current.map((t) => (t.id === task.id ? task : t))
+					: [...current, task],
+			);
+			await tasksDb.putTask(task);
+			await syncTaskReminder(task);
+			return task;
+		},
+		[putTasks],
+	);
 
-  const toggleTask = useCallback(
-    async (id) => {
-      const found = tasksRef.current.find((t) => t.id === id)
-      if (!found) return
-      const next = toggleStatus(found)
-      putTasks(tasksRef.current.map((t) => (t.id === id ? next : t)))
-      await tasksDb.putTask(next)
-    },
-    [putTasks],
-  )
+	/** Fast path for the quick-add box: a title is enough to make a task. */
+	const createTask = useCallback(
+		async (patch) =>
+			saveTask(emptyTask(typeof patch === "string" ? { title: patch } : patch)),
+		[saveTask],
+	);
 
-  const toggleSubtask = useCallback(
-    async (taskId, subtaskId) => {
-      const found = tasksRef.current.find((t) => t.id === taskId)
-      if (!found) return
-      const next = {
-        ...found,
-        subtasks: found.subtasks.map((s) => (s.id === subtaskId ? { ...s, done: !s.done } : s)),
-        updatedAt: Date.now(),
-      }
-      putTasks(tasksRef.current.map((t) => (t.id === taskId ? next : t)))
-      await tasksDb.putTask(next)
-    },
-    [putTasks],
-  )
+	const removeTask = useCallback(
+		async (id) => {
+			putTasks(tasksRef.current.filter((t) => t.id !== id));
+			await tasksDb.deleteTask(id);
+			await removeTaskReminder(id);
+		},
+		[putTasks],
+	);
 
-  const clearDone = useCallback(async () => {
-    const removed = tasksRef.current.filter((t) => t.status === 'done').map((t) => t.id)
-    if (!removed.length) return 0
-    putTasks(tasksRef.current.filter((t) => t.status !== 'done'))
-    await tasksDb.deleteTasks(removed)
-    return removed.length
-  }, [putTasks])
+	const toggleTask = useCallback(
+		async (id) => {
+			const found = tasksRef.current.find((t) => t.id === id);
+			if (!found) return;
+			const next = toggleStatus(found);
+			const following = nextRecurringTask(next);
+			putTasks([
+				...tasksRef.current.map((t) => (t.id === id ? next : t)),
+				...(following ? [following] : []),
+			]);
+			await tasksDb.putTask(next);
+			if (following) await tasksDb.putTask(following);
+			await syncTaskReminder(next);
+			if (following) await syncTaskReminder(following);
+		},
+		[putTasks],
+	);
 
-  /* ----------------------------------------------------------- taxonomies -- */
+	const toggleSubtask = useCallback(
+		async (taskId, subtaskId) => {
+			const found = tasksRef.current.find((t) => t.id === taskId);
+			if (!found) return;
+			const next = {
+				...found,
+				subtasks: found.subtasks.map((s) =>
+					s.id === subtaskId ? { ...s, done: !s.done } : s,
+				),
+				updatedAt: Date.now(),
+			};
+			putTasks(tasksRef.current.map((t) => (t.id === taskId ? next : t)));
+			await tasksDb.putTask(next);
+		},
+		[putTasks],
+	);
 
-  const saveLabel = useCallback(
-    async (draft) => {
-      const label = normalizeLabel(draft)
-      const current = labelsRef.current
-      putLabels(
-        current.some((l) => l.id === label.id)
-          ? current.map((l) => (l.id === label.id ? label : l))
-          : [...current, label],
-      )
-      await tasksDb.putLabel(label)
-      return label
-    },
-    [putLabels],
-  )
+	const clearDone = useCallback(async () => {
+		const removed = tasksRef.current
+			.filter((t) => t.status === "done")
+			.map((t) => t.id);
+		if (!removed.length) return 0;
+		putTasks(tasksRef.current.filter((t) => t.status !== "done"));
+		await tasksDb.deleteTasks(removed);
+		await syncTaskReminders(tasksRef.current);
+		return removed.length;
+	}, [putTasks]);
 
-  const removeLabel = useCallback(
-    async (id) => {
-      // Stripping the label off its tasks is part of the same delete, so the
-      // two stores never disagree about which labels exist.
-      const affected = tasksRef.current
-        .filter((t) => t.labelIds.includes(id))
-        .map((t) => ({ ...t, labelIds: t.labelIds.filter((l) => l !== id), updatedAt: Date.now() }))
-      const byId = new Map(affected.map((t) => [t.id, t]))
-      putTasks(tasksRef.current.map((t) => byId.get(t.id) ?? t))
-      putLabels(labelsRef.current.filter((l) => l.id !== id))
-      await tasksDb.deleteLabel(id, affected)
-    },
-    [putTasks, putLabels],
-  )
+	const recordFocusSession = useCallback(
+		async (id, minutes) => {
+			const found = tasksRef.current.find((task) => task.id === id);
+			if (!found || found.status === "done") return false;
+			const next = recordFocusTime(found, minutes);
+			putTasks(tasksRef.current.map((task) => (task.id === id ? next : task)));
+			await tasksDb.putTask(next);
+			return true;
+		},
+		[putTasks],
+	);
 
-  const savePriority = useCallback(
-    async (draft) => {
-      const current = prioritiesRef.current
-      const exists = current.some((p) => p.id === draft.id)
-      const priority = normalizePriority({
-        ...draft,
-        rank: exists ? draft.rank : current.length + 1,
-      })
-      const ranked = putPriorities(
-        exists ? current.map((p) => (p.id === priority.id ? priority : p)) : [...current, priority],
-      )
-      // reRank may have adjusted the row that was just written.
-      await tasksDb.putPriorities(ranked)
-      return ranked.find((p) => p.id === priority.id) ?? priority
-    },
-    [putPriorities],
-  )
+	/* ----------------------------------------------------------- taxonomies -- */
 
-  const removePriority = useCallback(
-    async (id) => {
-      const affected = tasksRef.current
-        .filter((t) => t.priorityId === id)
-        .map((t) => ({ ...t, priorityId: null, updatedAt: Date.now() }))
-      const byId = new Map(affected.map((t) => [t.id, t]))
-      putTasks(tasksRef.current.map((t) => byId.get(t.id) ?? t))
+	const saveLabel = useCallback(
+		async (draft) => {
+			const label = normalizeLabel(draft);
+			const current = labelsRef.current;
+			putLabels(
+				current.some((l) => l.id === label.id)
+					? current.map((l) => (l.id === label.id ? label : l))
+					: [...current, label],
+			);
+			await tasksDb.putLabel(label);
+			return label;
+		},
+		[putLabels],
+	);
 
-      const remaining = putPriorities(prioritiesRef.current.filter((p) => p.id !== id))
-      await tasksDb.deletePriority(id, affected)
-      // Deleting from the middle shifts every rank below it.
-      if (remaining.length) await tasksDb.putPriorities(remaining)
-    },
-    [putTasks, putPriorities],
-  )
+	const removeLabel = useCallback(
+		async (id) => {
+			// Stripping the label off its tasks is part of the same delete, so the
+			// two stores never disagree about which labels exist.
+			const affected = tasksRef.current
+				.filter((t) => t.labelIds.includes(id))
+				.map((t) => ({
+					...t,
+					labelIds: t.labelIds.filter((l) => l !== id),
+					updatedAt: Date.now(),
+				}));
+			const byId = new Map(affected.map((t) => [t.id, t]));
+			putTasks(tasksRef.current.map((t) => byId.get(t.id) ?? t));
+			putLabels(labelsRef.current.filter((l) => l.id !== id));
+			await tasksDb.deleteLabel(id, affected);
+		},
+		[putTasks, putLabels],
+	);
 
-  const reorderPriority = useCallback(
-    async (id, dir) => {
-      const moved = putPriorities(movePriority(prioritiesRef.current, id, dir))
-      await tasksDb.putPriorities(moved)
-    },
-    [putPriorities],
-  )
+	const savePriority = useCallback(
+		async (draft) => {
+			const current = prioritiesRef.current;
+			const exists = current.some((p) => p.id === draft.id);
+			const priority = normalizePriority({
+				...draft,
+				rank: exists ? draft.rank : current.length + 1,
+			});
+			const ranked = putPriorities(
+				exists
+					? current.map((p) => (p.id === priority.id ? priority : p))
+					: [...current, priority],
+			);
+			// reRank may have adjusted the row that was just written.
+			await tasksDb.putPriorities(ranked);
+			return ranked.find((p) => p.id === priority.id) ?? priority;
+		},
+		[putPriorities],
+	);
 
-  /* -------------------------------------------------------- bulk transfer -- */
+	const removePriority = useCallback(
+		async (id) => {
+			const affected = tasksRef.current
+				.filter((t) => t.priorityId === id)
+				.map((t) => ({ ...t, priorityId: null, updatedAt: Date.now() }));
+			const byId = new Map(affected.map((t) => [t.id, t]));
+			putTasks(tasksRef.current.map((t) => byId.get(t.id) ?? t));
 
-  const snapshot = useCallback(
-    () => ({ tasks, labels, priorities: reRank(priorities) }),
-    [tasks, labels, priorities],
-  )
+			const remaining = putPriorities(
+				prioritiesRef.current.filter((p) => p.id !== id),
+			);
+			await tasksDb.deletePriority(id, affected);
+			// Deleting from the middle shifts every rank below it.
+			if (remaining.length) await tasksDb.putPriorities(remaining);
+		},
+		[putTasks, putPriorities],
+	);
 
-  /** Used by the encrypted backup restore and the JSON import. */
-  const replaceAll = useCallback(
-    async (payload) => {
-      const labelList = (payload?.labels ?? []).map(normalizeLabel)
-      const priorityList = reRank((payload?.priorities ?? []).map(normalizePriority))
-      const taskList = pruneRefs((payload?.tasks ?? []).map(normalizeTask), {
-        labels: labelList,
-        priorities: priorityList,
-      })
-      const next = { tasks: taskList, labels: labelList, priorities: priorityList }
-      await tasksDb.replaceAll(next)
-      apply(next)
-      return next
-    },
-    [apply],
-  )
+	const reorderPriority = useCallback(
+		async (id, dir) => {
+			const moved = putPriorities(movePriority(prioritiesRef.current, id, dir));
+			await tasksDb.putPriorities(moved);
+		},
+		[putPriorities],
+	);
 
-  /** Wipes the store and re-seeds, so a reset looks like a fresh install. */
-  const resetAll = useCallback(async () => {
-    await tasksDb.clear()
-    const freshLabels = seedLabels()
-    const freshPriorities = seedPriorities()
-    const next = {
-      tasks: seedTasks(freshLabels, freshPriorities),
-      labels: freshLabels,
-      priorities: freshPriorities,
-    }
-    await tasksDb.replaceAll(next)
-    apply(next)
-  }, [apply])
+	/* --------------------------------------------------------------- projects -- */
 
-  const importJson = useCallback(
-    async (text) => {
-      const incoming = parseJsonImport(text)
-      const merged = mergeImport(
-        {
-          tasks: tasksRef.current,
-          labels: labelsRef.current,
-          priorities: prioritiesRef.current,
-        },
-        incoming,
-      )
-      await replaceAll(merged)
-      return {
-        tasks: incoming.tasks.length,
-        labels: incoming.labels.length,
-        priorities: incoming.priorities.length,
-      }
-    },
-    [replaceAll],
-  )
+	const saveProject = useCallback(
+		async (draft) => {
+			const project = normalizeProject({ ...draft, updatedAt: Date.now() });
+			const current = projectsRef.current;
+			putProjects(
+				current.some((item) => item.id === project.id)
+					? current.map((item) => (item.id === project.id ? project : item))
+					: [...current, project],
+			);
+			await tasksDb.putProject(project);
+			return project;
+		},
+		[putProjects],
+	);
 
-  const stats = useMemo(() => taskStats(tasks), [tasks])
+	const removeProject = useCallback(
+		async (id) => {
+			const affected = tasksRef.current
+				.filter((task) => task.projectId === id)
+				.map((task) => ({ ...task, projectId: null, updatedAt: Date.now() }));
+			const byId = new Map(affected.map((task) => [task.id, task]));
+			putTasks(tasksRef.current.map((task) => byId.get(task.id) ?? task));
+			putProjects(projectsRef.current.filter((project) => project.id !== id));
+			await tasksDb.deleteProject(id, affected);
+		},
+		[putTasks, putProjects],
+	);
 
-  const value = {
-    ready,
-    tasks,
-    labels,
-    priorities,
-    stats,
-    createTask,
-    saveTask,
-    removeTask,
-    toggleTask,
-    toggleSubtask,
-    clearDone,
-    saveLabel,
-    removeLabel,
-    savePriority,
-    removePriority,
-    reorderPriority,
-    snapshot,
-    replaceAll,
-    resetAll,
-    reload,
-    importJson,
-  }
+	/* -------------------------------------------------------- bulk transfer -- */
 
-  return <TasksContext.Provider value={value}>{children}</TasksContext.Provider>
+	const snapshot = useCallback(
+		() => ({ tasks, labels, priorities: reRank(priorities), projects }),
+		[tasks, labels, priorities, projects],
+	);
+
+	/** Used by the encrypted backup restore and the JSON import. */
+	const replaceAll = useCallback(
+		async (payload) => {
+			const labelList = (payload?.labels ?? []).map(normalizeLabel);
+			const priorityList = reRank(
+				(payload?.priorities ?? []).map(normalizePriority),
+			);
+			const projectList = (payload?.projects ?? []).map(normalizeProject);
+			const taskList = pruneRefs((payload?.tasks ?? []).map(normalizeTask), {
+				labels: labelList,
+				priorities: priorityList,
+				projects: projectList,
+			});
+			const next = {
+				tasks: taskList,
+				labels: labelList,
+				priorities: priorityList,
+				projects: projectList,
+			};
+			await tasksDb.replaceAll(next);
+			apply(next);
+			await syncTaskReminders(taskList);
+			return next;
+		},
+		[apply],
+	);
+
+	/** Wipes the store and re-seeds, so a reset looks like a fresh install. */
+	const resetAll = useCallback(async () => {
+		await tasksDb.clear();
+		const freshLabels = seedLabels();
+		const freshPriorities = seedPriorities();
+		const next = {
+			tasks: seedTasks(freshLabels, freshPriorities),
+			labels: freshLabels,
+			priorities: freshPriorities,
+			projects: [],
+		};
+		await tasksDb.replaceAll(next);
+		apply(next);
+		await syncTaskReminders(next.tasks);
+	}, [apply]);
+
+	const importJson = useCallback(
+		async (text) => {
+			const incoming = parseJsonImport(text);
+			const merged = mergeImport(
+				{
+					tasks: tasksRef.current,
+					labels: labelsRef.current,
+					priorities: prioritiesRef.current,
+					projects: projectsRef.current,
+				},
+				incoming,
+			);
+			await replaceAll(merged);
+			return {
+				tasks: incoming.tasks.length,
+				labels: incoming.labels.length,
+				priorities: incoming.priorities.length,
+				projects: incoming.projects.length,
+			};
+		},
+		[replaceAll],
+	);
+
+	const stats = useMemo(() => taskStats(tasks), [tasks]);
+
+	const value = {
+		ready,
+		tasks,
+		labels,
+		priorities,
+		projects,
+		stats,
+		createTask,
+		saveTask,
+		removeTask,
+		toggleTask,
+		toggleSubtask,
+		recordFocusSession,
+		clearDone,
+		saveLabel,
+		removeLabel,
+		savePriority,
+		removePriority,
+		reorderPriority,
+		saveProject,
+		removeProject,
+		snapshot,
+		replaceAll,
+		resetAll,
+		reload,
+		syncReminders,
+		importJson,
+	};
+
+	return (
+		<TasksContext.Provider value={value}>{children}</TasksContext.Provider>
+	);
 }

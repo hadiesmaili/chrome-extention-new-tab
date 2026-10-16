@@ -1,33 +1,33 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  hasPermission,
-  LOCALHOST_ORIGINS,
-  openUrl,
-  probePort,
-  requestPermission,
+	hasPermission,
+	LOCALHOST_ORIGINS,
+	openUrl,
+	probePort,
+	requestPermission,
 } from "../lib/browser";
 import {
-  clockParts,
-  greetingFa,
-  persianDate,
-  relativeFa,
-  timeZoneLabel,
-  toFa,
+	clockParts,
+	greetingFa,
+	persianDate,
+	relativeFa,
+	timeZoneLabel,
+	toFa,
 } from "../lib/datetime";
 import { nanoId } from "../lib/tools";
 import { useStore } from "../store";
 import { useTasks } from "../tasks";
 import {
-  accent,
-  Button,
-  Card,
-  CardHead,
-  Field,
-  Icons,
-  Input,
-  Modal,
-  Select,
-  useToast,
+	accent,
+	Button,
+	Card,
+	CardHead,
+	Field,
+	Icons,
+	Input,
+	Modal,
+	Select,
+	useToast,
 } from "./ui";
 
 const num = (v, fa) => (fa ? toFa(v) : String(v));
@@ -35,436 +35,436 @@ const num = (v, fa) => (fa ? toFa(v) : String(v));
 /* ------------------------------------------------------------- hero card -- */
 
 function HeroCard({ onGoTools, onGoBookmarks }) {
-  const { state } = useStore();
-  const [now, setNow] = useState(() => new Date());
+	const { state } = useStore();
+	const [now, setNow] = useState(() => new Date());
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
+	useEffect(() => {
+		const id = setInterval(() => setNow(new Date()), 1000);
+		return () => clearInterval(id);
+	}, []);
 
-  return (
-    <Card className="flex-1 p-6 lg:p-7 flex flex-col justify-between relative overflow-hidden">
-      <div className="absolute -top-24 -right-24 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="space-y-4 relative z-10">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs font-semibold">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>
-            {persianDate(now)} • {timeZoneLabel()}
-          </span>
-        </div>
+	return (
+		<Card className="flex-1 p-6 lg:p-7 flex flex-col justify-between relative overflow-hidden">
+			<div className="absolute -top-24 -right-24 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+			<div className="space-y-4 relative z-10">
+				<div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs font-semibold">
+					<span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+					<span>
+						{persianDate(now)} • {timeZoneLabel()}
+					</span>
+				</div>
 
-        <div className="flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-4 pt-1">
-          <span className="font-mono text-5xl sm:text-6xl font-black text-brand tracking-tight tabular-nums">
-            {clockParts(now)}
-          </span>
-          <span className="text-fgBody text-base sm:text-lg font-medium">
-            {greetingFa(now)}، {state.settings.displayName || "برنامه‌نویس"}!
-          </span>
-        </div>
+				<div className="flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-4 pt-1">
+					<span className="  text-5xl sm:text-6xl font-black text-brand tracking-tight tabular-nums">
+						{clockParts(now)}
+					</span>
+					<span className="text-fgBody text-base sm:text-lg font-medium">
+						{greetingFa(now)}، {state.settings.displayName || "برنامه‌نویس"}!
+					</span>
+				</div>
 
-        <p className="text-xs sm:text-sm text-fgMuted max-w-xl leading-relaxed">
-          «کدنویسی تمیز مانند شعری است که ماشین آن را می‌فهمد و انسان از خواندنش
-          لذت می‌برد.» تمام ابزارهای لوکال شما آماده و بدون تاخیر هستند.
-        </p>
-      </div>
+				<p className="text-xs sm:text-sm text-fgMuted max-w-xl leading-relaxed">
+					«کدنویسی تمیز مانند شعری است که ماشین آن را می‌فهمد و انسان از خواندنش
+					لذت می‌برد.» تمام ابزارهای لوکال شما آماده و بدون تاخیر هستند.
+				</p>
+			</div>
 
-      <div className="flex items-center flex-wrap gap-3 pt-6 border-t border-borderDark/50 mt-6 relative z-10">
-        <Button
-          variant="amber"
-          className="px-5 py-2.5 rounded-full text-xs sm:text-sm"
-          onClick={onGoTools}
-        >
-          <span>ورود به ابزارهای فوری</span>
-          <Icons.arrow className="w-4 h-4 " />
-        </Button>
-        <Button
-          className="px-4 py-2.5 rounded-full text-xs sm:text-sm"
-          onClick={onGoBookmarks}
-        >
-          مشاهده تب‌ها و بوکمارک‌ها
-        </Button>
-      </div>
-    </Card>
-  );
+			<div className="flex items-center flex-wrap gap-3 pt-6 border-t border-borderDark/50 mt-6 relative z-10">
+				<Button
+					variant="amber"
+					className="px-5 py-2.5 rounded-full text-xs sm:text-sm"
+					onClick={onGoTools}
+				>
+					<span>ورود به ابزارهای فوری</span>
+					<Icons.arrow className="w-4 h-4 " />
+				</Button>
+				<Button
+					className="px-4 py-2.5 rounded-full text-xs sm:text-sm"
+					onClick={onGoBookmarks}
+				>
+					مشاهده تب‌ها و بوکمارک‌ها
+				</Button>
+			</div>
+		</Card>
+	);
 }
 
 /* ------------------------------------------------------------ today card -- */
 
 const Stat = ({ label, value, hint, tone = "emerald" }) => {
-  const a = accent(tone);
-  return (
-    <div className="bg-canvas border border-borderDark rounded-2xl p-3.5">
-      <span className="flex items-center gap-1.5 text-[10px] text-fgMuted">
-        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${a.dot}`} />
-        <span className="truncate">{label}</span>
-      </span>
-      <span
-        className={`block font-mono text-2xl font-black tabular-nums mt-1 ${a.text}`}
-      >
-        {value}
-      </span>
-      {hint && (
-        <span className="block text-[10px] text-fgSubtle mt-0.5 truncate">
-          {hint}
-        </span>
-      )}
-    </div>
-  );
+	const a = accent(tone);
+	return (
+		<div className="bg-canvas border border-borderDark rounded-2xl p-3.5">
+			<span className="flex items-center gap-1.5 text-[10px] text-fgMuted">
+				<span className={`w-1.5 h-1.5 rounded-full shrink-0 ${a.dot}`} />
+				<span className="truncate">{label}</span>
+			</span>
+			<span
+				className={`block  text-2xl font-black tabular-nums mt-1 ${a.text}`}
+			>
+				{value}
+			</span>
+			{hint && (
+				<span className="block text-[10px] text-fgSubtle mt-0.5 truncate">
+					{hint}
+				</span>
+			)}
+		</div>
+	);
 };
 
 /** Read-only snapshot; the controls for everything it counts live on «تمرکز». */
 function TodayCard({ onGoFocus }) {
-  const { state } = useStore();
-  const { stats } = useTasks();
-  const fa = state.settings.faDigits;
-  const { pomodoroSessions, focusMinutes, lastSessionAt } = state.stats;
+	const { state } = useStore();
+	const { stats } = useTasks();
+	const fa = state.settings.faDigits;
+	const { pomodoroSessions, focusMinutes, lastSessionAt } = state.stats;
 
-  return (
-    <Card className="lg:col-span-5 p-6 lg:p-7 flex flex-col justify-between">
-      <div className="space-y-4">
-        <CardHead
-          icon="📊"
-          title="نمای امروز"
-          subtitle="جمع‌بندی تمرکز و کارهای روزانه"
-        />
+	return (
+		<Card className="lg:col-span-5 p-6 lg:p-7 flex flex-col justify-between">
+			<div className="space-y-4">
+				<CardHead
+					icon="📊"
+					title="نمای امروز"
+					subtitle="جمع‌بندی تمرکز و کارهای روزانه"
+				/>
 
-        <div className="grid grid-cols-2 gap-3">
-          <Stat
-            tone="amber"
-            label="جلسه‌های تمرکز"
-            value={num(pomodoroSessions, fa)}
-            hint={lastSessionAt ? relativeFa(lastSessionAt) : "بدون جلسه"}
-          />
-          <Stat
-            tone="emerald"
-            label="دقیقه تمرکز"
-            value={num(focusMinutes, fa)}
-            hint="مجموع جلسه‌های کامل‌شده"
-          />
-          <Stat
-            tone={stats.overdue > 0 ? "rose" : "cyan"}
-            label="تسک‌های باز"
-            value={num(stats.open, fa)}
-            hint={
-              stats.overdue > 0
-                ? `${num(stats.overdue, fa)} عقب‌افتاده • ${num(stats.today, fa)} امروز`
-                : `${num(stats.today, fa)} سررسید امروز`
-            }
-          />
-          <Stat
-            tone="purple"
-            label="سرویس‌های لوکال"
-            value={num(state.ports.length, fa)}
-            hint="ثبت‌شده برای پایش"
-          />
-        </div>
+				<div className="grid grid-cols-2 gap-3">
+					<Stat
+						tone="amber"
+						label="جلسه‌های تمرکز"
+						value={num(pomodoroSessions, fa)}
+						hint={lastSessionAt ? relativeFa(lastSessionAt) : "بدون جلسه"}
+					/>
+					<Stat
+						tone="emerald"
+						label="دقیقه تمرکز"
+						value={num(focusMinutes, fa)}
+						hint="مجموع جلسه‌های کامل‌شده"
+					/>
+					<Stat
+						tone={stats.overdue > 0 ? "rose" : "cyan"}
+						label="تسک‌های باز"
+						value={num(stats.open, fa)}
+						hint={
+							stats.overdue > 0
+								? `${num(stats.overdue, fa)} عقب‌افتاده • ${num(stats.today, fa)} امروز`
+								: `${num(stats.today, fa)} سررسید امروز`
+						}
+					/>
+					<Stat
+						tone="purple"
+						label="سرویس‌های لوکال"
+						value={num(state.ports.length, fa)}
+						hint="ثبت‌شده برای پایش"
+					/>
+				</div>
 
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] text-fgMuted">
-            <span>
-              پیشرفت تسک‌ها — {num(stats.done, fa)} از {num(stats.total, fa)}
-            </span>
-            <span className="font-mono text-brand font-bold">
-              {num(stats.pct, fa)}٪
-            </span>
-          </div>
-          <div className="w-full bg-canvas rounded-full h-1.5 overflow-hidden">
-            <div
-              className="bg-gradient-to-l from-emerald-400 to-cyan-400 h-1.5 rounded-full transition-all duration-300"
-              style={{ width: `${stats.pct}%` }}
-            />
-          </div>
-        </div>
-      </div>
+				<div className="space-y-1.5">
+					<div className="flex items-center justify-between text-[11px] text-fgMuted">
+						<span>
+							پیشرفت تسک‌ها — {num(stats.done, fa)} از {num(stats.total, fa)}
+						</span>
+						<span className="  text-brand font-bold">
+							{num(stats.pct, fa)}٪
+						</span>
+					</div>
+					<div className="w-full bg-canvas rounded-full h-1.5 overflow-hidden">
+						<div
+							className="bg-gradient-to-l from-emerald-400 to-cyan-400 h-1.5 rounded-full transition-all duration-300"
+							style={{ width: `${stats.pct}%` }}
+						/>
+					</div>
+				</div>
+			</div>
 
-      <div className="pt-4 border-t border-borderDark/50 mt-4">
-        <Button variant="primary" className="w-full py-2.5" onClick={onGoFocus}>
-          <Icons.timer className="w-4 h-4" />
-          <span>شروع یک جلسه تمرکز</span>
-        </Button>
-      </div>
-    </Card>
-  );
+			<div className="pt-4 border-t border-borderDark/50 mt-4">
+				<Button variant="primary" className="w-full py-2.5" onClick={onGoFocus}>
+					<Icons.timer className="w-4 h-4" />
+					<span>شروع یک جلسه تمرکز</span>
+				</Button>
+			</div>
+		</Card>
+	);
 }
 
 /* ----------------------------------------------------------------- ports -- */
 
 const emptyPort = () => ({
-  id: nanoId(),
-  label: "",
-  url: "http://localhost:3000",
-  accent: "emerald",
+	id: nanoId(),
+	label: "",
+	url: "http://localhost:3000",
+	accent: "emerald",
 });
 
 function PortsCard() {
-  const { state, update } = useStore();
-  const toast = useToast();
-  const fa = state.settings.faDigits;
-  const [health, setHealth] = useState({});
-  const [checking, setChecking] = useState(false);
-  const [granted, setGranted] = useState(false);
-  const [editing, setEditing] = useState(null);
+	const { state, update } = useStore();
+	const toast = useToast();
+	const fa = state.settings.faDigits;
+	const [health, setHealth] = useState({});
+	const [checking, setChecking] = useState(false);
+	const [granted, setGranted] = useState(false);
+	const [editing, setEditing] = useState(null);
 
-  useEffect(() => {
-    hasPermission({ origins: LOCALHOST_ORIGINS }).then(setGranted);
-  }, []);
+	useEffect(() => {
+		hasPermission({ origins: LOCALHOST_ORIGINS }).then(setGranted);
+	}, []);
 
-  const checkAll = useCallback(async (ports) => {
-    setChecking(true);
-    const results = await Promise.all(
-      ports.map(async (p) => [
-        p.id,
-        { ...(await probePort(p.url)), at: Date.now() },
-      ]),
-    );
-    setHealth(Object.fromEntries(results));
-    setChecking(false);
-  }, []);
+	const checkAll = useCallback(async (ports) => {
+		setChecking(true);
+		const results = await Promise.all(
+			ports.map(async (p) => [
+				p.id,
+				{ ...(await probePort(p.url)), at: Date.now() },
+			]),
+		);
+		setHealth(Object.fromEntries(results));
+		setChecking(false);
+	}, []);
 
-  useEffect(() => {
-    if (granted && state.settings.autoProbePorts) checkAll(state.ports);
-    // Only on mount / permission change — manual refresh covers the rest.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [granted, state.settings.autoProbePorts]);
+	useEffect(() => {
+		if (granted && state.settings.autoProbePorts) checkAll(state.ports);
+		// Only on mount / permission change — manual refresh covers the rest.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [granted, state.settings.autoProbePorts]);
 
-  const grant = async () => {
-    const ok = await requestPermission({ origins: LOCALHOST_ORIGINS });
-    setGranted(ok);
-    if (ok) {
-      toast("دسترسی به localhost داده شد");
-      checkAll(state.ports);
-    } else toast("دسترسی داده نشد", "error");
-  };
+	const grant = async () => {
+		const ok = await requestPermission({ origins: LOCALHOST_ORIGINS });
+		setGranted(ok);
+		if (ok) {
+			toast("دسترسی به localhost داده شد");
+			checkAll(state.ports);
+		} else toast("دسترسی داده نشد", "error");
+	};
 
-  const savePort = (port) => {
-    if (!port.label.trim() || !port.url.trim())
-      return toast("نام و آدرس الزامی است", "error");
-    update((prev) => ({
-      ...prev,
-      ports: prev.ports.some((p) => p.id === port.id)
-        ? prev.ports.map((p) => (p.id === port.id ? port : p))
-        : [...prev.ports, port],
-    }));
-    setEditing(null);
-    toast("سرویس ذخیره شد");
-  };
+	const savePort = (port) => {
+		if (!port.label.trim() || !port.url.trim())
+			return toast("نام و آدرس الزامی است", "error");
+		update((prev) => ({
+			...prev,
+			ports: prev.ports.some((p) => p.id === port.id)
+				? prev.ports.map((p) => (p.id === port.id ? port : p))
+				: [...prev.ports, port],
+		}));
+		setEditing(null);
+		toast("سرویس ذخیره شد");
+	};
 
-  const removePort = (id) => {
-    update((prev) => ({
-      ...prev,
-      ports: prev.ports.filter((p) => p.id !== id),
-    }));
-    toast("سرویس حذف شد");
-  };
+	const removePort = (id) => {
+		update((prev) => ({
+			...prev,
+			ports: prev.ports.filter((p) => p.id !== id),
+		}));
+		toast("سرویس حذف شد");
+	};
 
-  const portOf = (url) => {
-    try {
-      const u = new URL(url);
-      return u.port || (u.protocol === "https:" ? "443" : "80");
-    } catch {
-      return "—";
-    }
-  };
+	const portOf = (url) => {
+		try {
+			const u = new URL(url);
+			return u.port || (u.protocol === "https:" ? "443" : "80");
+		} catch {
+			return "—";
+		}
+	};
 
-  return (
-    <Card className="p-6 lg:p-7 space-y-4">
-      <CardHead
-        icon="⚡"
-        title="سرورهای لوکال فعال"
-        subtitle="پایش واقعی پورت‌ها با درخواست HTTP"
-        aside={
-          <div className="flex items-center gap-2 shrink-0">
-            <Button
-              className="px-2.5 py-1.5"
-              onClick={() => setEditing(emptyPort())}
-              title="افزودن سرویس"
-            >
-              <Icons.plus className="w-3.5 h-3.5" />
-            </Button>
-            <Button
-              className="px-2.5 py-1.5"
-              onClick={() => (granted ? checkAll(state.ports) : grant())}
-              disabled={checking}
-            >
-              <Icons.refresh
-                className={`w-3.5 h-3.5 ${checking ? "animate-spin" : ""}`}
-              />
-              <span className="hidden sm:inline">
-                {granted ? "بررسی سلامت" : "فعال‌سازی پایش"}
-              </span>
-            </Button>
-          </div>
-        }
-      />
+	return (
+		<Card className="p-6 lg:p-7 space-y-4">
+			<CardHead
+				icon="⚡"
+				title="سرورهای لوکال فعال"
+				subtitle="پایش واقعی پورت‌ها با درخواست HTTP"
+				aside={
+					<div className="flex items-center gap-2 shrink-0">
+						<Button
+							className="px-2.5 py-1.5"
+							onClick={() => setEditing(emptyPort())}
+							title="افزودن سرویس"
+						>
+							<Icons.plus className="w-3.5 h-3.5" />
+						</Button>
+						<Button
+							className="px-2.5 py-1.5"
+							onClick={() => (granted ? checkAll(state.ports) : grant())}
+							disabled={checking}
+						>
+							<Icons.refresh
+								className={`w-3.5 h-3.5 ${checking ? "animate-spin" : ""}`}
+							/>
+							<span className="hidden sm:inline">
+								{granted ? "بررسی سلامت" : "فعال‌سازی پایش"}
+							</span>
+						</Button>
+					</div>
+				}
+			/>
 
-      {!granted && (
-        <p className="text-[11px] text-warnSoft/90 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
-          برای بررسی واقعی وضعیت پورت‌ها، DevTab به اجازه دسترسی به{" "}
-          <code className="font-mono">localhost</code> نیاز دارد. این اجازه
-          اختیاری است و هر زمان از بخش تنظیمات قابل لغو است.
-        </p>
-      )}
+			{!granted && (
+				<p className="text-[11px] text-warnSoft/90 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
+					برای بررسی واقعی وضعیت پورت‌ها، DevTab به اجازه دسترسی به{" "}
+					<code className=" ">localhost</code> نیاز دارد. این اجازه اختیاری است
+					و هر زمان از بخش تنظیمات قابل لغو است.
+				</p>
+			)}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-        {state.ports.map((p) => {
-          const h = health[p.id];
-          const a = accent(p.accent);
-          return (
-            <div
-              key={p.id}
-              className={`p-3.5 rounded-2xl bg-canvas border border-borderDark transition group ${a.hover}`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => openUrl(p.url)}
-                  className="flex items-center gap-2.5 min-w-0 text-right"
-                >
-                  <span
-                    className={`w-9 h-9 shrink-0 rounded-xl font-mono text-[11px] font-bold flex items-center justify-center group-hover:scale-105 transition ${a.chip}`}
-                  >
-                    {portOf(p.url)}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-xs font-bold text-fg truncate">
-                      {p.label}
-                    </span>
-                    <span
-                      className="block text-[10px] text-fgMuted font-mono truncate"
-                      dir="ltr"
-                    >
-                      {p.url}
-                    </span>
-                  </span>
-                </button>
-                <span
-                  className={`text-[10px] font-mono px-2 py-0.5 rounded-full border shrink-0 ${
-                    !h
-                      ? "bg-slate-500/15 text-fgMuted border-slate-500/30"
-                      : h.up
-                        ? "bg-emerald-500/20 text-brandSoft border-emerald-500/30"
-                        : "bg-rose-500/15 text-dangerSoft border-rose-500/30"
-                  }`}
-                >
-                  {!h
-                    ? "UNKNOWN"
-                    : h.up
-                      ? `${h.status}`
-                      : h.aborted
-                        ? "TIMEOUT"
-                        : "DOWN"}
-                </span>
-              </div>
-              <div className="mt-3 pt-2 border-t border-borderDark/60 flex items-center justify-between text-[10px] text-fgMuted font-mono">
-                <span>{h ? `${num(h.latency, fa)}ms` : "بررسی نشده"}</span>
-                <div className="flex items-center gap-2">
-                  <span>{relativeFa(h?.at)}</span>
-                  <button
-                    type="button"
-                    onClick={() => setEditing(p)}
-                    className="text-fgSubtle hover:text-brand transition"
-                    title="ویرایش"
-                  >
-                    <Icons.gear className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removePort(p.id)}
-                    className="text-fgSubtle hover:text-danger transition"
-                    title="حذف"
-                  >
-                    <Icons.trash className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-        {state.ports.length === 0 && (
-          <p className="text-xs text-fgSubtle col-span-full text-center py-6">
-            هنوز سرویسی اضافه نشده است.
-          </p>
-        )}
-      </div>
+			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+				{state.ports.map((p) => {
+					const h = health[p.id];
+					const a = accent(p.accent);
+					return (
+						<div
+							key={p.id}
+							className={`p-3.5 rounded-2xl bg-canvas border border-borderDark transition group ${a.hover}`}
+						>
+							<div className="flex items-center justify-between gap-3">
+								<button
+									type="button"
+									onClick={() => openUrl(p.url)}
+									className="flex items-center gap-2.5 min-w-0 text-right"
+								>
+									<span
+										className={`w-9 h-9 shrink-0 rounded-xl  text-[11px] font-bold flex items-center justify-center group-hover:scale-105 transition ${a.chip}`}
+									>
+										{portOf(p.url)}
+									</span>
+									<span className="min-w-0">
+										<span className="block text-xs font-bold text-fg truncate">
+											{p.label}
+										</span>
+										<span
+											className="block text-[10px] text-fgMuted  truncate"
+											dir="ltr"
+										>
+											{p.url}
+										</span>
+									</span>
+								</button>
+								<span
+									className={`text-[10px]  px-2 py-0.5 rounded-full border shrink-0 ${
+										!h
+											? "bg-slate-500/15 text-fgMuted border-slate-500/30"
+											: h.up
+												? "bg-emerald-500/20 text-brandSoft border-emerald-500/30"
+												: "bg-rose-500/15 text-dangerSoft border-rose-500/30"
+									}`}
+								>
+									{!h
+										? "UNKNOWN"
+										: h.up
+											? `${h.status}`
+											: h.aborted
+												? "TIMEOUT"
+												: "DOWN"}
+								</span>
+							</div>
+							<div className="mt-3 pt-2 border-t border-borderDark/60 flex items-center justify-between text-[10px] text-fgMuted ">
+								<span>{h ? `${num(h.latency, fa)}ms` : "بررسی نشده"}</span>
+								<div className="flex items-center gap-2">
+									<span>{relativeFa(h?.at)}</span>
+									<button
+										type="button"
+										onClick={() => setEditing(p)}
+										className="text-fgSubtle hover:text-brand transition"
+										title="ویرایش"
+									>
+										<Icons.gear className="w-3.5 h-3.5" />
+									</button>
+									<button
+										type="button"
+										onClick={() => removePort(p.id)}
+										className="text-fgSubtle hover:text-danger transition"
+										title="حذف"
+									>
+										<Icons.trash className="w-3.5 h-3.5" />
+									</button>
+								</div>
+							</div>
+						</div>
+					);
+				})}
+				{state.ports.length === 0 && (
+					<p className="text-xs text-fgSubtle col-span-full text-center py-6">
+						هنوز سرویسی اضافه نشده است.
+					</p>
+				)}
+			</div>
 
-      <PortModal
-        port={editing}
-        onClose={() => setEditing(null)}
-        onSave={savePort}
-      />
-    </Card>
-  );
+			<PortModal
+				port={editing}
+				onClose={() => setEditing(null)}
+				onSave={savePort}
+			/>
+		</Card>
+	);
 }
 
 function PortModal({ port, onClose, onSave }) {
-  const [draft, setDraft] = useState(port);
-  useEffect(() => setDraft(port), [port]);
-  if (!draft) return null;
+	const [draft, setDraft] = useState(port);
+	useEffect(() => setDraft(port), [port]);
+	if (!draft) return null;
 
-  return (
-    <Modal
-      open={Boolean(port)}
-      title="سرویس لوکال"
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>انصراف</Button>
-          <Button variant="primary" onClick={() => onSave(draft)}>
-            ذخیره
-          </Button>
-        </>
-      }
-    >
-      <Field label="نام سرویس">
-        <Input
-          value={draft.label}
-          autoFocus
-          onChange={(e) => setDraft({ ...draft, label: e.target.value })}
-          placeholder="Next.js Client"
-        />
-      </Field>
-      <Field label="آدرس" hint="برای پایش سلامت باید آدرس HTTP باشد.">
-        <Input
-          dir="ltr"
-          className="code-font"
-          value={draft.url}
-          onChange={(e) => setDraft({ ...draft, url: e.target.value })}
-          placeholder="http://localhost:3000"
-        />
-      </Field>
-      <Field label="رنگ">
-        <Select
-          value={draft.accent}
-          onChange={(e) => setDraft({ ...draft, accent: e.target.value })}
-        >
-          <option value="emerald">سبز</option>
-          <option value="cyan">فیروزه‌ای</option>
-          <option value="blue">آبی</option>
-          <option value="amber">کهربایی</option>
-          <option value="purple">بنفش</option>
-          <option value="rose">سرخ</option>
-        </Select>
-      </Field>
-    </Modal>
-  );
+	return (
+		<Modal
+			open={Boolean(port)}
+			title="سرویس لوکال"
+			onClose={onClose}
+			footer={
+				<>
+					<Button onClick={onClose}>انصراف</Button>
+					<Button variant="primary" onClick={() => onSave(draft)}>
+						ذخیره
+					</Button>
+				</>
+			}
+		>
+			<Field label="نام سرویس">
+				<Input
+					value={draft.label}
+					autoFocus
+					onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+					placeholder="Next.js Client"
+				/>
+			</Field>
+			<Field label="آدرس" hint="برای پایش سلامت باید آدرس HTTP باشد.">
+				<Input
+					dir="ltr"
+					className="code-font"
+					value={draft.url}
+					onChange={(e) => setDraft({ ...draft, url: e.target.value })}
+					placeholder="http://localhost:3000"
+				/>
+			</Field>
+			<Field label="رنگ">
+				<Select
+					value={draft.accent}
+					onChange={(e) => setDraft({ ...draft, accent: e.target.value })}
+				>
+					<option value="emerald">سبز</option>
+					<option value="cyan">فیروزه‌ای</option>
+					<option value="blue">آبی</option>
+					<option value="amber">کهربایی</option>
+					<option value="purple">بنفش</option>
+					<option value="rose">سرخ</option>
+				</Select>
+			</Field>
+		</Modal>
+	);
 }
 
 /* ------------------------------------------------------------------ tab -- */
 
 export default function Dashboard({ onNavigate }) {
-  return (
-    <div className="space-y-6 fade-in">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className="lg:col-span-7 flex">
-          <HeroCard
-            onGoTools={() => onNavigate("tools")}
-            onGoBookmarks={() => onNavigate("bookmarks")}
-          />
-        </div>
-        <TodayCard onGoFocus={() => onNavigate("focus")} />
-      </div>
-      <PortsCard />
-    </div>
-  );
+	return (
+		<div className="space-y-6 fade-in">
+			<div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+				<div className="lg:col-span-7 flex">
+					<HeroCard
+						onGoTools={() => onNavigate("tools")}
+						onGoBookmarks={() => onNavigate("bookmarks")}
+					/>
+				</div>
+				<TodayCard onGoFocus={() => onNavigate("focus")} />
+			</div>
+			<PortsCard />
+		</div>
+	);
 }

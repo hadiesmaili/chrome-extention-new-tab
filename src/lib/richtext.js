@@ -14,57 +14,101 @@
 
 /** Kept, with their formatting meaning. */
 export const ALLOWED_TAGS = new Set([
-  'p', 'div', 'br', 'span', 'hr',
-  'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'ins', 'mark', 'sub', 'sup',
-  'ul', 'ol', 'li', 'blockquote', 'pre', 'code',
-  'h1', 'h2', 'h3', 'h4',
-  'a',
-  // execCommand still emits <font> in some paths even with styleWithCSS on.
-  'font',
-])
+	"p",
+	"div",
+	"br",
+	"span",
+	"hr",
+	"b",
+	"strong",
+	"i",
+	"em",
+	"u",
+	"s",
+	"strike",
+	"del",
+	"ins",
+	"mark",
+	"sub",
+	"sup",
+	"ul",
+	"ol",
+	"li",
+	"blockquote",
+	"pre",
+	"code",
+	"h1",
+	"h2",
+	"h3",
+	"h4",
+	"a",
+	// execCommand still emits <font> in some paths even with styleWithCSS on.
+	"font",
+]);
 
 /** Dropped along with everything inside them. */
 export const DROPPED_TAGS = new Set([
-  'script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'title',
-  'form', 'input', 'button', 'select', 'textarea', 'option',
-  'svg', 'math', 'video', 'audio', 'source', 'track', 'canvas',
-  // Images are dropped rather than kept: a remote <img> would be the one
-  // network request this extension makes, and an inlined data: URI would put
-  // megabytes of base64 into chrome.storage.
-  'img', 'picture', 'figure',
-])
+	"script",
+	"style",
+	"iframe",
+	"object",
+	"embed",
+	"link",
+	"meta",
+	"base",
+	"title",
+	"form",
+	"input",
+	"button",
+	"select",
+	"textarea",
+	"option",
+	"svg",
+	"math",
+	"video",
+	"audio",
+	"source",
+	"track",
+	"canvas",
+	// Images are dropped rather than kept: a remote <img> would be the one
+	// network request this extension makes, and an inlined data: URI would put
+	// megabytes of base64 into chrome.storage.
+	"img",
+	"picture",
+	"figure",
+]);
 
-const GLOBAL_ATTRS = new Set(['dir', 'style'])
+const GLOBAL_ATTRS = new Set(["dir", "style"]);
 const TAG_ATTRS = {
-  a: new Set(['href', 'target', 'rel', 'title']),
-  font: new Set(['face', 'size', 'color']),
-  ol: new Set(['start', 'type']),
-}
+	a: new Set(["href", "target", "rel", "title"]),
+	font: new Set(["face", "size", "color"]),
+	ol: new Set(["start", "type"]),
+};
 
 /** CSS properties a note may carry. Everything else is stripped. */
 export const ALLOWED_STYLES = new Set([
-  'font-weight',
-  'font-style',
-  'font-family',
-  'font-size',
-  'text-decoration',
-  'text-decoration-line',
-  'text-align',
-  'color',
-  'background-color',
-  'direction',
-  'unicode-bidi',
-  'margin-inline-start',
-  'padding-inline-start',
-])
+	"font-weight",
+	"font-style",
+	"font-family",
+	"font-size",
+	"text-decoration",
+	"text-decoration-line",
+	"text-align",
+	"color",
+	"background-color",
+	"direction",
+	"unicode-bidi",
+	"margin-inline-start",
+	"padding-inline-start",
+]);
 
-const UNSAFE_VALUE = /url\s*\(|expression\s*\(|javascript:|@import|[\\]/i
+const UNSAFE_VALUE = /url\s*\(|expression\s*\(|javascript:|@import|[\\]/i;
 
 export function isAllowedAttr(tag, name) {
-  const attr = name.toLowerCase()
-  // Every `on*` handler, and anything exotic, fails the whitelist below.
-  if (GLOBAL_ATTRS.has(attr)) return true
-  return Boolean(TAG_ATTRS[tag]?.has(attr))
+	const attr = name.toLowerCase();
+	// Every `on*` handler, and anything exotic, fails the whitelist below.
+	if (GLOBAL_ATTRS.has(attr)) return true;
+	return Boolean(TAG_ATTRS[tag]?.has(attr));
 }
 
 /**
@@ -72,86 +116,88 @@ export function isAllowedAttr(tag, name) {
  * value that could fetch or evaluate something (`url()`, `expression()`).
  */
 export function sanitizeStyle(cssText) {
-  if (typeof cssText !== 'string') return ''
-  const kept = []
-  for (const part of cssText.split(';')) {
-    const at = part.indexOf(':')
-    if (at === -1) continue
-    const prop = part.slice(0, at).trim().toLowerCase()
-    const value = part.slice(at + 1).trim()
-    if (!prop || !value) continue
-    if (!ALLOWED_STYLES.has(prop)) continue
-    if (UNSAFE_VALUE.test(value)) continue
-    // `!important` would let note content outrank the app's own styles.
-    kept.push(`${prop}: ${value.replace(/!\s*important/gi, '').trim()}`)
-  }
-  return kept.join('; ')
+	if (typeof cssText !== "string") return "";
+	const kept = [];
+	for (const part of cssText.split(";")) {
+		const at = part.indexOf(":");
+		if (at === -1) continue;
+		const prop = part.slice(0, at).trim().toLowerCase();
+		const value = part.slice(at + 1).trim();
+		if (!prop || !value) continue;
+		if (!ALLOWED_STYLES.has(prop)) continue;
+		if (UNSAFE_VALUE.test(value)) continue;
+		// `!important` would let note content outrank the app's own styles.
+		kept.push(`${prop}: ${value.replace(/!\s*important/gi, "").trim()}`);
+	}
+	return kept.join("; ");
 }
 
 /** Only links that cannot execute or phone home on their own. */
 export function isSafeUrl(url) {
-  if (typeof url !== 'string') return false
-  const trimmed = url.trim()
-  if (!trimmed) return false
-  // Strip the control characters browsers tolerate inside schemes
-  // ("java\tscript:") before testing.
-  const bare = trimmed.replace(/[\u0000-\u0020]/g, '').toLowerCase()
-  if (/^(javascript|vbscript|file|blob|about):/.test(bare)) return false
-  if (bare.startsWith('data:')) return false
-  return /^(https?:|mailto:|#|\/)/.test(bare) || !/^[a-z][a-z0-9+.-]*:/.test(bare)
+	if (typeof url !== "string") return false;
+	const trimmed = url.trim();
+	if (!trimmed) return false;
+	// Strip the control characters browsers tolerate inside schemes
+	// ("java\tscript:") before testing.
+	const bare = trimmed.replace(/[\u0000-\u0020]/g, "").toLowerCase();
+	if (/^(javascript|vbscript|file|blob|about):/.test(bare)) return false;
+	if (bare.startsWith("data:")) return false;
+	return (
+		/^(https?:|mailto:|#|\/)/.test(bare) || !/^[a-z][a-z0-9+.-]*:/.test(bare)
+	);
 }
 
 /* ------------------------------------------------------------------ dom -- */
 
 function cleanElement(el) {
-  const tag = el.tagName.toLowerCase()
+	const tag = el.tagName.toLowerCase();
 
-  if (DROPPED_TAGS.has(tag)) {
-    el.remove()
-    return
-  }
+	if (DROPPED_TAGS.has(tag)) {
+		el.remove();
+		return;
+	}
 
-  // An unknown-but-harmless wrapper loses the tag and keeps its text.
-  if (!ALLOWED_TAGS.has(tag)) {
-    const parent = el.parentNode
-    while (el.firstChild) parent.insertBefore(el.firstChild, el)
-    el.remove()
-    return
-  }
+	// An unknown-but-harmless wrapper loses the tag and keeps its text.
+	if (!ALLOWED_TAGS.has(tag)) {
+		const parent = el.parentNode;
+		while (el.firstChild) parent.insertBefore(el.firstChild, el);
+		el.remove();
+		return;
+	}
 
-  for (const attr of [...el.attributes]) {
-    const name = attr.name.toLowerCase()
-    if (!isAllowedAttr(tag, name)) {
-      el.removeAttribute(attr.name)
-      continue
-    }
-    if (name === 'style') {
-      const safe = sanitizeStyle(attr.value)
-      if (safe) el.setAttribute('style', safe)
-      else el.removeAttribute('style')
-    }
-  }
+	for (const attr of [...el.attributes]) {
+		const name = attr.name.toLowerCase();
+		if (!isAllowedAttr(tag, name)) {
+			el.removeAttribute(attr.name);
+			continue;
+		}
+		if (name === "style") {
+			const safe = sanitizeStyle(attr.value);
+			if (safe) el.setAttribute("style", safe);
+			else el.removeAttribute("style");
+		}
+	}
 
-  if (tag === 'a') {
-    const href = el.getAttribute('href')
-    if (!href || !isSafeUrl(href)) el.removeAttribute('href')
-    else {
-      el.setAttribute('target', '_blank')
-      el.setAttribute('rel', 'noopener noreferrer')
-    }
-  }
+	if (tag === "a") {
+		const href = el.getAttribute("href");
+		if (!href || !isSafeUrl(href)) el.removeAttribute("href");
+		else {
+			el.setAttribute("target", "_blank");
+			el.setAttribute("rel", "noopener noreferrer");
+		}
+	}
 
-  for (const child of [...el.children]) cleanElement(child)
+	for (const child of [...el.children]) cleanElement(child);
 }
 
 /** Returns HTML that is safe to hand to `innerHTML`. */
 export function sanitizeHtml(html) {
-  if (typeof html !== 'string' || !html.trim()) return ''
-  if (typeof document === 'undefined') return ''
-  const doc = document.implementation.createHTMLDocument('note')
-  doc.body.innerHTML = html
-  for (const child of [...doc.body.children]) cleanElement(child)
-  return doc.body.innerHTML
+	if (typeof html !== "string" || !html.trim()) return "";
+	if (typeof document === "undefined") return "";
+	const doc = document.implementation.createHTMLDocument("note");
+	doc.body.innerHTML = html;
+	for (const child of [...doc.body.children]) cleanElement(child);
+	return doc.body.innerHTML;
 }
 
 /* ----------------------------------------------------------------- fonts -- */
@@ -159,34 +205,39 @@ export function sanitizeHtml(html) {
 // Only the two bundled families plus generic stacks — a web font would need a
 // network request the extension does not make.
 export const NOTE_FONTS = [
-  { key: 'sans', label: 'وزیرمتن', css: '"Vazirmatn", system-ui, sans-serif' },
-  { key: 'mono', label: 'جت‌برینز مونو', css: '"JetBrains Mono", ui-monospace, monospace' },
-  { key: 'system', label: 'سن‌سریف سیستم', css: 'system-ui, -apple-system, "Segoe UI", sans-serif' },
-  { key: 'serif', label: 'سریف', css: 'Georgia, "Times New Roman", serif' },
-]
+	{ key: "sans", label: "وزیرمتن", css: '"Vazirmatn", system-ui, sans-serif' },
+	{
+		key: "mono",
+		label: "جت‌برینز مونو",
+		css: '"JetBrains Mono", ui-monospace, monospace',
+	},
+	{
+		key: "system",
+		label: "سن‌سریف سیستم",
+		css: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+	},
+	{ key: "serif", label: "سریف", css: 'Georgia, "Times New Roman", serif' },
+];
 
 export const NOTE_SIZES = [
-  { key: 'sm', label: 'کوچک', css: '0.75rem' },
-  { key: 'md', label: 'عادی', css: '0.8125rem' },
-  { key: 'lg', label: 'بزرگ', css: '0.9375rem' },
-  { key: 'xl', label: 'خیلی بزرگ', css: '1.0625rem' },
-]
+	{ key: "sm", label: "کوچک", css: "0.75rem" },
+	{ key: "md", label: "عادی", css: "0.8125rem" },
+	{ key: "lg", label: "بزرگ", css: "0.9375rem" },
+	{ key: "xl", label: "خیلی بزرگ", css: "1.0625rem" },
+];
 
 export const fontCss = (key) =>
-  (NOTE_FONTS.find((f) => f.key === key) ?? NOTE_FONTS[0]).css
+	(NOTE_FONTS.find((f) => f.key === key) ?? NOTE_FONTS[0]).css;
 
 export const sizeCss = (key) =>
-  (NOTE_SIZES.find((s) => s.key === key) ?? NOTE_SIZES[1]).css
+	(NOTE_SIZES.find((s) => s.key === key) ?? NOTE_SIZES[1]).css;
 
-export const noteDir = (dir) => (dir === 'ltr' ? 'ltr' : 'rtl')
+export const noteDir = (dir) => (dir === "ltr" ? "ltr" : "rtl");
 
 /** True when the editor holds nothing but empty markup. */
 export function isBlankHtml(html) {
-  if (typeof html !== 'string') return true
-  return (
-    html
-      .replace(/<[^>]*>/g, '')
-      .replace(/&nbsp;|\u200c|\s/g, '')
-      .length === 0
-  )
+	if (typeof html !== "string") return true;
+	return (
+		html.replace(/<[^>]*>/g, "").replace(/&nbsp;|\u200c|\s/g, "").length === 0
+	);
 }

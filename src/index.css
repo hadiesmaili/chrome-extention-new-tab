@@ -3,17 +3,17 @@
 @tailwind utilities;
 
 @font-face {
-  font-family: "Vazirmatn";
-  src: url("/fonts/vazirmatn-var.woff2") format("woff2-variations");
-  font-weight: 100 900;
-  font-display: swap;
+	font-family: "Vazirmatn";
+	src: url("/fonts/vazirmatn-var.woff2") format("woff2-variations");
+	font-weight: 100 900;
+	font-display: swap;
 }
 
 @font-face {
-  font-family: "JetBrains Mono";
-  src: url("/fonts/jetbrains-mono-var.woff2") format("woff2-variations");
-  font-weight: 100 800;
-  font-display: swap;
+	font-family: "JetBrains Mono";
+	src: url("/fonts/jetbrains-mono-var.woff2") format("woff2-variations");
+	font-weight: 100 800;
+	font-display: swap;
 }
 
 /* Theme tokens — swapped by `data-theme` on <html>. Values are "R G B" so
@@ -29,311 +29,397 @@
    needs the per-theme shift, because -400 on white is unreadable. */
 :root,
 :root[data-theme="obsidian"] {
-  --c-canvas: 18 22 26;
-  --c-surface: 26 32 39;
-  --c-card: 31 38 48;
-  --c-elevated: 34 41 51;
-  --c-border: 40 50 62;
+	--c-canvas: 18 22 26;
+	--c-surface: 26 32 39;
+	--c-card: 31 38 48;
+	--c-elevated: 34 41 51;
+	--c-border: 40 50 62;
 
-  --c-fg: 255 255 255;
-  --c-fg-body: 226 232 240;
-  --c-fg-muted: 148 163 184;
-  --c-fg-subtle: 100 116 139;
+	--c-fg: 255 255 255;
+	--c-fg-body: 226 232 240;
+	--c-fg-muted: 148 163 184;
+	--c-fg-subtle: 100 116 139;
 
-  --a-brand: 52 211 153;
-  --a-brand-soft: 110 231 183;
-  --a-warn: 251 191 36;
-  --a-warn-soft: 252 211 77;
-  --a-danger: 251 113 133;
-  --a-danger-soft: 253 164 175;
-  --a-info: 34 211 238;
-  --a-info-soft: 103 232 249;
-  --a-blue: 96 165 250;
-  --a-blue-soft: 147 197 253;
-  --a-insight: 192 132 252;
-  --a-insight-soft: 216 180 254;
+	--a-brand: 52 211 153;
+	--a-brand-soft: 110 231 183;
+	--a-warn: 251 191 36;
+	--a-warn-soft: 252 211 77;
+	--a-danger: 251 113 133;
+	--a-danger-soft: 253 164 175;
+	--a-info: 34 211 238;
+	--a-info-soft: 103 232 249;
+	--a-blue: 96 165 250;
+	--a-blue-soft: 147 197 253;
+	--a-insight: 192 132 252;
+	--a-insight-soft: 216 180 254;
 
-  --shadow-bento:
-    0 20px 40px -15px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+	--shadow-bento:
+		0 20px 40px -15px rgba(0, 0, 0, 0.4),
+		inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
 }
 
 :root[data-theme="nordic"] {
-  --c-canvas: 36 41 51;
-  --c-surface: 46 52 64;
-  --c-card: 51 58 71;
-  --c-elevated: 59 66 82;
-  --c-border: 67 76 94;
+	--c-canvas: 36 41 51;
+	--c-surface: 46 52 64;
+	--c-card: 51 58 71;
+	--c-elevated: 59 66 82;
+	--c-border: 67 76 94;
 
-  --c-fg: 236 239 244;
-  --c-fg-body: 216 222 233;
-  --c-fg-muted: 160 174 192;
-  --c-fg-subtle: 123 135 148;
+	--c-fg: 236 239 244;
+	--c-fg-body: 216 222 233;
+	--c-fg-muted: 160 174 192;
+	--c-fg-subtle: 123 135 148;
 }
 
 :root[data-theme="oled"] {
-  --c-canvas: 0 0 0;
-  --c-surface: 10 12 14;
-  --c-card: 14 17 20;
-  --c-elevated: 20 24 28;
-  --c-border: 32 38 46;
+	--c-canvas: 0 0 0;
+	--c-surface: 10 12 14;
+	--c-card: 14 17 20;
+	--c-elevated: 20 24 28;
+	--c-border: 32 38 46;
 
-  --c-fg: 255 255 255;
-  --c-fg-body: 226 232 240;
-  --c-fg-muted: 148 163 184;
-  --c-fg-subtle: 100 116 139;
+	--c-fg: 255 255 255;
+	--c-fg-body: 226 232 240;
+	--c-fg-muted: 148 163 184;
+	--c-fg-subtle: 100 116 139;
 
-  --shadow-bento:
-    0 20px 40px -15px rgba(0, 0, 0, 0.7),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+	--shadow-bento:
+		0 20px 40px -15px rgba(0, 0, 0, 0.7),
+		inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
 }
 
 /* Obsidian Dark — the supplied semantic palette, dark half. */
 :root[data-theme="obsidian-dark"] {
-  --c-canvas: 17 20 23; /* background-canvas  #111417 */
-  --c-surface: 22 26 28; /* background-surface  #161a1c */
-  --c-card: 31 37 40; /* surface-elevated    #1f2528 */
-  --c-elevated: 52 60 63; /* surface-subtle      #343c3f */
-  --c-border: 52 60 63; /* border-default      #343c3f */
+	--c-canvas: 17 20 23; /* background-canvas  #111417 */
+	--c-surface: 22 26 28; /* background-surface  #161a1c */
+	--c-card: 31 37 40; /* surface-elevated    #1f2528 */
+	--c-elevated: 52 60 63; /* surface-subtle      #343c3f */
+	--c-border: 52 60 63; /* border-default      #343c3f */
 
-  --c-fg: 245 247 247; /* foreground-default  #f5f7f7 */
-  --c-fg-body: 219 225 226;
-  --c-fg-muted: 184 193 195; /* foreground-muted    #b8c1c3 */
-  --c-fg-subtle: 143 155 158; /* foreground-subtle   #8f9b9e */
+	--c-fg: 245 247 247; /* foreground-default  #f5f7f7 */
+	--c-fg-body: 219 225 226;
+	--c-fg-muted: 184 193 195; /* foreground-muted    #b8c1c3 */
+	--c-fg-subtle: 143 155 158; /* foreground-subtle   #8f9b9e */
 
-  --a-brand: 49 220 126; /* status-success-fg   #31dc7e */
-  --a-brand-soft: 2 179 82; /* #02b352 */
-  --a-warn: 250 204 21; /* status-warning-fg   #facc15 */
-  --a-warn-soft: 224 169 10; /* #e0a90a */
-  --a-danger: 248 113 113; /* status-critical-border #f87171 */
-  --a-danger-soft: 239 68 68; /* #ef4444 */
-  --a-info: 64 150 255; /* status-info-fg      #4096ff */
-  --a-info-soft: 22 119 255; /* #1677ff */
-  --a-blue: 64 150 255;
-  --a-blue-soft: 22 119 255;
-  --a-insight: 167 139 250; /* status-insight-fg   #a78bfa */
-  --a-insight-soft: 139 92 246;
+	--a-brand: 49 220 126; /* status-success-fg   #31dc7e */
+	--a-brand-soft: 2 179 82; /* #02b352 */
+	--a-warn: 250 204 21; /* status-warning-fg   #facc15 */
+	--a-warn-soft: 224 169 10; /* #e0a90a */
+	--a-danger: 248 113 113; /* status-critical-border #f87171 */
+	--a-danger-soft: 239 68 68; /* #ef4444 */
+	--a-info: 64 150 255; /* status-info-fg      #4096ff */
+	--a-info-soft: 22 119 255; /* #1677ff */
+	--a-blue: 64 150 255;
+	--a-blue-soft: 22 119 255;
+	--a-insight: 167 139 250; /* status-insight-fg   #a78bfa */
+	--a-insight-soft: 139 92 246;
 
-  --shadow-bento:
-    0 20px 40px -15px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+	--shadow-bento:
+		0 20px 40px -15px rgba(0, 0, 0, 0.5),
+		inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
 }
 
 /* Obsidian Light — the light half. The page sits on `background-surface` and
    cards on `surface-elevated`, so a card still reads as raised against it. */
 :root[data-theme="obsidian-light"] {
-  --c-canvas: 245 247 247; /* background-surface        #f5f7f7 */
-  --c-surface: 255 255 255; /* surface-elevated          #ffffff */
-  --c-card: 255 255 255;
-  --c-elevated: 232 236 236; /* surface-subtle            #e8ecec */
-  --c-border: 214 220 221; /* border-default            #d6dcdd */
+	--c-canvas: 245 247 247; /* background-surface        #f5f7f7 */
+	--c-surface: 255 255 255; /* surface-elevated          #ffffff */
+	--c-card: 255 255 255;
+	--c-elevated: 232 236 236; /* surface-subtle            #e8ecec */
+	--c-border: 214 220 221; /* border-default            #d6dcdd */
 
-  /* The ramp is compressed relative to the dark themes: the palette's
+	/* The ramp is compressed relative to the dark themes: the palette's
      `foreground-subtle` (#8f9b9e) only reaches 2.7:1 on white, so the two
      quietest tiers are darkened until even 9px hint text clears AA. */
-  --c-fg: 17 20 23; /* foreground-default  #111417 — 19.1:1 */
-  --c-fg-body: 52 60 63; /* neutral-700         #343c3f — 11.2:1 */
-  --c-fg-muted: 92 104 107; /* #5c686b —  5.5:1 */
-  --c-fg-subtle: 99 110 112; /* #636e70 —  5.3:1 */
+	--c-fg: 17 20 23; /* foreground-default  #111417 — 19.1:1 */
+	--c-fg-body: 52 60 63; /* neutral-700         #343c3f — 11.2:1 */
+	--c-fg-muted: 92 104 107; /* #5c686b —  5.5:1 */
+	--c-fg-subtle: 99 110 112; /* #636e70 —  5.3:1 */
 
-  /* Accent text darkened for the same reason — each is checked both on white
+	/* Accent text darkened for the same reason — each is checked both on white
      and on its own `bg-<accent>-500/10` chip. */
-  --a-brand: 4 120 87; /* #047857 —  5.6:1 */
-  --a-brand-soft: 6 95 70; /* #065f46 —  7.1:1 */
-  --a-warn: 161 98 7; /* #a16207 —  4.9:1 */
-  --a-warn-soft: 133 77 14; /* #854d0e —  6.6:1 */
-  --a-danger: 220 38 38; /* #dc2626 —  4.8:1 */
-  --a-danger-soft: 185 28 28; /* #b91c1c —  6.6:1 */
-  --a-info: 14 116 144; /* #0e7490 —  5.2:1 */
-  --a-info-soft: 21 94 117; /* #155e75 —  7.0:1 */
-  --a-blue: 29 78 216; /* #1d4ed8 —  6.7:1 */
-  --a-blue-soft: 30 64 175; /* #1e40af —  8.6:1 */
-  --a-insight: 124 58 237; /* #7c3aed —  5.6:1 */
-  --a-insight-soft: 109 40 217; /* #6d28d9 —  7.2:1 */
+	--a-brand: 4 120 87; /* #047857 —  5.6:1 */
+	--a-brand-soft: 6 95 70; /* #065f46 —  7.1:1 */
+	--a-warn: 161 98 7; /* #a16207 —  4.9:1 */
+	--a-warn-soft: 133 77 14; /* #854d0e —  6.6:1 */
+	--a-danger: 220 38 38; /* #dc2626 —  4.8:1 */
+	--a-danger-soft: 185 28 28; /* #b91c1c —  6.6:1 */
+	--a-info: 14 116 144; /* #0e7490 —  5.2:1 */
+	--a-info-soft: 21 94 117; /* #155e75 —  7.0:1 */
+	--a-blue: 29 78 216; /* #1d4ed8 —  6.7:1 */
+	--a-blue-soft: 30 64 175; /* #1e40af —  8.6:1 */
+	--a-insight: 124 58 237; /* #7c3aed —  5.6:1 */
+	--a-insight-soft: 109 40 217; /* #6d28d9 —  7.2:1 */
 
-  --shadow-bento:
-    0 18px 36px -18px rgba(17, 20, 23, 0.18),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+	--shadow-bento:
+		0 18px 36px -18px rgba(17, 20, 23, 0.18),
+		inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
 }
 
 /* Sandstone — the second light theme, same structure on a warm neutral ramp:
    the greys carry a yellow-red cast instead of the cool green-blue one. */
 :root[data-theme="sandstone"] {
-  --c-canvas: 250 247 242; /* #faf7f2 */
-  --c-surface: 255 253 250; /* #fffdfa */
-  --c-card: 255 253 250;
-  --c-elevated: 240 233 224; /* #f0e9e0 */
-  --c-border: 226 217 204; /* #e2d9cc */
+	--c-canvas: 250 247 242; /* #faf7f2 */
+	--c-surface: 255 253 250; /* #fffdfa */
+	--c-card: 255 253 250;
+	--c-elevated: 240 233 224; /* #f0e9e0 */
+	--c-border: 226 217 204; /* #e2d9cc */
 
-  --c-fg: 28 25 23; /* #1c1917 — 17.4:1 */
-  --c-fg-body: 68 64 60; /* #44403c —  9.7:1 */
-  --c-fg-muted: 95 85 76; /* #5f554c —  6.9:1 */
-  --c-fg-subtle: 111 101 92; /* #6f655c —  5.3:1 */
+	--c-fg: 28 25 23; /* #1c1917 — 17.4:1 */
+	--c-fg-body: 68 64 60; /* #44403c —  9.7:1 */
+	--c-fg-muted: 95 85 76; /* #5f554c —  6.9:1 */
+	--c-fg-subtle: 111 101 92; /* #6f655c —  5.3:1 */
 
-  --a-brand: 4 120 87; /* #047857 */
-  --a-brand-soft: 6 95 70; /* #065f46 */
-  --a-warn: 161 98 7; /* #a16207 */
-  --a-warn-soft: 133 77 14; /* #854d0e */
-  --a-danger: 185 28 28; /* #b91c1c */
-  --a-danger-soft: 153 27 27; /* #991b1b */
-  --a-info: 14 116 144; /* #0e7490 */
-  --a-info-soft: 21 94 117; /* #155e75 */
-  --a-blue: 29 78 216; /* #1d4ed8 */
-  --a-blue-soft: 30 64 175; /* #1e40af */
-  --a-insight: 124 58 237; /* #7c3aed */
-  --a-insight-soft: 109 40 217; /* #6d28d9 */
+	--a-brand: 4 120 87; /* #047857 */
+	--a-brand-soft: 6 95 70; /* #065f46 */
+	--a-warn: 161 98 7; /* #a16207 */
+	--a-warn-soft: 133 77 14; /* #854d0e */
+	--a-danger: 185 28 28; /* #b91c1c */
+	--a-danger-soft: 153 27 27; /* #991b1b */
+	--a-info: 14 116 144; /* #0e7490 */
+	--a-info-soft: 21 94 117; /* #155e75 */
+	--a-blue: 29 78 216; /* #1d4ed8 */
+	--a-blue-soft: 30 64 175; /* #1e40af */
+	--a-insight: 124 58 237; /* #7c3aed */
+	--a-insight-soft: 109 40 217; /* #6d28d9 */
 
-  --shadow-bento:
-    0 18px 36px -18px rgba(68, 54, 40, 0.22),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+	--shadow-bento:
+		0 18px 36px -18px rgba(68, 54, 40, 0.22),
+		inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
 }
 
 /* Drives the browser's own rendering: <select> popups, checkbox chrome and the
    default scrollbar. Without it a light theme gets dark native dropdowns. */
 :root {
-  color-scheme: dark;
+	color-scheme: dark;
 }
 :root[data-theme="obsidian-light"],
 :root[data-theme="sandstone"] {
-  color-scheme: light;
+	color-scheme: light;
 }
 
 html,
 body {
-  height: 100%;
+	height: 100%;
+}
+
+/* Reserve the scrollbar track whether or not the page scrolls, so the header
+   never shifts sideways — and so the lock screen, which is `fixed` and has no
+   scrollbar of its own, lines its unlock button up with the header's lock
+   button exactly. */
+html {
+	scrollbar-gutter: stable;
 }
 
 body {
-  font-family: "Vazirmatn", system-ui, sans-serif;
-  background-color: rgb(var(--c-canvas));
-  color: rgb(var(--c-fg-body));
-  letter-spacing: -0.015em;
+	font-family: "Vazirmatn", system-ui, sans-serif;
+	background-color: rgb(var(--c-canvas));
+	color: rgb(var(--c-fg-body));
+	letter-spacing: -0.015em;
 }
 
 input[type="checkbox"],
 input[type="range"] {
-  accent-color: #10b981;
+	accent-color: #10b981;
+}
+
+/* Android 16 volume-mixer slider: a thin track with a tall, thin pill thumb
+   that splits the filled and empty halves. The fill width is driven from JS
+   through the --a16-fill custom property, since no engine lets us paint the
+   lower part of a native range track reliably. */
+.a16-slider {
+	position: relative;
+	display: flex;
+	align-items: center;
+	width: 100%;
+	height: 24px;
+}
+
+.a16-slider::before,
+.a16-slider::after {
+	content: "";
+	position: absolute;
+	inset-inline-start: 0;
+	top: 50%;
+	height: 4px;
+	border-radius: 2px;
+	transform: translateY(-50%);
+	pointer-events: none;
+}
+
+.a16-slider::before {
+	inset-inline-end: 0;
+	background: rgb(var(--c-border) / 0.9);
+}
+
+.a16-slider::after {
+	width: var(--a16-fill, 0%);
+	background: rgb(var(--a-blue));
+}
+
+.a16-slider input[type="range"] {
+	-webkit-appearance: none;
+	appearance: none;
+	position: relative;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	background: transparent;
+	cursor: pointer;
+	accent-color: auto;
+}
+
+.a16-slider input[type="range"]::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 4px;
+	height: 20px;
+	border: none;
+	border-radius: 2px;
+	background: rgb(var(--a-blue));
+}
+
+.a16-slider input[type="range"]::-moz-range-thumb {
+	width: 4px;
+	height: 20px;
+	border: none;
+	border-radius: 2px;
+	background: rgb(var(--a-blue));
+}
+
+.a16-slider input[type="range"]:focus-visible {
+	outline: none;
+}
+
+.a16-slider input[type="range"]:focus-visible::-webkit-slider-thumb {
+	box-shadow: 0 0 0 3px rgb(var(--a-blue) / 0.35);
+}
+
+.a16-slider input[type="range"]:focus-visible::-moz-range-thumb {
+	box-shadow: 0 0 0 3px rgb(var(--a-blue) / 0.35);
 }
 
 .code-font {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  direction: ltr;
-  text-align: left;
+	font-family: "JetBrains Mono", ui-monospace, monospace;
+	direction: ltr;
+	text-align: left;
 }
 
 .glass-card {
-  background: linear-gradient(
-    135deg,
-    rgb(var(--c-surface) / 0.95) 0%,
-    rgb(var(--c-canvas) / 0.98) 100%
-  );
-  backdrop-filter: blur(16px);
-  border: 1px solid rgb(var(--c-border) / 0.85);
+	background: linear-gradient(
+		135deg,
+		rgb(var(--c-surface) / 0.95) 0%,
+		rgb(var(--c-canvas) / 0.98) 100%
+	);
+	backdrop-filter: blur(16px);
+	border: 1px solid rgb(var(--c-border) / 0.85);
 }
 
 .fade-in {
-  animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+	animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
 }
 
 /* The rich-text note. Tailwind's preflight strips list markers and heading
    sizes, which a WYSIWYG editor needs back — scoped here so the reset keeps
    applying everywhere else. */
 .rich-note:empty::before {
-  content: attr(data-placeholder);
-  color: rgb(var(--c-fg-subtle));
-  pointer-events: none;
+	content: attr(data-placeholder);
+	color: rgb(var(--c-fg-subtle));
+	pointer-events: none;
 }
 
 .rich-note ul,
 .rich-note ol {
-  padding-inline-start: 1.5rem;
-  margin: 0.35rem 0;
+	padding-inline-start: 1.5rem;
+	margin: 0.35rem 0;
 }
 .rich-note ul {
-  list-style: disc;
+	list-style: disc;
 }
 .rich-note ol {
-  list-style: decimal;
+	list-style: decimal;
 }
 .rich-note h1 {
-  font-size: 1.5em;
-  font-weight: 800;
-  margin: 0.4em 0;
+	font-size: 1.5em;
+	font-weight: 800;
+	margin: 0.4em 0;
 }
 .rich-note h2 {
-  font-size: 1.3em;
-  font-weight: 700;
-  margin: 0.4em 0;
+	font-size: 1.3em;
+	font-weight: 700;
+	margin: 0.4em 0;
 }
 .rich-note h3 {
-  font-size: 1.15em;
-  font-weight: 700;
-  margin: 0.4em 0;
+	font-size: 1.15em;
+	font-weight: 700;
+	margin: 0.4em 0;
 }
 .rich-note blockquote {
-  border-inline-start: 2px solid rgb(var(--a-brand) / 0.5);
-  padding-inline-start: 0.7rem;
-  margin: 0.4rem 0;
-  color: rgb(var(--c-fg-muted));
+	border-inline-start: 2px solid rgb(var(--a-brand) / 0.5);
+	padding-inline-start: 0.7rem;
+	margin: 0.4rem 0;
+	color: rgb(var(--c-fg-muted));
 }
 .rich-note a {
-  color: rgb(var(--a-brand));
-  text-decoration: underline;
+	color: rgb(var(--a-brand));
+	text-decoration: underline;
 }
 .rich-note code,
 .rich-note pre {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  background: rgb(var(--c-canvas));
-  border-radius: 0.375rem;
+	font-family: "JetBrains Mono", ui-monospace, monospace;
+	background: rgb(var(--c-canvas));
+	border-radius: 0.375rem;
 }
 .rich-note code {
-  padding: 0.05rem 0.3rem;
+	padding: 0.05rem 0.3rem;
 }
 .rich-note pre {
-  padding: 0.5rem 0.65rem;
-  overflow-x: auto;
-  direction: ltr;
-  text-align: left;
+	padding: 0.5rem 0.65rem;
+	overflow-x: auto;
+	direction: ltr;
+	text-align: left;
 }
 .rich-note hr {
-  border-color: rgb(var(--c-border));
-  margin: 0.6rem 0;
+	border-color: rgb(var(--c-border));
+	margin: 0.6rem 0;
 }
 .rich-note mark {
-  background: rgb(var(--a-warn) / 0.3);
-  color: inherit;
+	background: rgb(var(--a-warn) / 0.3);
+	color: inherit;
 }
 
 /* Focus mode dims everything that is not the Pomodoro card. */
 body[data-focus="on"] .focus-dim {
-  opacity: 0.12;
-  filter: saturate(0.3);
-  pointer-events: none;
-  transition: opacity 0.4s ease;
+	opacity: 0.12;
+	filter: saturate(0.3);
+	pointer-events: none;
+	transition: opacity 0.4s ease;
 }
 
 ::-webkit-scrollbar {
-  width: 9px;
-  height: 9px;
+	width: 9px;
+	height: 9px;
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+	background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgb(var(--c-border));
-  border-radius: 9999px;
+	background: rgb(var(--c-border));
+	border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgb(var(--c-border) / 1.5);
+	background: rgb(var(--c-border) / 1.5);
 }

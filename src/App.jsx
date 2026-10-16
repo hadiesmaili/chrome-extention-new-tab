@@ -1,142 +1,188 @@
 import { useCallback, useEffect, useState } from "react";
-import Bookmarks from "./components/Bookmarks";
 import { ChatProvider } from "./chat";
-import { TasksProvider } from "./tasks";
+import Bookmarks from "./components/Bookmarks";
 import Dashboard from "./components/Dashboard";
 import Focus from "./components/Focus";
 import LocalAI from "./components/LocalAI";
+import LockScreen from "./components/LockScreen";
 import Settings from "./components/Settings";
 import Tools from "./components/Tools";
-import Welcome from "./components/Welcome";
 import { Icons, ToastProvider, useToast } from "./components/ui";
+import Welcome from "./components/Welcome";
+import {
+	loadLockedState,
+	saveLockedState,
+	subscribeLockedState,
+} from "./lib/lockscreen";
 import { useStore } from "./store";
+import { TasksProvider } from "./tasks";
 
 const TABS = [
-  {
-    id: "dashboard",
-    label: "داشبورد",
-    key: "1",
-    icon: Icons.grid,
-    Panel: Dashboard,
-  },
-  {
-    id: "focus",
-    label: "تمرکز",
-    key: "2",
-    icon: Icons.timer,
-    Panel: Focus,
-  },
-  {
-    id: "tools",
-    label: "ابزارهای فوری",
-    key: "3",
-    icon: Icons.bolt,
-    Panel: Tools,
-  },
-  {
-    id: "bookmarks",
-    label: "تب‌ها و نشانک‌ها",
-    key: "4",
-    icon: Icons.bookmark,
-    Panel: Bookmarks,
-  },
-  {
-    id: "localai",
-    label: "هوش لوکال",
-    key: "5",
-    icon: Icons.spark,
-    Panel: LocalAI,
-  },
-  {
-    id: "settings",
-    label: "تنظیمات",
-    key: "6",
-    icon: Icons.gear,
-    Panel: Settings,
-  },
+	{
+		id: "dashboard",
+		label: "داشبورد",
+		key: "1",
+		icon: Icons.grid,
+		Panel: Dashboard,
+	},
+	{
+		id: "focus",
+		label: "تمرکز",
+		key: "2",
+		icon: Icons.timer,
+		Panel: Focus,
+	},
+	{
+		id: "tools",
+		label: "ابزارهای فوری",
+		key: "3",
+		icon: Icons.bolt,
+		Panel: Tools,
+	},
+	{
+		id: "bookmarks",
+		label: "تب‌ها و نشانک‌ها",
+		key: "4",
+		icon: Icons.bookmark,
+		Panel: Bookmarks,
+	},
+	{
+		id: "localai",
+		label: "هوش لوکال",
+		key: "5",
+		icon: Icons.spark,
+		Panel: LocalAI,
+	},
+	{
+		id: "settings",
+		label: "تنظیمات",
+		key: "6",
+		icon: Icons.gear,
+		Panel: Settings,
+	},
 ];
 
 function Shell() {
-  const { state, setSettings } = useStore();
-  const toast = useToast();
-  // Reopens on the tab last used. Validated against TABS, so a tab that was
-  // renamed or removed between versions falls back instead of blanking.
-  const [active, setActive] = useState(() =>
-    TABS.some((t) => t.id === state.settings.activeTab)
-      ? state.settings.activeTab
-      : "dashboard",
-  );
+	const { state, setSettings } = useStore();
+	const toast = useToast();
+	const [locked, setLocked] = useState(false);
+	const [lockReady, setLockReady] = useState(false);
+	// Reopens on the tab last used. Validated against TABS, so a tab that was
+	// renamed or removed between versions falls back instead of blanking.
+	const [active, setActive] = useState(() =>
+		TABS.some((t) => t.id === state.settings.activeTab)
+			? state.settings.activeTab
+			: "dashboard",
+	);
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = state.settings.theme;
-  }, [state.settings.theme]);
+	useEffect(() => {
+		document.documentElement.dataset.theme = state.settings.theme;
+	}, [state.settings.theme]);
 
-  const go = useCallback(
-    (id) => {
-      setActive(id);
-      setSettings({ activeTab: id });
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    },
-    [setSettings],
-  );
+	useEffect(() => {
+		let active = true;
+		const unsubscribe = subscribeLockedState(setLocked);
+		loadLockedState()
+			.then((value) => {
+				if (active) setLocked(value);
+			})
+			.catch((error) => {
+				console.error("Unable to load the shared lock state", error);
+				toast("وضعیت قفل بارگذاری نشد", "error");
+			})
+			.finally(() => {
+				if (active) setLockReady(true);
+			});
+		return () => {
+			active = false;
+			unsubscribe();
+		};
+	}, [toast]);
 
-  // Number keys jump between tabs, unless the user is typing.
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const tag = document.activeElement?.tagName.toLowerCase();
-      if (tag === "input" || tag === "textarea" || tag === "select") return;
-      const hit = TABS.find((t) => t.key === e.key);
-      if (hit) go(hit.id);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [go]);
+	const setGlobalLock = useCallback(
+		async (next) => {
+			try {
+				await saveLockedState(next);
+				setLocked(next);
+			} catch (error) {
+				console.error("Unable to save the shared lock state", error);
+				toast("ذخیرهٔ وضعیت قفل ناموفق بود", "error");
+			}
+		},
+		[toast],
+	);
 
-  const Panel = TABS.find((t) => t.id === active).Panel;
+	const go = useCallback(
+		(id) => {
+			setActive(id);
+			setSettings({ activeTab: id });
+			window.scrollTo({ top: 0, behavior: "smooth" });
+		},
+		[setSettings],
+	);
 
-  return (
-    <div className="min-h-screen flex flex-col antialiased selection:bg-emerald-500 selection:text-white">
-      <Welcome />
-      <header className="w-full px-4 sm:px-8 py-3.5 flex items-center justify-between gap-3 border-b border-borderDark/80 sticky top-0 z-40 bg-canvas/90 backdrop-blur-xl">
-        <button
-          type="button"
-          className="flex items-center gap-2.5 group focus:outline-none shrink-0"
-          onClick={() => go("dashboard")}
-        >
-          <div className="w-9 h-9  rounded-full bg-emerald-600 flex items-center justify-center text-fg  group-hover:scale-105 transition">
-            <Icons.logo className="w-5 h-5" />
-          </div>
-          {/* <span className="text-xl sm:text-2xl font-black text-brand tracking-tight hidden sm:flex items-center gap-1.5">
+	// Number keys jump between tabs, unless the user is typing.
+	useEffect(() => {
+		const onKey = (e) => {
+			if (e.ctrlKey || e.metaKey || e.altKey) return;
+			const tag = document.activeElement?.tagName.toLowerCase();
+			if (tag === "input" || tag === "textarea" || tag === "select") return;
+			const hit = TABS.find((t) => t.key === e.key);
+			if (hit) go(hit.id);
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [go]);
+
+	const Panel = TABS.find((t) => t.id === active).Panel;
+
+	if (!lockReady) {
+		return <div className="min-h-screen bg-canvas" aria-busy="true" />;
+	}
+
+	return (
+		<>
+			<div className="min-h-screen flex flex-col antialiased selection:bg-emerald-500 selection:text-white">
+				<Welcome />
+				<header className="w-full px-4 sm:px-8 py-3.5 flex items-center justify-between gap-3 border-b border-borderDark/80 sticky top-0 z-40 bg-canvas/90 backdrop-blur-xl">
+					<button
+						type="button"
+						className="flex items-center gap-2.5 group focus:outline-none shrink-0"
+						onClick={() => go("dashboard")}
+					>
+						<div className="w-9 h-9  rounded-full bg-emerald-600 flex items-center justify-center text-fg  group-hover:scale-105 transition">
+							<Icons.logo className="w-5 h-5" />
+						</div>
+						{/* <span className="text-xl sm:text-2xl font-black text-brand tracking-tight hidden sm:flex items-center gap-1.5">
             DevTab
             <span className="bg-emerald-500/20 border border-emerald-500/40 text-brand text-[10px] font-bold px-1.5 py-0.5 rounded-md">
               PRO
             </span>
           </span> */}
-        </button>
+					</button>
 
-        {/* Six tabs no longer fit with labels at `md`, so the labels appear a
+					{/* Six tabs no longer fit with labels at `md`, so the labels appear a
             breakpoint later and the rail scrolls below that. */}
-        <nav className="flex items-center min-w-0 bg-surface border border-borderDark rounded-full p-1 shadow-inner text-xs sm:text-sm font-medium overflow-x-auto">
-          {TABS.map((t) => {
-            const on = active === t.id;
-            const Icon = t.icon;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => go(t.id)}
-                aria-current={on ? "page" : undefined}
-                className={`flex items-center h-11 gap-1.5 px-3 sm:px-4 py-1.5 rounded-full transition whitespace-nowrap ${
-                  on
-                    ? "bg-emerald-500 text-emerald-950 font-bold shadow-sm"
-                    : "text-fgMuted hover:text-fg hover:bg-elevated"
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="hidden lg:inline">{t.label}</span>
-                {/* <kbd
-                  className={`hidden xl:inline-block font-mono text-[9px] px-1 rounded ${
+					<nav className="flex items-center min-w-0 bg-surface border border-borderDark rounded-full p-1 shadow-inner text-xs sm:text-sm font-medium overflow-x-auto">
+						{TABS.map((t) => {
+							const on = active === t.id;
+							const Icon = t.icon;
+							return (
+								<button
+									key={t.id}
+									type="button"
+									onClick={() => go(t.id)}
+									aria-current={on ? "page" : undefined}
+									className={`flex items-center h-11 gap-1.5 px-3 sm:px-4 py-1.5 rounded-full transition whitespace-nowrap ${
+										on
+											? "bg-emerald-500 text-emerald-950 font-bold shadow-sm"
+											: "text-fgMuted hover:text-fg hover:bg-elevated"
+									}`}
+								>
+									<Icon className="w-4 h-4 shrink-0" />
+									<span className="hidden lg:inline">{t.label}</span>
+									{/* <kbd
+                  className={`hidden xl:inline-block  text-[9px] px-1 rounded ${
                     on
                       ? "bg-emerald-900/30 text-emerald-950"
                       : "bg-canvas text-fgMuted"
@@ -144,25 +190,26 @@ function Shell() {
                 >
                   {t.key}
                 </kbd> */}
-              </button>
-            );
-          })}
-        </nav>
+								</button>
+							);
+						})}
+					</nav>
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          {/* <div className="hidden lg:flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs px-3 py-1 rounded-full font-medium">
+					<div className="flex items-center gap-2.5 shrink-0">
+						{/* <div className="hidden lg:flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs px-3 py-1 rounded-full font-medium">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span>{isExtension ? "کلاینت لوکال (آفلاین)" : "حالت توسعه"}</span>
           </div> */}
-          <button
-            type="button"
-            className="w-9 h-9 rounded-full bg-surface border border-borderDark flex items-center justify-center text-fgBody hover:text-fg hover:border-slate-500 transition"
-            title="وضعیت ذخیره‌سازی"
-            onClick={() => toast("همه تغییرات در حافظه محلی ذخیره شده‌اند")}
-          >
-            <Icons.bell />
-          </button>
-          {/* <button
+						<button
+							type="button"
+							className="w-9 h-9 rounded-full bg-surface border border-borderDark flex items-center justify-center text-fgBody hover:text-fg hover:border-slate-500 transition"
+							title="قفل صفحه"
+							aria-label="قفل صفحه"
+							onClick={() => setGlobalLock(true)}
+						>
+							<Icons.lock className="w-4 h-4" />
+						</button>
+						{/* <button
             type="button"
             className="w-9 h-9 rounded-full bg-gradient-to-tr from-emerald-500 to-cyan-500 p-0.5"
             onClick={() => go('settings')}
@@ -172,26 +219,33 @@ function Shell() {
               {initials}
             </span>
           </button> */}
-        </div>
-      </header>
+					</div>
+				</header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
-        <Panel key={active} onNavigate={go} />
-      </main>
-    </div>
-  );
+				<main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+					<Panel key={active} onNavigate={go} />
+				</main>
+			</div>
+			{locked && (
+				<LockScreen
+					settings={state.settings}
+					onUnlock={() => setGlobalLock(false)}
+				/>
+			)}
+		</>
+	);
 }
 
 export default function App() {
-  return (
-    <ToastProvider>
-      {/* Both providers sit above <Shell>: switching tabs must not unmount a
+	return (
+		<ToastProvider>
+			{/* Both providers sit above <Shell>: switching tabs must not unmount a
           running stream, nor re-read the task store. */}
-      <TasksProvider>
-        <ChatProvider>
-          <Shell />
-        </ChatProvider>
-      </TasksProvider>
-    </ToastProvider>
-  );
+			<TasksProvider>
+				<ChatProvider>
+					<Shell />
+				</ChatProvider>
+			</TasksProvider>
+		</ToastProvider>
+	);
 }

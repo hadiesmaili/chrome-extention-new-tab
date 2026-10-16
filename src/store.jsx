@@ -1,168 +1,258 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { loadState, saveState } from './lib/storage'
-import { nanoId } from './lib/tools'
-import { DEFAULT_ENDPOINT, DEFAULT_SYSTEM_PROMPT } from './lib/ollama'
+import {
+	createContext,
+	useCallback,
+	useContext,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
+import { DEFAULT_ENDPOINT, DEFAULT_SYSTEM_PROMPT } from "./lib/ollama";
+import { loadState, saveState } from "./lib/storage";
+import { nanoId } from "./lib/tools";
+import { DEFAULT_WALLPAPER, isWallpaperPreset } from "./lib/wallpapers";
 
 /** Keeps the persisted transcript from growing without bound. */
-export const MAX_HISTORY = 80
+export const MAX_HISTORY = 80;
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 1;
 
 export const defaultState = () => ({
-  version: SCHEMA_VERSION,
-  settings: {
-    theme: 'obsidian',
-    displayName: 'DV',
-    // Flipped by the first-run modal. A backup taken after this field existed
-    // carries its own value; one taken before it will show the intro once.
-    onboarded: false,
-    focusMode: true,
-    faDigits: true,
-    autoProbePorts: true,
-    pomodoro: { focus: 25, short: 5, long: 15 },
-    // Which tab the next new tab opens on; written on every tab click.
-    activeTab: 'dashboard',
-  },
-  // Tasks live in IndexedDB (see lib/tasksdb.js). This field is kept only so
-  // an install from before that move — or a backup taken then — can have its
-  // flat checklist migrated once, after which TasksProvider empties it.
-  tasks: [],
-  ports: [
-    { id: nanoId(), label: 'Next.js Client', url: 'http://localhost:3000', accent: 'emerald' },
-    { id: nanoId(), label: 'FastAPI Swagger', url: 'http://localhost:8000/docs', accent: 'cyan' },
-    { id: nanoId(), label: 'PostgreSQL Adminer', url: 'http://localhost:8080', accent: 'blue' },
-    { id: nanoId(), label: 'Supabase Studio', url: 'http://localhost:54323', accent: 'emerald' },
-  ],
-  columns: [
-    {
-      id: nanoId(),
-      title: 'علاقه‌مندی‌های روزانه',
-      accent: 'amber',
-      items: [
-        { id: nanoId(), title: 'Stack Overflow', url: 'https://stackoverflow.com' },
-        { id: nanoId(), title: 'MDN Web Docs', url: 'https://developer.mozilla.org' },
-        { id: nanoId(), title: 'Bundlephobia', url: 'https://bundlephobia.com' },
-      ],
-    },
-    {
-      id: nanoId(),
-      title: 'سرویس‌های ابری',
-      accent: 'cyan',
-      items: [
-        { id: nanoId(), title: 'Vercel Deployments', url: 'https://vercel.com/dashboard' },
-        { id: nanoId(), title: 'Supabase Cloud', url: 'https://supabase.com/dashboard' },
-        { id: nanoId(), title: 'Linear Tasks', url: 'https://linear.app' },
-      ],
-    },
-    {
-      id: nanoId(),
-      title: 'مستندات و مراجع',
-      accent: 'purple',
-      items: [
-        { id: nanoId(), title: 'React Docs', url: 'https://react.dev' },
-        { id: nanoId(), title: 'Tailwind CSS', url: 'https://tailwindcss.com/docs' },
-      ],
-    },
-  ],
-  // The rich-text scratchpad under the pomodoro timer. `html` is sanitized on
-  // the way in and out (lib/richtext.js); font, size and dir are
-  // document-level settings the toolbar writes.
-  note: { html: '', font: 'sans', size: 'md', dir: 'rtl', updatedAt: null },
-  scratch: {
-    json: JSON.stringify(
-      {
-        workspace: 'DevTab Studio',
-        developer: 'Frontend Engineer',
-        activeSessions: [
-          { port: 3000, project: 'Next.js App', status: 'running' },
-          { port: 8000, project: 'Python API', status: 'idle' },
-        ],
-        preferences: { offlineMode: true, theme: 'nordic-obsidian' },
-      },
-      null,
-      2,
-    ),
-    notes: '',
-  },
-  stats: { pomodoroSessions: 0, focusMinutes: 0, lastSessionAt: null },
-  ollama: {
-    endpoint: DEFAULT_ENDPOINT,
-    model: '',
-    systemPrompt: DEFAULT_SYSTEM_PROMPT,
-    showThinking: true,
-    showEvents: false,
-    temperature: 0.3,
-    // Kept only so an old install's plaintext transcript can be migrated into
-    // the encrypted vault on first load; see ChatProvider.
-    history: [],
-  },
-})
+	version: SCHEMA_VERSION,
+	settings: {
+		theme: "obsidian",
+		displayName: "DV",
+		// Flipped by the first-run modal. A backup taken after this field existed
+		// carries its own value; one taken before it will show the intro once.
+		onboarded: false,
+		focusMode: true,
+		faDigits: true,
+		autoProbePorts: true,
+		pomodoro: { focus: 25, short: 5, long: 15 },
+		// Which tab the next new tab opens on; written on every tab click.
+		activeTab: "dashboard",
+		focusTaskId: null,
+		lockScreen: {
+			wallpaper: DEFAULT_WALLPAPER,
+			wallpaperOpacity: 100,
+			wallpaperBlur: 0,
+			glassOpacity: 18,
+			glassBlur: 24,
+		},
+	},
+	// Tasks live in IndexedDB (see lib/tasksdb.js). This field is kept only so
+	// an install from before that move — or a backup taken then — can have its
+	// flat checklist migrated once, after which TasksProvider empties it.
+	tasks: [],
+	ports: [
+		{
+			id: nanoId(),
+			label: "Next.js Client",
+			url: "http://localhost:3000",
+			accent: "emerald",
+		},
+		{
+			id: nanoId(),
+			label: "FastAPI Swagger",
+			url: "http://localhost:8000/docs",
+			accent: "cyan",
+		},
+		{
+			id: nanoId(),
+			label: "PostgreSQL Adminer",
+			url: "http://localhost:8080",
+			accent: "blue",
+		},
+		{
+			id: nanoId(),
+			label: "Supabase Studio",
+			url: "http://localhost:54323",
+			accent: "emerald",
+		},
+	],
+	columns: [
+		{
+			id: nanoId(),
+			title: "علاقه‌مندی‌های روزانه",
+			accent: "amber",
+			items: [
+				{
+					id: nanoId(),
+					title: "Stack Overflow",
+					url: "https://stackoverflow.com",
+				},
+				{
+					id: nanoId(),
+					title: "MDN Web Docs",
+					url: "https://developer.mozilla.org",
+				},
+				{
+					id: nanoId(),
+					title: "Bundlephobia",
+					url: "https://bundlephobia.com",
+				},
+			],
+		},
+		{
+			id: nanoId(),
+			title: "سرویس‌های ابری",
+			accent: "cyan",
+			items: [
+				{
+					id: nanoId(),
+					title: "Vercel Deployments",
+					url: "https://vercel.com/dashboard",
+				},
+				{
+					id: nanoId(),
+					title: "Supabase Cloud",
+					url: "https://supabase.com/dashboard",
+				},
+				{ id: nanoId(), title: "Linear Tasks", url: "https://linear.app" },
+			],
+		},
+		{
+			id: nanoId(),
+			title: "مستندات و مراجع",
+			accent: "purple",
+			items: [
+				{ id: nanoId(), title: "React Docs", url: "https://react.dev" },
+				{
+					id: nanoId(),
+					title: "Tailwind CSS",
+					url: "https://tailwindcss.com/docs",
+				},
+			],
+		},
+	],
+	// The rich-text scratchpad under the pomodoro timer. `html` is sanitized on
+	// the way in and out (lib/richtext.js); font, size and dir are
+	// document-level settings the toolbar writes.
+	note: { html: "", font: "sans", size: "md", dir: "rtl", updatedAt: null },
+	scratch: {
+		json: JSON.stringify(
+			{
+				workspace: "DevTab Studio",
+				developer: "Frontend Engineer",
+				activeSessions: [
+					{ port: 3000, project: "Next.js App", status: "running" },
+					{ port: 8000, project: "Python API", status: "idle" },
+				],
+				preferences: { offlineMode: true, theme: "nordic-obsidian" },
+			},
+			null,
+			2,
+		),
+		notes: "",
+	},
+	stats: { pomodoroSessions: 0, focusMinutes: 0, lastSessionAt: null },
+	ollama: {
+		endpoint: DEFAULT_ENDPOINT,
+		model: "",
+		systemPrompt: DEFAULT_SYSTEM_PROMPT,
+		showThinking: true,
+		showEvents: false,
+		temperature: 0.3,
+		// Kept only so an old install's plaintext transcript can be migrated into
+		// the encrypted vault on first load; see ChatProvider.
+		history: [],
+	},
+});
+
+const normalizeLockScreenSettings = (value, defaults) => {
+	const settings = { ...defaults, ...value };
+	const clamp = (key, min, max) => {
+		const number = Number(settings[key]);
+		settings[key] = Number.isFinite(number)
+			? Math.min(max, Math.max(min, Math.round(number)))
+			: defaults[key];
+	};
+	clamp("wallpaperOpacity", 10, 100);
+	clamp("wallpaperBlur", 0, 24);
+	clamp("glassOpacity", 4, 70);
+	clamp("glassBlur", 0, 40);
+	if (!isWallpaperPreset(settings.wallpaper))
+		settings.wallpaper = defaults.wallpaper;
+	return settings;
+};
 
 /** Fills in anything a backup or an older install is missing. */
 export function mergeState(incoming) {
-  const base = defaultState()
-  if (!incoming || typeof incoming !== 'object') return base
-  return {
-    ...base,
-    ...incoming,
-    version: SCHEMA_VERSION,
-    settings: { ...base.settings, ...incoming.settings, pomodoro: { ...base.settings.pomodoro, ...incoming.settings?.pomodoro } },
-    note: { ...base.note, ...incoming.note },
-    scratch: { ...base.scratch, ...incoming.scratch },
-    stats: { ...base.stats, ...incoming.stats },
-    ollama: {
-      ...base.ollama,
-      ...incoming.ollama,
-      history: Array.isArray(incoming.ollama?.history)
-        ? incoming.ollama.history.slice(-MAX_HISTORY)
-        : [],
-    },
-    tasks: Array.isArray(incoming.tasks) ? incoming.tasks : base.tasks,
-    ports: Array.isArray(incoming.ports) ? incoming.ports : base.ports,
-    columns: Array.isArray(incoming.columns) ? incoming.columns : base.columns,
-  }
+	const base = defaultState();
+	if (!incoming || typeof incoming !== "object") return base;
+	return {
+		...base,
+		...incoming,
+		version: SCHEMA_VERSION,
+		settings: {
+			...base.settings,
+			...incoming.settings,
+			pomodoro: { ...base.settings.pomodoro, ...incoming.settings?.pomodoro },
+			lockScreen: normalizeLockScreenSettings(
+				incoming.settings?.lockScreen,
+				base.settings.lockScreen,
+			),
+		},
+		note: { ...base.note, ...incoming.note },
+		scratch: { ...base.scratch, ...incoming.scratch },
+		stats: { ...base.stats, ...incoming.stats },
+		ollama: {
+			...base.ollama,
+			...incoming.ollama,
+			history: Array.isArray(incoming.ollama?.history)
+				? incoming.ollama.history.slice(-MAX_HISTORY)
+				: [],
+		},
+		tasks: Array.isArray(incoming.tasks) ? incoming.tasks : base.tasks,
+		ports: Array.isArray(incoming.ports) ? incoming.ports : base.ports,
+		columns: Array.isArray(incoming.columns) ? incoming.columns : base.columns,
+	};
 }
 
-const StoreContext = createContext(null)
+const StoreContext = createContext(null);
 
 export function StoreProvider({ children }) {
-  const [state, setState] = useState(null)
-  const saveTimer = useRef(null)
+	const [state, setState] = useState(null);
+	const saveTimer = useRef(null);
 
-  useEffect(() => {
-    loadState().then((saved) => setState(saved ? mergeState(saved) : defaultState()))
-  }, [])
+	useEffect(() => {
+		loadState().then((saved) =>
+			setState(saved ? mergeState(saved) : defaultState()),
+		);
+	}, []);
 
-  // Debounced write-back: typing in the JSON editor shouldn't hammer storage.
-  useEffect(() => {
-    if (!state) return
-    clearTimeout(saveTimer.current)
-    saveTimer.current = setTimeout(() => saveState(state), 250)
-    return () => clearTimeout(saveTimer.current)
-  }, [state])
+	// Debounced write-back: typing in the JSON editor shouldn't hammer storage.
+	useEffect(() => {
+		if (!state) return;
+		clearTimeout(saveTimer.current);
+		saveTimer.current = setTimeout(() => saveState(state), 250);
+		return () => clearTimeout(saveTimer.current);
+	}, [state]);
 
-  const update = useCallback((patch) => {
-    setState((prev) => (typeof patch === 'function' ? patch(prev) : { ...prev, ...patch }))
-  }, [])
+	const update = useCallback((patch) => {
+		setState((prev) =>
+			typeof patch === "function" ? patch(prev) : { ...prev, ...patch },
+		);
+	}, []);
 
-  const setSettings = useCallback(
-    (patch) => update((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } })),
-    [update],
-  )
+	const setSettings = useCallback(
+		(patch) =>
+			update((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } })),
+		[update],
+	);
 
-  const replaceAll = useCallback((next) => setState(mergeState(next)), [])
+	const replaceAll = useCallback((next) => setState(mergeState(next)), []);
 
-  if (!state) return null
+	if (!state) return null;
 
-  return (
-    <StoreContext.Provider value={{ state, update, setSettings, replaceAll }}>
-      {children}
-    </StoreContext.Provider>
-  )
+	return (
+		<StoreContext.Provider value={{ state, update, setSettings, replaceAll }}>
+			{children}
+		</StoreContext.Provider>
+	);
 }
 
 export const useStore = () => {
-  const ctx = useContext(StoreContext)
-  if (!ctx) throw new Error('useStore must be used inside <StoreProvider>')
-  return ctx
-}
+	const ctx = useContext(StoreContext);
+	if (!ctx) throw new Error("useStore must be used inside <StoreProvider>");
+	return ctx;
+};
