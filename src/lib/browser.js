@@ -155,6 +155,76 @@ export async function syncTaskReminders(tasks) {
 	await Promise.all(tasks.map((task) => syncTaskReminder(task)));
 }
 
+/* ------------------------------------------------------ due-date alarms -- */
+
+// Alarms for «سررسید». Named `devtab-due:<instalmentId>:<alertId>` so one
+// instalment can hold several rules ("a week before" and "the day before")
+// and each can be cleared independently. `public/background.js` matches the
+// same prefix and reads the row back out of IndexedDB before it notifies.
+export const DUE_ALARM_PREFIX = "devtab-due:";
+
+/** Chrome drops any alarm scheduled less than this far out. */
+const MIN_ALARM_LEAD_MS = 60000;
+
+export async function requestDueAlertPermission() {
+	if (isExtension) {
+		return requestPermission({ permissions: ["alarms", "notifications"] });
+	}
+	return false;
+}
+
+export async function hasDueAlertPermission() {
+	return (
+		isExtension &&
+		(await hasPermission({ permissions: ["alarms", "notifications"] }))
+	);
+}
+
+/**
+ * Replaces every due-date alarm with the given set.
+ *
+ * Wholesale rather than incremental: a plan edit can move, add or remove any
+ * number of instalments at once, and reconciling that row by row is how stale
+ * alarms for deleted instalments survive. Clearing the whole `devtab-due:`
+ * namespace first keeps the alarm list a pure function of current data.
+ *
+ * Task reminders use their own prefix and are deliberately left alone.
+ */
+export async function syncDueAlarms(pending = []) {
+	if (!api?.alarms || !(await hasPermission({ permissions: ["alarms"] })))
+		return 0;
+	const current = await api.alarms.getAll();
+	await Promise.all(
+		current
+			.filter((alarm) => alarm.name.startsWith(DUE_ALARM_PREFIX))
+			.map((alarm) => api.alarms.clear(alarm.name)),
+	);
+	// Without the notifications permission an alarm could fire but say nothing,
+	// so there is no point holding one.
+	if (!(await hasPermission({ permissions: ["notifications"] }))) return 0;
+	const cutoff = Date.now() + MIN_ALARM_LEAD_MS;
+	let created = 0;
+	for (const alert of pending) {
+		if (!alert?.name || !(alert.when > cutoff)) continue;
+		api.alarms.create(alert.name, { when: alert.when });
+		created += 1;
+	}
+	return created;
+}
+
+/** Drops the alarms belonging to one instalment — used when it is paid. */
+export async function clearDueAlarmsFor(instalmentId) {
+	if (!api?.alarms || !(await hasPermission({ permissions: ["alarms"] })))
+		return;
+	const prefix = `${DUE_ALARM_PREFIX}${instalmentId}:`;
+	const current = await api.alarms.getAll();
+	await Promise.all(
+		current
+			.filter((alarm) => alarm.name.startsWith(prefix))
+			.map((alarm) => api.alarms.clear(alarm.name)),
+	);
+}
+
 /**
  * Pings a local service. Any HTTP answer — including 404 — proves something is
  * listening, so only a network-level failure counts as "down".
