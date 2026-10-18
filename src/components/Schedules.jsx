@@ -1,0 +1,1605 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+	hasDueAlertPermission,
+	isExtension,
+	requestDueAlertPermission,
+} from "../lib/browser";
+import { toFa } from "../lib/datetime";
+import {
+	jalaliLabel,
+	jalaliMonthGrid,
+	jalaliMonthLabel,
+	todayJalali,
+} from "../lib/jalali";
+import {
+	activeFilterCount,
+	CATEGORY_ICONS,
+	COLORS,
+	currencyLabel,
+	DEFAULT_ALERT,
+	daysOverdue,
+	dueLabelFa,
+	emptyAlert,
+	emptyCategory,
+	emptyPlan,
+	filterInstalments,
+	filterPlans,
+	formatAmount,
+	formatNumber,
+	groupByJalaliDay,
+	groupByTimeline,
+	PERIODS,
+	parseAmountInput,
+	planProgress,
+	STATUS_FILTERS,
+	VIEWS,
+} from "../lib/schedules";
+import { useSchedules } from "../schedules";
+import { useStore } from "../store";
+import {
+	accent,
+	Button,
+	Card,
+	CardHead,
+	Field,
+	Icons,
+	Input,
+	JalaliDatePicker,
+	Modal,
+	Pill,
+	Select,
+	Switch,
+	Textarea,
+	useToast,
+	WEEKDAY_COLUMNS,
+} from "./ui";
+
+const num = (v, fa) => (fa ? toFa(v) : String(v));
+
+/** Category icons are chosen from a fixed set, so the lookup is a map. */
+const CATEGORY_ICON_COMPONENTS = {
+	wallet: Icons.wallet,
+	receipt: Icons.receipt,
+	repeat: Icons.repeat,
+	shield: Icons.shield,
+	home: Icons.home,
+	bell: Icons.bell,
+};
+
+const categoryIcon = (name) =>
+	CATEGORY_ICON_COMPONENTS[name] ?? CATEGORY_ICON_COMPONENTS.bell;
+
+/* ------------------------------------------------------------- plan form -- */
+
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
+const MINUTES = [0, 15, 30, 45];
+
+/**
+ * Create/edit dialog for a plan.
+ *
+ * Tracks which of the schedule-shaping fields changed so it can tell the
+ * provider whether to rebuild the instalment dates: renaming a plan must not
+ * move dates the user has already adjusted, while changing the start date or
+ * the period has to.
+ */
+function PlanDialog({
+	open,
+	plan,
+	categories,
+	currency,
+	fa,
+	alertDefault,
+	onClose,
+	onSave,
+}) {
+	// A new plan starts with the alert rule configured in «تنظیمات», so the
+	// common case needs no editing here at all.
+	const blank = useCallback(
+		() => emptyPlan({ alerts: [emptyAlert(alertDefault)] }),
+		[alertDefault],
+	);
+	const [draft, setDraft] = useState(() => plan ?? blank());
+
+	useEffect(() => {
+		if (open) setDraft(plan ?? blank());
+	}, [open, plan, blank]);
+
+	const set = (patch) => setDraft((prev) => ({ ...prev, ...patch }));
+
+	const shapeChanged = useMemo(() => {
+		if (!plan) return true;
+		return (
+			plan.startAt !== draft.startAt ||
+			plan.period !== draft.period ||
+			plan.count !== draft.count ||
+			plan.openEnded !== draft.openEnded ||
+			plan.amount !== draft.amount ||
+			plan.total !== draft.total
+		);
+	}, [plan, draft]);
+
+	const addAlert = () =>
+		set({ alerts: [...(draft.alerts ?? []), emptyAlert()] });
+
+	const setAlert = (id, patch) =>
+		set({
+			alerts: draft.alerts.map((alert) =>
+				alert.id === id ? { ...alert, ...patch } : alert,
+			),
+		});
+
+	const removeAlert = (id) =>
+		set({ alerts: draft.alerts.filter((alert) => alert.id !== id) });
+
+	const canSave = draft.title.trim() && draft.startAt;
+
+	return (
+		<Modal
+			open={open}
+			title={plan ? "ویرایش طرح" : "طرح تازه"}
+			onClose={onClose}
+			size="lg"
+			footer={
+				<>
+					<Button variant="subtle" onClick={onClose}>
+						انصراف
+					</Button>
+					<Button
+						variant="primary"
+						disabled={!canSave}
+						onClick={() => onSave(draft, { regenerate: shapeChanged })}
+					>
+						<Icons.check className="w-4 h-4" />
+						ذخیره
+					</Button>
+				</>
+			}
+		>
+			<Field label="عنوان">
+				<Input
+					value={draft.title}
+					onChange={(e) => set({ title: e.target.value })}
+					placeholder="مثلاً وام مسکن، قبض برق، تمدید دامنه"
+					autoFocus
+				/>
+			</Field>
+
+			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+				<Field label="دسته">
+					<Select
+						value={draft.categoryId ?? ""}
+						onChange={(e) => set({ categoryId: e.target.value || null })}
+					>
+						<option value="">بدون دسته</option>
+						{categories.map((category) => (
+							<option key={category.id} value={category.id}>
+								{category.name}
+							</option>
+						))}
+					</Select>
+				</Field>
+				<Field label="دوره">
+					<Select
+						value={draft.period}
+						onChange={(e) => set({ period: e.target.value })}
+					>
+						{PERIODS.map((period) => (
+							<option key={period.id} value={period.id}>
+								{period.label}
+							</option>
+						))}
+					</Select>
+				</Field>
+			</div>
+
+			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+				<Field
+					label="تاریخ نخستین سررسید"
+					hint="سررسیدهای بعدی از همین تاریخ ساخته می‌شوند."
+				>
+					<JalaliDatePicker
+						value={draft.startAt}
+						onChange={(ts) => set({ startAt: ts })}
+						fa={fa}
+						clearable={false}
+					/>
+				</Field>
+				<Field
+					label={`مبلغ هر قسط (${currencyLabel(currency)})`}
+					hint="برای یادآورهای بدون مبلغ، خالی بگذارید."
+				>
+					<Input
+						value={draft.amount ? formatNumber(draft.amount, fa) : ""}
+						onChange={(e) => set({ amount: parseAmountInput(e.target.value) })}
+						placeholder="۰"
+						inputMode="numeric"
+						dir="ltr"
+						className="text-center"
+					/>
+				</Field>
+			</div>
+
+			<div className="rounded-2xl bg-canvas border border-borderDark p-3 space-y-3">
+				<Switch
+					checked={draft.openEnded}
+					onChange={(v) => set({ openEnded: v })}
+					label="بدون پایان (تکرارشونده)"
+					hint="برای اجاره، اشتراک و قبض که تعداد قسط مشخصی ندارند."
+				/>
+				{!draft.openEnded && (
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+						<Field label="تعداد اقساط">
+							<Input
+								value={num(draft.count, fa)}
+								onChange={(e) =>
+									set({ count: parseAmountInput(e.target.value) })
+								}
+								inputMode="numeric"
+								dir="ltr"
+								className="text-center"
+							/>
+						</Field>
+						<Field
+							label={`مبلغ کل (${currencyLabel(currency)})`}
+							hint="اختیاری؛ باقیمانده روی قسط آخر می‌نشیند."
+						>
+							<Input
+								value={draft.total ? formatNumber(draft.total, fa) : ""}
+								onChange={(e) =>
+									set({ total: parseAmountInput(e.target.value) })
+								}
+								placeholder="۰"
+								inputMode="numeric"
+								dir="ltr"
+								className="text-center"
+							/>
+						</Field>
+					</div>
+				)}
+			</div>
+
+			{/* Alert rules. Each is "N days before, at HH:MM". */}
+			<div className="rounded-2xl bg-canvas border border-borderDark p-3 space-y-2.5">
+				<div className="flex items-center justify-between gap-2">
+					<span className="text-xs font-semibold text-fgBody flex items-center gap-1.5">
+						<Icons.bell className="w-3.5 h-3.5" />
+						هشدارها
+					</span>
+					<Button variant="subtle" onClick={addAlert}>
+						<Icons.plus className="w-3.5 h-3.5" />
+						افزودن
+					</Button>
+				</div>
+				{!draft.alerts?.length && (
+					<p className="text-[11px] text-fgSubtle">
+						هشداری تنظیم نشده؛ این طرح اعلانی نمی‌فرستد.
+					</p>
+				)}
+				{draft.alerts?.map((alert) => (
+					<div key={alert.id} className="flex items-end gap-2">
+						<div className="flex-1">
+							<Field label="چند روز قبل">
+								<Input
+									value={num(alert.days, fa)}
+									onChange={(e) =>
+										setAlert(alert.id, {
+											days: parseAmountInput(e.target.value),
+										})
+									}
+									inputMode="numeric"
+									dir="ltr"
+									className="text-center"
+								/>
+							</Field>
+						</div>
+						<div className="w-24">
+							<Field label="ساعت">
+								<Select
+									value={alert.hour}
+									onChange={(e) =>
+										setAlert(alert.id, { hour: Number(e.target.value) })
+									}
+								>
+									{HOURS.map((hour) => (
+										<option key={hour} value={hour}>
+											{num(String(hour).padStart(2, "0"), fa)}
+										</option>
+									))}
+								</Select>
+							</Field>
+						</div>
+						<div className="w-24">
+							<Field label="دقیقه">
+								<Select
+									value={alert.minute}
+									onChange={(e) =>
+										setAlert(alert.id, { minute: Number(e.target.value) })
+									}
+								>
+									{MINUTES.map((minute) => (
+										<option key={minute} value={minute}>
+											{num(String(minute).padStart(2, "0"), fa)}
+										</option>
+									))}
+								</Select>
+							</Field>
+						</div>
+						<button
+							type="button"
+							onClick={() => removeAlert(alert.id)}
+							className="w-10 h-10 shrink-0 rounded-xl bg-rose-500/10 border border-rose-500/30 text-dangerSoft hover:bg-rose-500/20 transition flex items-center justify-center"
+							aria-label="حذف هشدار"
+						>
+							<Icons.trash className="w-4 h-4" />
+						</button>
+					</div>
+				))}
+			</div>
+
+			<Field label="یادداشت">
+				<Textarea
+					value={draft.note}
+					onChange={(e) => set({ note: e.target.value })}
+					rows={2}
+					placeholder="شماره حساب، شماره قرارداد، هر توضیح دیگر"
+				/>
+			</Field>
+
+			{plan && shapeChanged && (
+				<p className="text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
+					تاریخ‌های پرداخت‌نشده بازسازی می‌شوند. اقساط پرداخت‌شده دست‌نخورده می‌مانند.
+				</p>
+			)}
+		</Modal>
+	);
+}
+
+/* ------------------------------------------------------- instalment edit -- */
+
+function InstalmentDialog({ open, row, currency, fa, onClose, onSave }) {
+	const [draft, setDraft] = useState(() => row);
+
+	useEffect(() => {
+		if (open) setDraft(row);
+	}, [open, row]);
+
+	if (!draft) return null;
+	const set = (patch) => setDraft((prev) => ({ ...prev, ...patch }));
+
+	return (
+		<Modal
+			open={open}
+			title={`ویرایش قسط ${num(draft.index, fa)}`}
+			onClose={onClose}
+			footer={
+				<>
+					<Button variant="subtle" onClick={onClose}>
+						انصراف
+					</Button>
+					<Button variant="primary" onClick={() => onSave(draft)}>
+						<Icons.check className="w-4 h-4" />
+						ذخیره
+					</Button>
+				</>
+			}
+		>
+			<Field label="تاریخ سررسید">
+				<JalaliDatePicker
+					value={draft.dueAt}
+					onChange={(ts) => set({ dueAt: ts })}
+					fa={fa}
+					clearable={false}
+				/>
+			</Field>
+			<Field label={`مبلغ (${currencyLabel(currency)})`}>
+				<Input
+					value={draft.amount ? formatNumber(draft.amount, fa) : ""}
+					onChange={(e) => set({ amount: parseAmountInput(e.target.value) })}
+					inputMode="numeric"
+					dir="ltr"
+					className="text-center"
+				/>
+			</Field>
+			<Switch
+				checked={draft.paid}
+				onChange={(v) =>
+					set({ paid: v, paidAt: v ? (draft.paidAt ?? Date.now()) : null })
+				}
+				label="پرداخت شده"
+			/>
+			{draft.paid && (
+				<Field label="تاریخ پرداخت">
+					<JalaliDatePicker
+						value={draft.paidAt}
+						onChange={(ts) => set({ paidAt: ts })}
+						fa={fa}
+						clearable={false}
+					/>
+				</Field>
+			)}
+			<Field label="یادداشت">
+				<Textarea
+					value={draft.note}
+					onChange={(e) => set({ note: e.target.value })}
+					rows={2}
+					placeholder="شماره پیگیری، روش پرداخت"
+				/>
+			</Field>
+			{draft.originalDueAt && (
+				<p className="text-[11px] text-fgSubtle">
+					تاریخ اولیه: {jalaliLabel(draft.originalDueAt, fa)}
+				</p>
+			)}
+		</Modal>
+	);
+}
+
+/* ---------------------------------------------------------- defer dialog -- */
+
+function DeferDialog({ open, row, fa, onClose, onConfirm }) {
+	const [target, setTarget] = useState(null);
+
+	useEffect(() => {
+		if (open && row) setTarget(row.dueAt);
+	}, [open, row]);
+
+	if (!row) return null;
+	return (
+		<Modal
+			open={open}
+			title="به‌تعویق انداختن"
+			onClose={onClose}
+			footer={
+				<>
+					<Button variant="subtle" onClick={onClose}>
+						انصراف
+					</Button>
+					<Button
+						variant="amber"
+						disabled={!target || target === row.dueAt}
+						onClick={() => onConfirm(target)}
+					>
+						انتقال
+					</Button>
+				</>
+			}
+		>
+			<p className="text-xs text-fgMuted">
+				سررسید فعلی: {jalaliLabel(row.dueAt, fa)}
+			</p>
+			<Field label="تاریخ تازه" hint="هشدارهای این قسط دوباره زمان‌بندی می‌شوند.">
+				<JalaliDatePicker
+					value={target}
+					onChange={setTarget}
+					fa={fa}
+					clearable={false}
+				/>
+			</Field>
+		</Modal>
+	);
+}
+
+/* ------------------------------------------------------- category editor -- */
+
+// No digits are rendered here, so this dialog takes no `fa` flag.
+function CategoryDialog({ open, categories, onClose, onSave, onRemove }) {
+	const [draft, setDraft] = useState(() => emptyCategory());
+
+	return (
+		<Modal
+			open={open}
+			title="دسته‌ها"
+			onClose={onClose}
+			footer={
+				<Button variant="subtle" onClick={onClose}>
+					بستن
+				</Button>
+			}
+		>
+			<div className="space-y-2">
+				{categories.map((category) => {
+					const Icon = categoryIcon(category.icon);
+					const tone = accent(category.color);
+					return (
+						<div
+							key={category.id}
+							className="flex items-center gap-2 bg-canvas border border-borderDark rounded-xl px-2.5 py-2"
+						>
+							<Icon className={`w-4 h-4 shrink-0 ${tone.text}`} />
+							<Input
+								value={category.name}
+								onChange={(e) => onSave({ ...category, name: e.target.value })}
+								className="flex-1"
+							/>
+							<Select
+								value={category.color}
+								onChange={(e) => onSave({ ...category, color: e.target.value })}
+								className="w-24"
+							>
+								{COLORS.map((color) => (
+									<option key={color} value={color}>
+										{color}
+									</option>
+								))}
+							</Select>
+							<Select
+								value={category.icon}
+								onChange={(e) => onSave({ ...category, icon: e.target.value })}
+								className="w-24"
+							>
+								{CATEGORY_ICONS.map((icon) => (
+									<option key={icon} value={icon}>
+										{icon}
+									</option>
+								))}
+							</Select>
+							<button
+								type="button"
+								onClick={() => onRemove(category.id)}
+								className="w-9 h-9 shrink-0 rounded-lg bg-rose-500/10 border border-rose-500/30 text-dangerSoft hover:bg-rose-500/20 transition flex items-center justify-center"
+								aria-label={`حذف ${category.name}`}
+							>
+								<Icons.trash className="w-3.5 h-3.5" />
+							</button>
+						</div>
+					);
+				})}
+			</div>
+
+			<div className="flex items-end gap-2 pt-2 border-t border-borderDark/60">
+				<div className="flex-1">
+					<Field label="دستهٔ تازه">
+						<Input
+							value={draft.name}
+							onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+							placeholder="نام دسته"
+						/>
+					</Field>
+				</div>
+				<Button
+					variant="primary"
+					disabled={!draft.name.trim()}
+					onClick={() => {
+						onSave(draft);
+						setDraft(emptyCategory());
+					}}
+				>
+					<Icons.plus className="w-4 h-4" />
+					افزودن
+				</Button>
+			</div>
+			<p className="text-[11px] text-fgSubtle">
+				حذف یک دسته، طرح‌های آن را بی‌دسته می‌کند — هیچ طرحی حذف نمی‌شود.
+			</p>
+		</Modal>
+	);
+}
+
+/* -------------------------------------------------------------- row chip -- */
+
+function StatusChip({ row, fa }) {
+	const late = daysOverdue(row, Date.now());
+	return (
+		<Pill tone={row.status?.tone ?? "cyan"}>
+			{late ? `${num(late, fa)} روز تاخیر` : row.status?.label}
+		</Pill>
+	);
+}
+
+/** One instalment row, shared by the timeline and table views. */
+function InstalmentRow({
+	row,
+	currency,
+	fa,
+	compact = false,
+	onToggle,
+	onEdit,
+	onDefer,
+}) {
+	const tone = accent(row.plan.categoryColor ?? "emerald");
+	return (
+		<div
+			className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 transition ${
+				row.paid
+					? "bg-canvas/60 border-borderDark/60 opacity-70"
+					: row.status?.id === "overdue"
+						? "bg-rose-500/5 border-rose-500/30"
+						: "bg-canvas border-borderDark hover:border-slate-500/50"
+			}`}
+		>
+			<button
+				type="button"
+				onClick={() => onToggle(row.id)}
+				className={`w-5 h-5 shrink-0 rounded-md border flex items-center justify-center transition ${
+					row.paid
+						? "bg-emerald-500 border-emerald-500 text-emerald-950"
+						: "border-borderDark hover:border-emerald-500"
+				}`}
+				aria-label={row.paid ? "برگرداندن به پرداخت‌نشده" : "پرداخت شد"}
+			>
+				{row.paid && <Icons.check className="w-3.5 h-3.5" />}
+			</button>
+
+			<div className="min-w-0 flex-1">
+				<div className="flex items-center gap-1.5 min-w-0">
+					<span
+						className={`text-xs truncate ${row.paid ? "text-fgMuted line-through" : "text-fg font-semibold"}`}
+					>
+						{row.plan.title}
+					</span>
+					{!compact && (
+						<span className="text-[10px] text-fgSubtle shrink-0">
+							قسط {num(row.index, fa)}
+						</span>
+					)}
+				</div>
+				<div className="flex items-center gap-2 text-[11px] text-fgMuted">
+					<span className={tone.text}>{jalaliLabel(row.dueAt, fa)}</span>
+					{!row.paid && <span>· {dueLabelFa(row, Date.now(), fa)}</span>}
+				</div>
+			</div>
+
+			{row.amount > 0 && (
+				<span className="text-xs text-fgBody shrink-0 tabular-nums">
+					{formatAmount(row.amount, { currency, fa })}
+				</span>
+			)}
+
+			<div className="flex items-center gap-1 shrink-0">
+				{!row.paid && row.status?.id === "overdue" && (
+					<button
+						type="button"
+						onClick={() => onDefer(row)}
+						className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 text-warnSoft hover:bg-amber-500/20 transition flex items-center justify-center"
+						title="به‌تعویق انداختن"
+						aria-label="به‌تعویق انداختن"
+					>
+						<Icons.timer className="w-3.5 h-3.5" />
+					</button>
+				)}
+				<button
+					type="button"
+					onClick={() => onEdit(row)}
+					className="w-8 h-8 rounded-lg bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
+					title="ویرایش"
+					aria-label="ویرایش قسط"
+				>
+					<Icons.pencil className="w-3.5 h-3.5" />
+				</button>
+			</div>
+		</div>
+	);
+}
+
+/* ----------------------------------------------------------------- views -- */
+
+function CardsView({
+	plans,
+	instalments,
+	categories,
+	currency,
+	fa,
+	onEditPlan,
+	onToggleArchived,
+	onRemovePlan,
+	onToggle,
+	onEditRow,
+	onDefer,
+}) {
+	const [expanded, setExpanded] = useState(null);
+	const byId = useMemo(
+		() => new Map(categories.map((c) => [c.id, c])),
+		[categories],
+	);
+
+	if (!plans.length) {
+		return (
+			<p className="text-xs text-fgMuted text-center py-10">
+				طرحی برای نمایش نیست.
+			</p>
+		);
+	}
+
+	return (
+		<div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+			{plans.map((plan) => {
+				const progress = planProgress(plan, instalments);
+				const category = byId.get(plan.categoryId);
+				const tone = accent(category?.color ?? "emerald");
+				const Icon = categoryIcon(category?.icon);
+				const open = expanded === plan.id;
+				return (
+					<div
+						key={plan.id}
+						className={`rounded-2xl border bg-canvas p-3.5 space-y-3 transition ${
+							plan.archived
+								? "border-borderDark/60 opacity-70"
+								: progress.overdueCount
+									? "border-rose-500/30"
+									: "border-borderDark"
+						}`}
+					>
+						<div className="flex items-start justify-between gap-2">
+							<div className="flex items-start gap-2.5 min-w-0">
+								<div
+									className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center border ${tone.pill}`}
+								>
+									<Icon className="w-4 h-4" />
+								</div>
+								<div className="min-w-0">
+									<h3 className="text-sm font-bold text-fg truncate">
+										{plan.title}
+									</h3>
+									<div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+										{category && (
+											<Pill tone={category.color}>{category.name}</Pill>
+										)}
+										{plan.openEnded ? (
+											<span className="text-[10px] text-fgSubtle">
+												تکرارشونده
+											</span>
+										) : (
+											<span className="text-[10px] text-fgSubtle">
+												{num(progress.paidCount, fa)}/{num(progress.count, fa)}{" "}
+												قسط
+											</span>
+										)}
+										{plan.archived && <Pill tone="rose">بایگانی</Pill>}
+									</div>
+								</div>
+							</div>
+							<div className="flex items-center gap-1 shrink-0">
+								<button
+									type="button"
+									onClick={() => onEditPlan(plan)}
+									className="w-8 h-8 rounded-lg bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
+									aria-label="ویرایش طرح"
+								>
+									<Icons.pencil className="w-3.5 h-3.5" />
+								</button>
+								<button
+									type="button"
+									onClick={() => onToggleArchived(plan.id)}
+									className="w-8 h-8 rounded-lg bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
+									aria-label={plan.archived ? "بازگردانی" : "بایگانی"}
+								>
+									<Icons.archive className="w-3.5 h-3.5" />
+								</button>
+								<button
+									type="button"
+									onClick={() => onRemovePlan(plan)}
+									className="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/30 text-dangerSoft hover:bg-rose-500/20 transition flex items-center justify-center"
+									aria-label="حذف طرح"
+								>
+									<Icons.trash className="w-3.5 h-3.5" />
+								</button>
+							</div>
+						</div>
+
+						{/* Progress is by amount when amounts exist, by count otherwise. */}
+						<div className="space-y-1.5">
+							<div className="h-2 rounded-full bg-elevated overflow-hidden">
+								<div
+									className={`h-full rounded-full transition-all ${
+										progress.done ? "bg-emerald-500" : tone.dot
+									}`}
+									style={{ width: `${progress.percent}%` }}
+								/>
+							</div>
+							<div className="flex items-center justify-between text-[11px]">
+								<span className="text-fgMuted">
+									{progress.totalAmount > 0
+										? `${formatAmount(progress.paidAmount, { currency, fa })} از ${formatAmount(progress.totalAmount, { currency, fa })}`
+										: `${num(progress.paidCount, fa)} از ${num(progress.count, fa)}`}
+								</span>
+								<span className={progress.done ? "text-brand" : tone.text}>
+									{num(progress.percent, fa)}٪
+								</span>
+							</div>
+						</div>
+
+						<div className="grid grid-cols-2 gap-2">
+							<div className="rounded-xl bg-surface border border-borderDark/60 px-2.5 py-2">
+								<p className="text-[10px] text-fgSubtle">سررسید بعدی</p>
+								<p className="text-xs text-fgBody truncate">
+									{progress.next
+										? jalaliLabel(progress.next.dueAt, fa)
+										: progress.done
+											? "تمام شد"
+											: "—"}
+								</p>
+							</div>
+							<div className="rounded-xl bg-surface border border-borderDark/60 px-2.5 py-2">
+								<p className="text-[10px] text-fgSubtle">باقی‌مانده</p>
+								<p className="text-xs text-fgBody truncate tabular-nums">
+									{progress.remainingAmount > 0
+										? formatAmount(progress.remainingAmount, { currency, fa })
+										: "—"}
+								</p>
+							</div>
+						</div>
+
+						{progress.overdueCount > 0 && (
+							<p className="text-[11px] text-dangerSoft bg-rose-500/10 border border-rose-500/30 rounded-xl px-2.5 py-1.5">
+								{num(progress.overdueCount, fa)} قسط عقب‌افتاده
+								{progress.overdueAmount > 0 &&
+									` — ${formatAmount(progress.overdueAmount, { currency, fa })}`}
+							</p>
+						)}
+
+						<button
+							type="button"
+							onClick={() => setExpanded(open ? null : plan.id)}
+							className="w-full text-[11px] text-fgMuted hover:text-fg transition flex items-center justify-center gap-1 pt-1"
+						>
+							<Icons.chevron
+								className={`w-3.5 h-3.5 transition-transform ${open ? "rotate-180" : ""}`}
+							/>
+							{open ? "بستن اقساط" : "نمایش اقساط"}
+						</button>
+
+						{open && (
+							<div className="space-y-1.5 pt-1">
+								{progress.rows.map((row) => (
+									<InstalmentRow
+										key={row.id}
+										row={{
+											...row,
+											plan: { ...plan, categoryColor: category?.color },
+											status: undefined,
+										}}
+										currency={currency}
+										fa={fa}
+										onToggle={onToggle}
+										onEdit={onEditRow}
+										onDefer={onDefer}
+									/>
+								))}
+								{!progress.rows.length && (
+									<p className="text-[11px] text-fgSubtle text-center py-2">
+										قسطی ساخته نشده.
+									</p>
+								)}
+							</div>
+						)}
+					</div>
+				);
+			})}
+		</div>
+	);
+}
+
+function TimelineView({ rows, currency, fa, onToggle, onEditRow, onDefer }) {
+	const groups = useMemo(() => groupByTimeline(rows), [rows]);
+	if (!groups.length) {
+		return (
+			<p className="text-xs text-fgMuted text-center py-10">
+				سررسیدی برای نمایش نیست.
+			</p>
+		);
+	}
+	return (
+		<div className="space-y-4">
+			{groups.map((group) => (
+				<div key={group.id} className="space-y-2">
+					<div className="flex items-center justify-between gap-2">
+						<h3
+							className={`text-xs font-bold ${
+								group.id === "overdue"
+									? "text-dangerSoft"
+									: group.id === "today"
+										? "text-warnSoft"
+										: "text-fgBody"
+							}`}
+						>
+							{group.label}
+							<span className="text-fgSubtle font-normal">
+								{" "}
+								({num(group.rows.length, fa)})
+							</span>
+						</h3>
+						{group.amount > 0 && (
+							<span className="text-[11px] text-fgMuted tabular-nums">
+								{formatAmount(group.amount, { currency, fa })}
+							</span>
+						)}
+					</div>
+					<div className="space-y-1.5">
+						{group.rows.map((row) => (
+							<InstalmentRow
+								key={row.id}
+								row={row}
+								currency={currency}
+								fa={fa}
+								onToggle={onToggle}
+								onEdit={onEditRow}
+								onDefer={onDefer}
+							/>
+						))}
+					</div>
+				</div>
+			))}
+		</div>
+	);
+}
+
+function CalendarView({ rows, currency, fa, onEditRow }) {
+	const [cursor, setCursor] = useState(() => {
+		const today = todayJalali();
+		return today
+			? { year: today.year, month: today.month }
+			: { year: 1404, month: 1 };
+	});
+	const byDay = useMemo(() => groupByJalaliDay(rows), [rows]);
+	const cells = useMemo(
+		() => jalaliMonthGrid(cursor.year, cursor.month),
+		[cursor],
+	);
+	const today = todayJalali();
+
+	const step = (months) => {
+		const total = cursor.year * 12 + (cursor.month - 1) + months;
+		setCursor({ year: Math.floor(total / 12), month: (total % 12) + 1 });
+	};
+
+	const monthTotal = useMemo(() => {
+		let sum = 0;
+		for (const cell of cells) {
+			if (!cell.inMonth) continue;
+			for (const row of byDay.get(`${cell.year}/${cell.month}/${cell.day}`) ??
+				[]) {
+				if (!row.paid) sum += row.amount;
+			}
+		}
+		return sum;
+	}, [cells, byDay]);
+
+	return (
+		<div className="space-y-3">
+			<div className="flex items-center justify-between gap-2">
+				<button
+					type="button"
+					onClick={() => step(-1)}
+					className="w-9 h-9 rounded-xl bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
+					aria-label="ماه قبل"
+				>
+					<Icons.chevron className="w-4 h-4 rotate-90" />
+				</button>
+				<div className="text-center">
+					<p className="text-sm font-bold text-fg">
+						{jalaliMonthLabel(cursor.year, cursor.month, fa)}
+					</p>
+					{monthTotal > 0 && (
+						<p className="text-[11px] text-fgMuted tabular-nums">
+							{formatAmount(monthTotal, { currency, fa })} پرداخت‌نشده
+						</p>
+					)}
+				</div>
+				<button
+					type="button"
+					onClick={() => step(1)}
+					className="w-9 h-9 rounded-xl bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
+					aria-label="ماه بعد"
+				>
+					<Icons.chevron className="w-4 h-4 -rotate-90" />
+				</button>
+			</div>
+
+			{/* Same Saturday-first columns as the date picker. */}
+			<div className="grid grid-cols-7 gap-1 text-center">
+				{WEEKDAY_COLUMNS.map((column) => (
+					<div key={column.id} className="text-[10px] text-fgSubtle py-1">
+						{column.label}
+					</div>
+				))}
+			</div>
+
+			<div className="grid grid-cols-7 gap-1">
+				{cells.map((cell) => {
+					const dayRows =
+						byDay.get(`${cell.year}/${cell.month}/${cell.day}`) ?? [];
+					const unpaid = dayRows.filter((row) => !row.paid);
+					const overdue = unpaid.some((row) => row.status?.id === "overdue");
+					const isToday =
+						today &&
+						today.year === cell.year &&
+						today.month === cell.month &&
+						today.day === cell.day;
+					const sum = unpaid.reduce((acc, row) => acc + row.amount, 0);
+					return (
+						<div
+							key={`${cell.year}/${cell.month}/${cell.day}`}
+							className={`min-h-[4.5rem] rounded-xl border p-1.5 flex flex-col gap-1 ${
+								cell.inMonth
+									? "bg-canvas border-borderDark"
+									: "bg-canvas/40 border-borderDark/40"
+							} ${isToday ? "ring-1 ring-emerald-500/60" : ""} ${
+								overdue ? "border-rose-500/40" : ""
+							}`}
+						>
+							<span
+								className={`text-[10px] ${cell.inMonth ? "text-fgBody" : "text-fgSubtle/60"}`}
+							>
+								{num(cell.day, fa)}
+							</span>
+							{dayRows.slice(0, 2).map((row) => (
+								<button
+									key={row.id}
+									type="button"
+									onClick={() => onEditRow(row)}
+									className={`text-[9px] leading-tight text-right rounded px-1 py-0.5 truncate transition ${
+										row.paid
+											? "bg-emerald-500/10 text-brandSoft line-through"
+											: row.status?.id === "overdue"
+												? "bg-rose-500/15 text-dangerSoft"
+												: "bg-elevated text-fgBody hover:brightness-125"
+									}`}
+									title={`${row.plan.title} — ${formatAmount(row.amount, { currency, fa })}`}
+								>
+									{row.plan.title}
+								</button>
+							))}
+							{dayRows.length > 2 && (
+								<span className="text-[9px] text-fgSubtle px-1">
+									+{num(dayRows.length - 2, fa)} مورد
+								</span>
+							)}
+							{sum > 0 && dayRows.length <= 2 && (
+								<span className="text-[9px] text-fgSubtle px-1 tabular-nums mt-auto">
+									{formatNumber(sum, fa)}
+								</span>
+							)}
+						</div>
+					);
+				})}
+			</div>
+		</div>
+	);
+}
+
+const TABLE_SORTS = [
+	{ id: "due", label: "تاریخ" },
+	{ id: "amount", label: "مبلغ" },
+	{ id: "plan", label: "طرح" },
+	{ id: "status", label: "وضعیت" },
+];
+
+function TableView({ rows, currency, fa, onToggle, onEditRow }) {
+	const [sort, setSort] = useState("due");
+	const [desc, setDesc] = useState(false);
+
+	const sorted = useMemo(() => {
+		const copy = [...rows];
+		copy.sort((a, b) => {
+			switch (sort) {
+				case "amount":
+					return a.amount - b.amount;
+				case "plan":
+					return a.plan.title.localeCompare(b.plan.title, "fa");
+				case "status":
+					return (a.status?.id ?? "").localeCompare(b.status?.id ?? "");
+				default:
+					return (a.dueAt ?? 0) - (b.dueAt ?? 0);
+			}
+		});
+		return desc ? copy.reverse() : copy;
+	}, [rows, sort, desc]);
+
+	if (!rows.length) {
+		return (
+			<p className="text-xs text-fgMuted text-center py-10">
+				سررسیدی برای نمایش نیست.
+			</p>
+		);
+	}
+
+	return (
+		// The table scrolls inside its own container so the page never scrolls
+		// sideways on a narrow window.
+		<div className="overflow-x-auto -mx-1 px-1">
+			<table className="w-full min-w-[34rem] text-xs border-collapse">
+				<thead>
+					<tr className="text-fgMuted">
+						<th className="w-8 py-2" />
+						{TABLE_SORTS.map((column) => (
+							<th key={column.id} className="text-right font-medium py-2 px-2">
+								<button
+									type="button"
+									onClick={() => {
+										if (sort === column.id) setDesc((v) => !v);
+										else {
+											setSort(column.id);
+											setDesc(false);
+										}
+									}}
+									className={`flex items-center gap-1 transition ${
+										sort === column.id ? "text-fg font-bold" : "hover:text-fg"
+									}`}
+								>
+									{column.label}
+									{sort === column.id && (
+										<Icons.chevron
+											className={`w-3 h-3 ${desc ? "" : "rotate-180"}`}
+										/>
+									)}
+								</button>
+							</th>
+						))}
+						<th className="w-10 py-2" />
+					</tr>
+				</thead>
+				<tbody>
+					{sorted.map((row) => (
+						<tr
+							key={row.id}
+							className={`border-t border-borderDark/60 ${
+								row.paid ? "opacity-70" : ""
+							}`}
+						>
+							<td className="py-2">
+								<button
+									type="button"
+									onClick={() => onToggle(row.id)}
+									className={`w-5 h-5 rounded-md border flex items-center justify-center transition ${
+										row.paid
+											? "bg-emerald-500 border-emerald-500 text-emerald-950"
+											: "border-borderDark hover:border-emerald-500"
+									}`}
+									aria-label={row.paid ? "برگرداندن" : "پرداخت شد"}
+								>
+									{row.paid && <Icons.check className="w-3.5 h-3.5" />}
+								</button>
+							</td>
+							<td className="py-2 px-2 text-fgBody whitespace-nowrap">
+								{jalaliLabel(row.dueAt, fa)}
+							</td>
+							<td className="py-2 px-2 text-fgBody tabular-nums whitespace-nowrap">
+								{row.amount > 0
+									? formatAmount(row.amount, { currency, fa })
+									: "—"}
+							</td>
+							<td className="py-2 px-2 min-w-0">
+								<span
+									className={`block truncate max-w-[12rem] ${row.paid ? "text-fgMuted line-through" : "text-fg"}`}
+								>
+									{row.plan.title}
+								</span>
+								<span className="text-[10px] text-fgSubtle">
+									قسط {num(row.index, fa)}
+								</span>
+							</td>
+							<td className="py-2 px-2">
+								<StatusChip row={row} fa={fa} />
+							</td>
+							<td className="py-2">
+								<button
+									type="button"
+									onClick={() => onEditRow(row)}
+									className="w-8 h-8 rounded-lg bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
+									aria-label="ویرایش"
+								>
+									<Icons.pencil className="w-3.5 h-3.5" />
+								</button>
+							</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	);
+}
+
+/* ----------------------------------------------------------------- panel -- */
+
+export default function Schedules() {
+	const { state, setSettings } = useStore();
+	const {
+		ready,
+		plans,
+		instalments,
+		categories,
+		stats,
+		savePlan,
+		removePlan,
+		toggleArchived,
+		saveInstalment,
+		togglePaid,
+		deferInstalment,
+		saveCategory,
+		removeCategory,
+	} = useSchedules();
+	const toast = useToast();
+
+	const fa = state.settings.faDigits;
+	const currency = state.settings.currency ?? "toman";
+	const view = state.settings.schedulesView ?? "cards";
+	// `||` rather than `??`: a backup predating this setting can carry a null.
+	const alertDefault = state.settings.dueAlertDefault || DEFAULT_ALERT();
+
+	const [filters, setFilters] = useState(() => ({
+		query: "",
+		status: "all",
+		categoryId: null,
+		planId: null,
+		showArchived: false,
+	}));
+	const [planDialog, setPlanDialog] = useState({ open: false, plan: null });
+	const [rowDialog, setRowDialog] = useState({ open: false, row: null });
+	const [deferDialog, setDeferDialog] = useState({ open: false, row: null });
+	const [categoryDialog, setCategoryDialog] = useState(false);
+	const [confirmDelete, setConfirmDelete] = useState(null);
+	const [alertsAllowed, setAlertsAllowed] = useState(false);
+
+	useEffect(() => {
+		let active = true;
+		hasDueAlertPermission().then((granted) => {
+			if (active) setAlertsAllowed(granted);
+		});
+		return () => {
+			active = false;
+		};
+	}, []);
+
+	const setView = useCallback(
+		(id) => setSettings({ schedulesView: id }),
+		[setSettings],
+	);
+
+	const visiblePlans = useMemo(
+		() => filterPlans(plans, filters),
+		[plans, filters],
+	);
+	const rows = useMemo(
+		() => filterInstalments(plans, instalments, filters),
+		[plans, instalments, filters],
+	);
+
+	// The card view needs each plan's category colour on the row, so the
+	// instalment rows it renders are decorated there rather than here.
+	const decorated = useMemo(() => {
+		const byId = new Map(categories.map((c) => [c.id, c]));
+		return rows.map((row) => ({
+			...row,
+			plan: {
+				...row.plan,
+				categoryColor: byId.get(row.plan.categoryId)?.color ?? "emerald",
+			},
+		}));
+	}, [rows, categories]);
+
+	const enableAlerts = useCallback(async () => {
+		const granted = await requestDueAlertPermission();
+		setAlertsAllowed(granted);
+		toast(
+			granted ? "هشدارهای سیستمی فعال شد" : "اجازهٔ اعلان داده نشد",
+			granted ? "ok" : "error",
+		);
+	}, [toast]);
+
+	const handleSavePlan = useCallback(
+		async (draft, options) => {
+			await savePlan(draft, options);
+			setPlanDialog({ open: false, plan: null });
+			toast("طرح ذخیره شد");
+		},
+		[savePlan, toast],
+	);
+
+	const handleSaveRow = useCallback(
+		async (draft) => {
+			await saveInstalment(draft);
+			setRowDialog({ open: false, row: null });
+			toast("قسط ذخیره شد");
+		},
+		[saveInstalment, toast],
+	);
+
+	const handleDefer = useCallback(
+		async (target) => {
+			await deferInstalment(deferDialog.row.id, target);
+			setDeferDialog({ open: false, row: null });
+			toast("سررسید منتقل شد");
+		},
+		[deferInstalment, deferDialog.row, toast],
+	);
+
+	const handleRemovePlan = useCallback(async () => {
+		await removePlan(confirmDelete.id);
+		setConfirmDelete(null);
+		toast("طرح حذف شد");
+	}, [removePlan, confirmDelete, toast]);
+
+	const filterCount = activeFilterCount(filters);
+
+	if (!ready) {
+		return (
+			<Card className="p-5">
+				<p className="text-xs text-fgMuted">در حال بارگذاری…</p>
+			</Card>
+		);
+	}
+
+	return (
+		<div className="space-y-4">
+			{/* Summary strip: the same four numbers the dashboard widget shows. */}
+			<div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+				{[
+					{
+						label: "عقب‌افتاده",
+						value: num(stats.overdueCount, fa),
+						hint: stats.overdueAmount
+							? formatAmount(stats.overdueAmount, { currency, fa })
+							: "—",
+						tone: stats.overdueCount ? "rose" : "emerald",
+					},
+					{
+						label: "نزدیک",
+						value: num(stats.soonCount, fa),
+						hint: stats.soonAmount
+							? formatAmount(stats.soonAmount, { currency, fa })
+							: "—",
+						tone: "amber",
+					},
+					{
+						label: "این ماه",
+						value: num(stats.monthCount, fa),
+						hint: stats.monthAmount
+							? formatAmount(stats.monthAmount, { currency, fa })
+							: "—",
+						tone: "cyan",
+					},
+					{
+						label: "کل باقی‌مانده",
+						value: stats.remainingAmount
+							? formatNumber(stats.remainingAmount, fa)
+							: "۰",
+						hint: currencyLabel(currency),
+						tone: "purple",
+					},
+				].map((tile) => (
+					<Card key={tile.label} className="p-3.5">
+						<p className="text-[11px] text-fgMuted">{tile.label}</p>
+						<p className={`text-xl font-black ${accent(tile.tone).text}`}>
+							{tile.value}
+						</p>
+						<p className="text-[10px] text-fgSubtle truncate">{tile.hint}</p>
+					</Card>
+				))}
+			</div>
+
+			<Card className="p-4 sm:p-5 space-y-4">
+				<CardHead
+					icon={<Icons.calendar className="w-4 h-4" />}
+					title="سررسید"
+					subtitle={`${num(visiblePlans.length, fa)} طرح · ${num(rows.length, fa)} سررسید`}
+					aside={
+						<div className="flex items-center gap-2">
+							<Button variant="subtle" onClick={() => setCategoryDialog(true)}>
+								<Icons.tag className="w-3.5 h-3.5" />
+								<span className="hidden sm:inline">دسته‌ها</span>
+							</Button>
+							<Button
+								variant="primary"
+								onClick={() => setPlanDialog({ open: true, plan: null })}
+							>
+								<Icons.plus className="w-4 h-4" />
+								<span className="hidden sm:inline">طرح تازه</span>
+							</Button>
+						</div>
+					}
+				/>
+
+				{/* Chrome only grants notifications on a user gesture, so this is a
+				    prompt rather than something done at boot. */}
+				{isExtension && !alertsAllowed && (
+					<div className="flex items-center justify-between gap-3 rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2.5">
+						<p className="text-[11px] text-warnSoft">
+							برای هشدار سیستمی، اجازهٔ اعلان و آلارم لازم است.
+						</p>
+						<Button variant="amber" onClick={enableAlerts}>
+							<Icons.bell className="w-3.5 h-3.5" />
+							فعال‌سازی
+						</Button>
+					</div>
+				)}
+
+				{/* View switch + filters */}
+				<div className="flex flex-wrap items-center gap-2">
+					<div className="flex items-center bg-canvas border border-borderDark rounded-full p-1 text-[11px]">
+						{VIEWS.map((item) => (
+							<button
+								key={item.id}
+								type="button"
+								onClick={() => setView(item.id)}
+								aria-current={view === item.id ? "true" : undefined}
+								className={`px-3 py-1.5 rounded-full transition ${
+									view === item.id
+										? "bg-emerald-500 text-emerald-950 font-bold"
+										: "text-fgMuted hover:text-fg"
+								}`}
+							>
+								{item.label}
+							</button>
+						))}
+					</div>
+
+					<div className="flex-1 min-w-[8rem]">
+						<Input
+							value={filters.query}
+							onChange={(e) =>
+								setFilters((prev) => ({ ...prev, query: e.target.value }))
+							}
+							placeholder="جست‌وجو در طرح‌ها…"
+						/>
+					</div>
+
+					<Select
+						value={filters.status}
+						onChange={(e) =>
+							setFilters((prev) => ({ ...prev, status: e.target.value }))
+						}
+						className="w-auto min-w-[7rem]"
+					>
+						{STATUS_FILTERS.map((item) => (
+							<option key={item.id} value={item.id}>
+								{item.label}
+							</option>
+						))}
+					</Select>
+
+					<Select
+						value={filters.categoryId ?? ""}
+						onChange={(e) =>
+							setFilters((prev) => ({
+								...prev,
+								categoryId: e.target.value || null,
+							}))
+						}
+						className="w-auto min-w-[7rem]"
+					>
+						<option value="">همهٔ دسته‌ها</option>
+						{categories.map((category) => (
+							<option key={category.id} value={category.id}>
+								{category.name}
+							</option>
+						))}
+					</Select>
+
+					{filterCount > 0 && (
+						<Button
+							variant="subtle"
+							onClick={() =>
+								setFilters({
+									query: "",
+									status: "all",
+									categoryId: null,
+									planId: null,
+									showArchived: false,
+								})
+							}
+						>
+							<Icons.close className="w-3.5 h-3.5" />
+							پاک کردن ({num(filterCount, fa)})
+						</Button>
+					)}
+				</div>
+
+				{view === "cards" && (
+					<CardsView
+						plans={visiblePlans}
+						instalments={instalments}
+						categories={categories}
+						currency={currency}
+						fa={fa}
+						onEditPlan={(plan) => setPlanDialog({ open: true, plan })}
+						onToggleArchived={toggleArchived}
+						onRemovePlan={setConfirmDelete}
+						onToggle={togglePaid}
+						onEditRow={(row) => setRowDialog({ open: true, row })}
+						onDefer={(row) => setDeferDialog({ open: true, row })}
+					/>
+				)}
+				{view === "timeline" && (
+					<TimelineView
+						rows={decorated}
+						currency={currency}
+						fa={fa}
+						onToggle={togglePaid}
+						onEditRow={(row) => setRowDialog({ open: true, row })}
+						onDefer={(row) => setDeferDialog({ open: true, row })}
+					/>
+				)}
+				{view === "calendar" && (
+					<CalendarView
+						rows={decorated}
+						currency={currency}
+						fa={fa}
+						onEditRow={(row) => setRowDialog({ open: true, row })}
+					/>
+				)}
+				{view === "table" && (
+					<TableView
+						rows={decorated}
+						currency={currency}
+						fa={fa}
+						onToggle={togglePaid}
+						onEditRow={(row) => setRowDialog({ open: true, row })}
+					/>
+				)}
+
+				<label className="flex items-center gap-2 text-[11px] text-fgMuted cursor-pointer">
+					<input
+						type="checkbox"
+						checked={filters.showArchived}
+						onChange={(e) =>
+							setFilters((prev) => ({
+								...prev,
+								showArchived: e.target.checked,
+							}))
+						}
+						className="accent-emerald-500"
+					/>
+					نمایش طرح‌های بایگانی‌شده
+				</label>
+			</Card>
+
+			<PlanDialog
+				open={planDialog.open}
+				plan={planDialog.plan}
+				categories={categories}
+				currency={currency}
+				fa={fa}
+				alertDefault={alertDefault}
+				onClose={() => setPlanDialog({ open: false, plan: null })}
+				onSave={handleSavePlan}
+			/>
+			<InstalmentDialog
+				open={rowDialog.open}
+				row={rowDialog.row}
+				currency={currency}
+				fa={fa}
+				onClose={() => setRowDialog({ open: false, row: null })}
+				onSave={handleSaveRow}
+			/>
+			<DeferDialog
+				open={deferDialog.open}
+				row={deferDialog.row}
+				fa={fa}
+				onClose={() => setDeferDialog({ open: false, row: null })}
+				onConfirm={handleDefer}
+			/>
+			<CategoryDialog
+				open={categoryDialog}
+				categories={categories}
+				onClose={() => setCategoryDialog(false)}
+				onSave={saveCategory}
+				onRemove={removeCategory}
+			/>
+
+			<Modal
+				open={Boolean(confirmDelete)}
+				title="حذف طرح"
+				onClose={() => setConfirmDelete(null)}
+				footer={
+					<>
+						<Button variant="subtle" onClick={() => setConfirmDelete(null)}>
+							انصراف
+						</Button>
+						<Button variant="danger" onClick={handleRemovePlan}>
+							<Icons.trash className="w-4 h-4" />
+							حذف
+						</Button>
+					</>
+				}
+			>
+				<p className="text-xs text-fgBody">
+					«{confirmDelete?.title}» و همهٔ اقساط آن حذف می‌شوند. این کار بازگشت‌پذیر
+					نیست.
+				</p>
+				<p className="text-[11px] text-fgSubtle">
+					اگر فقط می‌خواهید از فهرست کنار برود، بایگانی کنید.
+				</p>
+			</Modal>
+		</div>
+	);
+}
