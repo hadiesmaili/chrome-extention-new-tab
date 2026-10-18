@@ -5,15 +5,18 @@ import Dashboard from "./components/Dashboard";
 import Focus from "./components/Focus";
 import LocalAI from "./components/LocalAI";
 import LockScreen from "./components/LockScreen";
+import Schedules from "./components/Schedules";
 import Settings from "./components/Settings";
 import Tools from "./components/Tools";
 import { Icons, ToastProvider, useToast } from "./components/ui";
 import Welcome from "./components/Welcome";
+import { toFa } from "./lib/datetime";
 import {
 	loadLockedState,
 	saveLockedState,
 	subscribeLockedState,
 } from "./lib/lockscreen";
+import { SchedulesProvider, useSchedules } from "./schedules";
 import { useStore } from "./store";
 import { TasksProvider } from "./tasks";
 
@@ -40,23 +43,32 @@ const TABS = [
 		Panel: Tools,
 	},
 	{
+		id: "schedules",
+		label: "سررسید",
+		key: "4",
+		icon: Icons.calendar,
+		Panel: Schedules,
+		// Drives the count on the tab button; see `badgeFor` below.
+		badge: "schedules",
+	},
+	{
 		id: "bookmarks",
 		label: "تب‌ها و نشانک‌ها",
-		key: "4",
+		key: "5",
 		icon: Icons.bookmark,
 		Panel: Bookmarks,
 	},
 	{
 		id: "localai",
 		label: "هوش لوکال",
-		key: "5",
+		key: "6",
 		icon: Icons.spark,
 		Panel: LocalAI,
 	},
 	{
 		id: "settings",
 		label: "تنظیمات",
-		key: "6",
+		key: "7",
 		icon: Icons.gear,
 		Panel: Settings,
 	},
@@ -65,6 +77,11 @@ const TABS = [
 function Shell() {
 	const { state, setSettings } = useStore();
 	const toast = useToast();
+	// Overdue + near-due instalments, shown as a count on the «سررسید» tab so a
+	// missed payment is visible from any other tab.
+	const { stats: scheduleStats } = useSchedules();
+	const scheduleAttention = scheduleStats.attentionCount;
+	const faDigits = state.settings.faDigits;
 	const [locked, setLocked] = useState(false);
 	const [lockReady, setLockReady] = useState(false);
 	// Reopens on the tab last used. Validated against TABS, so a tab that was
@@ -167,13 +184,14 @@ function Shell() {
 						{TABS.map((t) => {
 							const on = active === t.id;
 							const Icon = t.icon;
+							const count = t.badge === "schedules" ? scheduleAttention : 0;
 							return (
 								<button
 									key={t.id}
 									type="button"
 									onClick={() => go(t.id)}
 									aria-current={on ? "page" : undefined}
-									className={`flex items-center h-11 gap-1.5 px-3 sm:px-4 py-1.5 rounded-full transition whitespace-nowrap ${
+									className={`relative flex items-center h-11 gap-1.5 px-3 sm:px-4 py-1.5 rounded-full transition whitespace-nowrap ${
 										on
 											? "bg-emerald-500 text-emerald-950 font-bold shadow-sm"
 											: "text-fgMuted hover:text-fg hover:bg-elevated"
@@ -181,6 +199,20 @@ function Shell() {
 								>
 									<Icon className="w-4 h-4 shrink-0" />
 									<span className="hidden lg:inline">{t.label}</span>
+									{/* Overdue and near-due count. Sits on the icon rather than
+									    after the label, which is hidden below `lg`. */}
+									{count > 0 && (
+										<span
+											className={`absolute top-1 left-1 min-w-[1.05rem] h-[1.05rem] px-1 rounded-full text-[9px] font-bold flex items-center justify-center ${
+												on
+													? "bg-emerald-950 text-emerald-300"
+													: "bg-rose-500 text-white"
+											}`}
+											title={`${count} سررسید نیازمند توجه`}
+										>
+											{faDigits ? toFa(count) : count}
+										</span>
+									)}
 									{/* <kbd
                   className={`hidden xl:inline-block  text-[9px] px-1 rounded ${
                     on
@@ -239,12 +271,16 @@ function Shell() {
 export default function App() {
 	return (
 		<ToastProvider>
-			{/* Both providers sit above <Shell>: switching tabs must not unmount a
-          running stream, nor re-read the task store. */}
+			{/* All three providers sit above <Shell>: switching tabs must not
+          unmount a running stream, nor re-read the task or schedule stores.
+          `Shell` itself reads the schedule totals for the tab badge, so
+          SchedulesProvider has to be outside it. */}
 			<TasksProvider>
-				<ChatProvider>
-					<Shell />
-				</ChatProvider>
+				<SchedulesProvider>
+					<ChatProvider>
+						<Shell />
+					</ChatProvider>
+				</SchedulesProvider>
 			</TasksProvider>
 		</ToastProvider>
 	);

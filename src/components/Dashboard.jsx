@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
 	hasPermission,
 	LOCALHOST_ORIGINS,
@@ -14,7 +14,9 @@ import {
 	timeZoneLabel,
 	toFa,
 } from "../lib/datetime";
+import { dueLabelFa, formatAmount } from "../lib/schedules";
 import { nanoId } from "../lib/tools";
+import { useSchedules } from "../schedules";
 import { useStore } from "../store";
 import { useTasks } from "../tasks";
 import {
@@ -184,6 +186,106 @@ function TodayCard({ onGoFocus }) {
 					<span>شروع یک جلسه تمرکز</span>
 				</Button>
 			</div>
+		</Card>
+	);
+}
+
+/* ------------------------------------------------------------- schedules -- */
+
+/**
+ * The «سررسید» summary: what is overdue, what is due next, and the month's
+ * total. Deliberately read-only — paying an instalment is a deliberate act and
+ * belongs on the tab itself, not one click from the dashboard.
+ */
+function DueCard({ onGoSchedules }) {
+	const { state } = useStore();
+	const { stats, plans } = useSchedules();
+	const fa = state.settings.faDigits;
+	const currency = state.settings.currency ?? "toman";
+	const planById = useMemo(
+		() => new Map(plans.map((plan) => [plan.id, plan])),
+		[plans],
+	);
+	const upcoming = stats.upcoming.slice(0, 3);
+
+	return (
+		<Card className="p-6 lg:p-7 space-y-4">
+			<CardHead
+				icon={<Icons.calendar className="w-4 h-4" />}
+				title="سررسیدهای نزدیک"
+				subtitle={
+					stats.planCount
+						? `${num(stats.planCount, fa)} طرح فعال`
+						: "طرحی ثبت نشده"
+				}
+				aside={
+					<Button variant="subtle" onClick={onGoSchedules}>
+						<span>مدیریت</span>
+						{/* `arrow` points left, which is "forward" in an RTL layout. */}
+						<Icons.arrow className="w-3.5 h-3.5" />
+					</Button>
+				}
+			/>
+
+			<div className="grid grid-cols-2 gap-3">
+				<Stat
+					tone={stats.overdueCount > 0 ? "rose" : "emerald"}
+					label="عقب‌افتاده"
+					value={num(stats.overdueCount, fa)}
+					hint={
+						stats.overdueAmount
+							? formatAmount(stats.overdueAmount, { currency, fa })
+							: "بدون بدهی گذشته"
+					}
+				/>
+				<Stat
+					tone="amber"
+					label="این ماه"
+					value={num(stats.monthCount, fa)}
+					hint={
+						stats.monthAmount
+							? formatAmount(stats.monthAmount, { currency, fa })
+							: "پرداختی ندارد"
+					}
+				/>
+			</div>
+
+			{upcoming.length > 0 ? (
+				<div className="space-y-1.5">
+					{upcoming.map((row) => {
+						const plan = planById.get(row.planId);
+						const late = row.dueAt < Date.now();
+						return (
+							<div
+								key={row.id}
+								className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${
+									late
+										? "bg-rose-500/5 border-rose-500/30"
+										: "bg-canvas border-borderDark"
+								}`}
+							>
+								<span className="text-xs text-fg truncate flex-1 min-w-0">
+									{plan?.title ?? "—"}
+								</span>
+								<span
+									className={`text-[11px] shrink-0 ${late ? "text-dangerSoft" : "text-fgMuted"}`}
+								>
+									{dueLabelFa(row, Date.now(), fa)}
+								</span>
+								{row.amount > 0 && (
+									<span className="text-[11px] text-fgBody shrink-0 tabular-nums">
+										{formatAmount(row.amount, { currency, fa })}
+									</span>
+								)}
+							</div>
+						);
+					})}
+				</div>
+			) : (
+				<p className="text-xs text-fgMuted text-center py-3">
+					سررسید پرداخت‌نشده‌ای نیست.
+				</p>
+			)}
 		</Card>
 	);
 }
@@ -465,6 +567,7 @@ export default function Dashboard({ onNavigate }) {
 				</div>
 				<TodayCard onGoFocus={() => onNavigate("focus")} />
 			</div>
+			<DueCard onGoSchedules={() => onNavigate("schedules")} />
 			<PortsCard />
 		</div>
 	);

@@ -31,6 +31,12 @@ export const defaultState = () => ({
 		// Which tab the next new tab opens on; written on every tab click.
 		activeTab: "dashboard",
 		focusTaskId: null,
+		// «سررسید»: the unit amounts are labelled with, the view the tab reopens
+		// on, and the alert offset a new plan starts with. Amounts themselves are
+		// stored as plain numbers, so changing this only relabels them.
+		currency: "toman",
+		schedulesView: "cards",
+		dueAlertDefault: { days: 3, hour: 10, minute: 0 },
 		lockScreen: {
 			wallpaper: DEFAULT_WALLPAPER,
 			wallpaperOpacity: 100,
@@ -187,6 +193,10 @@ export function mergeState(incoming) {
 			...base.settings,
 			...incoming.settings,
 			pomodoro: { ...base.settings.pomodoro, ...incoming.settings?.pomodoro },
+			dueAlertDefault: {
+				...base.settings.dueAlertDefault,
+				...incoming.settings?.dueAlertDefault,
+			},
 			lockScreen: normalizeLockScreenSettings(
 				incoming.settings?.lockScreen,
 				base.settings.lockScreen,

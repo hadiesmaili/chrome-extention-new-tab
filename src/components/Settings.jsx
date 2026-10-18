@@ -19,9 +19,11 @@ import {
 	loadLockWallpaper,
 	saveLockWallpaper,
 } from "../lib/lockscreen";
+import { CURRENCIES } from "../lib/schedules";
 import { storageBytes } from "../lib/storage";
 import { fromLegacyTasks } from "../lib/tasks";
 import { WALLPAPER_PRESETS, wallpaperCss } from "../lib/wallpapers";
+import { useSchedules } from "../schedules";
 import { defaultState, useStore } from "../store";
 import { useTasks } from "../tasks";
 import {
@@ -32,6 +34,7 @@ import {
 	Icons,
 	Input,
 	Modal,
+	Select,
 	Switch,
 	useToast,
 } from "./ui";
@@ -183,7 +186,15 @@ function BackupCard() {
 	// Tasks are no longer part of `state`, so the envelope has to collect them
 	// from IndexedDB itself — otherwise a backup would quietly omit them.
 	const { snapshot, replaceAll: replaceTasks, tasks: taskList } = useTasks();
+	// Schedules live in their own IndexedDB database too, so the envelope has to
+	// collect them the same way.
+	const {
+		snapshot: scheduleSnapshot,
+		replaceAll: replaceSchedules,
+		plans: planList,
+	} = useSchedules();
 	const taskCount = taskList.length;
+	const planCount = planList.length;
 	const toast = useToast();
 	const fileRef = useRef(null);
 	const [exportOpen, setExportOpen] = useState(false);
@@ -207,7 +218,13 @@ function BackupCard() {
 		setBusy(true);
 		try {
 			const file = await encryptBackup(
-				{ app: "DevTab", version: state.version, state, tasks: snapshot() },
+				{
+					app: "DevTab",
+					version: state.version,
+					state,
+					tasks: snapshot(),
+					schedules: scheduleSnapshot(),
+				},
 				password,
 			);
 			downloadText(backupFileName(), file);
@@ -255,6 +272,12 @@ function BackupCard() {
 					priorities: current.priorities,
 				});
 			}
+			// Absent from a backup taken before «سررسید» existed, in which case the
+			// schedules already in this profile are left untouched.
+			if (payload?.schedules) {
+				await replaceSchedules(payload.schedules);
+			}
+
 			toast("اطلاعات با موفقیت بازیابی شد");
 			setImportOpen(false);
 			setPendingFile(null);
@@ -286,6 +309,10 @@ function BackupCard() {
 			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
 				<span>تسک‌ها در IndexedDB</span>
 				<span className="text-brand">{toFa(taskCount)} تسک</span>
+			</div>
+			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+				<span>سررسیدها در IndexedDB</span>
+				<span className="text-brand">{toFa(planCount)} طرح</span>
 			</div>
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 				<Button variant="primary" onClick={() => setExportOpen(true)}>
@@ -700,6 +727,7 @@ function LockScreenSettings({ settings, setSettings }) {
 export default function Settings() {
 	const { state, setSettings, replaceAll } = useStore();
 	const { resetAll: resetTasks } = useTasks();
+	const { resetAll: resetSchedules } = useSchedules();
 	const toast = useToast();
 	const s = state.settings;
 	const [resetOpen, setResetOpen] = useState(false);
@@ -707,6 +735,16 @@ export default function Settings() {
 	const setPomodoro = (key, value) => {
 		const minutes = Math.min(180, Math.max(1, Number(value) || 1));
 		setSettings({ pomodoro: { ...s.pomodoro, [key]: minutes } });
+	};
+
+	// `||` rather than `??`: a backup written before this setting existed can
+	// carry an explicit null, which would otherwise reach the number inputs.
+	const dueDefault =
+		s.dueAlertDefault || defaultState().settings.dueAlertDefault;
+
+	const setDueDefault = (key, value, min, max) => {
+		const n = Math.min(max, Math.max(min, Math.round(Number(value) || 0)));
+		setSettings({ dueAlertDefault: { ...dueDefault, [key]: n } });
 	};
 
 	return (
@@ -857,6 +895,76 @@ export default function Settings() {
 						</Button>
 					</div>
 
+					{/* Schedules */}
+					<div className="bg-canvas border border-borderDark rounded-2xl p-5 space-y-4">
+						<h3 className="text-sm font-bold text-fg flex items-center gap-2">
+							<span className="w-2 h-2 rounded-full bg-rose-400" />
+							سررسید و اقساط
+						</h3>
+
+						<Field
+							label="واحد پول"
+							hint="فقط برچسب مبالغ را عوض می‌کند؛ عددها دست‌نخورده می‌مانند."
+						>
+							<Select
+								value={s.currency ?? "toman"}
+								onChange={(e) => setSettings({ currency: e.target.value })}
+							>
+								{CURRENCIES.map((currency) => (
+									<option key={currency.id} value={currency.id}>
+										{currency.label}
+									</option>
+								))}
+							</Select>
+						</Field>
+
+						{/* The offset a new plan's first alert starts with. Existing plans
+						    keep whatever rules they already carry. */}
+						<div className="grid grid-cols-3 gap-3">
+							<Field label="هشدار پیش‌فرض (روز)">
+								<Input
+									type="number"
+									min={0}
+									max={365}
+									dir="ltr"
+									className="text-center"
+									value={dueDefault.days}
+									onChange={(e) =>
+										setDueDefault("days", e.target.value, 0, 365)
+									}
+								/>
+							</Field>
+							<Field label="ساعت">
+								<Input
+									type="number"
+									min={0}
+									max={23}
+									dir="ltr"
+									className="text-center"
+									value={dueDefault.hour}
+									onChange={(e) => setDueDefault("hour", e.target.value, 0, 23)}
+								/>
+							</Field>
+							<Field label="دقیقه">
+								<Input
+									type="number"
+									min={0}
+									max={59}
+									dir="ltr"
+									className="text-center"
+									value={dueDefault.minute}
+									onChange={(e) =>
+										setDueDefault("minute", e.target.value, 0, 59)
+									}
+								/>
+							</Field>
+						</div>
+						<p className="text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+							این مقدار فقط برای طرح‌های تازه به کار می‌رود. هشدار سیستمی به اجازهٔ
+							«اعلان‌ها» نیاز دارد.
+						</p>
+					</div>
+
 					<PermissionsCard />
 					<BackupCard />
 				</div>
@@ -869,9 +977,10 @@ export default function Settings() {
 							["۱", "داشبورد"],
 							["۲", "تمرکز"],
 							["۳", "ابزارهای فوری"],
-							["۴", "تب‌ها و نشانک‌ها"],
-							["۵", "هوش لوکال"],
-							["۶", "تنظیمات"],
+							["۴", "سررسید"],
+							["۵", "تب‌ها و نشانک‌ها"],
+							["۶", "هوش لوکال"],
+							["۷", "تنظیمات"],
 							["Esc", "بستن پنجره‌ها"],
 						].map(([key, label]) => (
 							<div
@@ -889,7 +998,8 @@ export default function Settings() {
 					<div>
 						<h3 className="text-sm font-bold text-dangerSoft">بازنشانی کامل</h3>
 						<p className="text-[11px] text-fgMuted mt-1">
-							همه تسک‌ها، نشانک‌ها، سرویس‌ها و تنظیمات به حالت اولیه برمی‌گردند.
+							همه تسک‌ها، سررسیدها، نشانک‌ها، سرویس‌ها و تنظیمات به حالت اولیه
+							برمی‌گردند.
 						</p>
 					</div>
 					<Button
@@ -914,9 +1024,11 @@ export default function Settings() {
 							variant="danger"
 							onClick={async () => {
 								replaceAll(defaultState());
-								// chrome.storage and the task database are two stores now;
-								// half a reset would leave old tasks beside fresh settings.
+								// chrome.storage, the task database and the schedules database
+								// are three stores now; half a reset would leave old data
+								// beside fresh settings.
 								await resetTasks();
+								await resetSchedules();
 								setResetOpen(false);
 								toast("DevTab به حالت اولیه بازگشت");
 							}}
