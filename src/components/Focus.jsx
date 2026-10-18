@@ -5,7 +5,7 @@ import { useStore } from "../store";
 import { useTasks } from "../tasks";
 import Notes from "./Notes";
 import TasksCard from "./Tasks";
-import { Button, Card, Icons, useToast } from "./ui";
+import { Button, Card, Icons, Select, useToast } from "./ui";
 
 const num = (v, fa) => (fa ? toFa(v) : String(v));
 
@@ -172,11 +172,10 @@ function Pomodoro() {
 
 				<label className="block space-y-1.5">
 					<span className="block text-[11px] text-fgMuted">تسک این جلسه</span>
-					<select
+					<Select
 						value={activeTask?.id ?? ""}
 						disabled={running}
 						onChange={(e) => chooseTask(e.target.value)}
-						className="w-full bg-canvas border border-borderDark text-xs text-fg rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-500 disabled:opacity-60"
 					>
 						<option value="">بدون اتصال به تسک</option>
 						{tasks
@@ -186,7 +185,7 @@ function Pomodoro() {
 									{task.title}
 								</option>
 							))}
-					</select>
+					</Select>
 				</label>
 
 				<div className="w-full bg-canvas rounded-full h-1.5 overflow-hidden">

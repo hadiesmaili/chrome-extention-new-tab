@@ -113,15 +113,15 @@ function JsonTool() {
 					>
 						بررسی سینتکس
 					</Button>
-					<select
+					<Select
 						value={indent}
 						onChange={(e) => setIndent(Number(e.target.value))}
-						className="bg-surface border border-borderDark rounded-xl text-[11px] text-fgBody px-2 py-1.5"
+						className="w-auto shrink-0 text-[11px] px-2 py-1.5"
 						title="اندازه ایندنت"
 					>
 						<option value={2}>۲ فاصله</option>
 						<option value={4}>۴ فاصله</option>
-					</select>
+					</Select>
 				</div>
 				<div className="flex items-center gap-1.5">
 					<Button

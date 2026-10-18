@@ -1,5 +1,7 @@
 import {
+	Children,
 	createContext,
+	Fragment,
 	useCallback,
 	useContext,
 	useEffect,
@@ -7,6 +9,18 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { toFa } from "../lib/datetime";
+import {
+	fromJalali,
+	JALALI_WEEKDAYS,
+	jalaliInputValue,
+	jalaliMonthGrid,
+	jalaliMonthLabel,
+	latinDigits,
+	parseJalaliInput,
+	todayJalali,
+	toJalali,
+} from "../lib/jalali";
 
 /* ---------------------------------------------------------------- icons -- */
 
@@ -213,6 +227,46 @@ export const Icons = {
 			<path d="M12 9.5v4l2.5 2M9 2h6" />
 		</I>
 	),
+	calendar: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<rect x="3" y="5" width="18" height="16" rx="2" />
+			<path d="M3 10h18M8 3v4M16 3v4" />
+		</I>
+	),
+	wallet: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<path d="M3 8a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V8z" />
+			<path d="M16 12h2M3 10h18" />
+		</I>
+	),
+	receipt: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<path d="M6 3h12a1 1 0 011 1v17l-3-2-2 2-2-2-2 2-3-2V4a1 1 0 011-1z" />
+			<path d="M9 8h6M9 12h6" />
+		</I>
+	),
+	repeat: (p) => (
+		<I strokeWidth={1.9} {...p}>
+			<path d="M4 9a4 4 0 014-4h9l-2.5-2.5M20 15a4 4 0 01-4 4H7l2.5 2.5" />
+		</I>
+	),
+	home: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<path d="M4 11l8-7 8 7v8a2 2 0 01-2 2H6a2 2 0 01-2-2v-8z" />
+			<path d="M10 21v-6h4v6" />
+		</I>
+	),
+	chart: (p) => (
+		<I strokeWidth={2} {...p}>
+			<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+		</I>
+	),
+	archive: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<rect x="3" y="4" width="18" height="4" rx="1" />
+			<path d="M5 8v11a1 1 0 001 1h12a1 1 0 001-1V8M10 12h4" />
+		</I>
+	),
 };
 
 /* ---------------------------------------------------------------- toast -- */
@@ -331,14 +385,241 @@ export const Textarea = ({ className = "", ...rest }) => (
 	/>
 );
 
-export const Select = ({ className = "", children, ...rest }) => (
-	<select
-		className={`w-full bg-canvas border border-borderDark rounded-xl text-xs text-fgBody px-3 py-2.5 focus:outline-none focus:border-emerald-500 ${className}`}
-		{...rest}
-	>
-		{children}
-	</select>
-);
+/**
+ * A themed dropdown.
+ *
+ * A native `<select>` renders its option list through the OS, which ignores the
+ * page's theme entirely — on a dark theme the popup still came up white, with
+ * the browser's own font and spacing. Browsers give no way to style that list,
+ * so the list is drawn here instead.
+ *
+ * The native API is kept: options are still passed as `<option>` children, and
+ * `onChange` still receives something shaped like an event, so every existing
+ * call site works unchanged. Option values are read back off the children, and
+ * a numeric `value` prop keeps comparing correctly because the comparison is
+ * done with `String()` on both sides.
+ *
+ * Accessibility: the trigger is a real button carrying the listbox ARIA roles,
+ * the list is navigable with the arrow keys, Home/End, Enter and Escape, and
+ * typing a letter jumps to the next option starting with it — the behaviours a
+ * native select provides and that are otherwise lost.
+ */
+export function Select({
+	className = "",
+	children,
+	value,
+	onChange,
+	disabled,
+	id,
+	name,
+	"aria-label": ariaLabel,
+	...rest
+}) {
+	const [open, setOpen] = useState(false);
+	const [activeIndex, setActiveIndex] = useState(-1);
+	const boxRef = useRef(null);
+	const listRef = useRef(null);
+	const typeahead = useRef({ text: "", at: 0 });
+
+	// Flatten the `<option>` children into plain data. Fragments and falsy
+	// branches (`cond && <option/>`) are common at the call sites, so the walk
+	// has to descend rather than assume a flat array.
+	const options = [];
+	const walk = (node) => {
+		for (const child of Children.toArray(node)) {
+			if (!child || typeof child !== "object") continue;
+			if (child.type === Fragment) {
+				walk(child.props.children);
+				continue;
+			}
+			if (child.type === "option") {
+				options.push({
+					value: String(child.props.value ?? ""),
+					label: Children.toArray(child.props.children).join(""),
+					disabled: Boolean(child.props.disabled),
+				});
+			}
+		}
+	};
+	walk(children);
+
+	const selectedIndex = options.findIndex(
+		(option) => option.value === String(value ?? ""),
+	);
+	const selected = options[selectedIndex];
+
+	const commit = (index) => {
+		const option = options[index];
+		if (!option || option.disabled) return;
+		// Mimics the native event shape the call sites destructure.
+		onChange?.({ target: { value: option.value, name } });
+		setOpen(false);
+	};
+
+	useEffect(() => {
+		if (!open) return;
+		const onDown = (event) => {
+			if (!boxRef.current?.contains(event.target)) setOpen(false);
+		};
+		window.addEventListener("mousedown", onDown);
+		return () => window.removeEventListener("mousedown", onDown);
+	}, [open]);
+
+	// Keeps the highlighted row in view when navigating with the keyboard.
+	useEffect(() => {
+		if (!open || activeIndex < 0) return;
+		listRef.current
+			?.querySelectorAll("[role=option]")
+			[activeIndex]?.scrollIntoView({ block: "nearest" });
+	}, [open, activeIndex]);
+
+	const openWith = (index) => {
+		setActiveIndex(index);
+		setOpen(true);
+	};
+
+	const move = (delta) => {
+		const count = options.length;
+		if (!count) return;
+		let next = activeIndex < 0 ? selectedIndex : activeIndex;
+		for (let step = 0; step < count; step += 1) {
+			next = (next + delta + count) % count;
+			if (!options[next].disabled) break;
+		}
+		setActiveIndex(next);
+	};
+
+	const onKeyDown = (event) => {
+		if (disabled) return;
+		switch (event.key) {
+			case "ArrowDown":
+			case "ArrowUp":
+				event.preventDefault();
+				if (!open) openWith(selectedIndex < 0 ? 0 : selectedIndex);
+				else move(event.key === "ArrowDown" ? 1 : -1);
+				return;
+			case "Home":
+			case "End":
+				if (!open) return;
+				event.preventDefault();
+				setActiveIndex(event.key === "Home" ? 0 : options.length - 1);
+				return;
+			case "Enter":
+			case " ":
+				event.preventDefault();
+				if (!open) openWith(selectedIndex < 0 ? 0 : selectedIndex);
+				else commit(activeIndex);
+				return;
+			case "Escape":
+				if (open) {
+					event.preventDefault();
+					setOpen(false);
+				}
+				return;
+			case "Tab":
+				setOpen(false);
+				return;
+			default:
+				break;
+		}
+		// Type-to-select: letters typed in quick succession search together.
+		if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
+			const now = Date.now();
+			const text =
+				now - typeahead.current.at < 800
+					? typeahead.current.text + event.key
+					: event.key;
+			typeahead.current = { text, at: now };
+			const lower = text.toLowerCase();
+			const hit = options.findIndex(
+				(option) =>
+					!option.disabled && option.label.toLowerCase().startsWith(lower),
+			);
+			if (hit >= 0) {
+				if (open) setActiveIndex(hit);
+				else commit(hit);
+			}
+		}
+	};
+
+	return (
+		<div ref={boxRef} className="relative">
+			<button
+				type="button"
+				id={id}
+				disabled={disabled}
+				onClick={() => (open ? setOpen(false) : openWith(selectedIndex))}
+				onKeyDown={onKeyDown}
+				// `combobox` rather than a bare button: focus stays here while the
+				// list is open, so this is the element that has to own
+				// `aria-activedescendant` for the active option to be announced.
+				role="combobox"
+				aria-haspopup="listbox"
+				aria-controls={`${id ?? name ?? "sel"}-list`}
+				aria-expanded={open}
+				aria-label={ariaLabel}
+				aria-activedescendant={
+					open && activeIndex >= 0
+						? `${id ?? name ?? "sel"}-opt-${activeIndex}`
+						: undefined
+				}
+				className={`w-full bg-canvas border rounded-xl text-xs text-fgBody px-3 py-2.5 flex items-center justify-between gap-2 transition disabled:opacity-40 disabled:cursor-not-allowed ${
+					open
+						? "border-emerald-500"
+						: "border-borderDark hover:border-slate-500"
+				} ${className}`}
+				{...rest}
+			>
+				<span className="truncate text-right flex-1">
+					{selected?.label ?? ""}
+				</span>
+				<Icons.chevron
+					className={`w-3.5 h-3.5 shrink-0 text-fgMuted transition-transform ${open ? "rotate-180" : ""}`}
+				/>
+			</button>
+
+			{open && (
+				<div
+					ref={listRef}
+					id={`${id ?? name ?? "sel"}-list`}
+					role="listbox"
+					className="absolute z-50 mt-1 w-full max-h-56 overflow-y-auto glass-card rounded-xl shadow-bento p-1 fade-in"
+				>
+					{options.map((option, index) => {
+						const isSelected = index === selectedIndex;
+						const isActive = index === activeIndex;
+						return (
+							<button
+								key={option.value}
+								id={`${id ?? name ?? "sel"}-opt-${index}`}
+								type="button"
+								role="option"
+								aria-selected={isSelected}
+								disabled={option.disabled}
+								onClick={() => commit(index)}
+								onMouseEnter={() => setActiveIndex(index)}
+								className={`w-full text-right text-xs px-2.5 py-2 rounded-lg transition truncate disabled:opacity-40 ${
+									isSelected
+										? "bg-emerald-500 text-emerald-950 font-bold"
+										: isActive
+											? "bg-elevated text-fg"
+											: "text-fgBody hover:bg-elevated"
+								}`}
+							>
+								{option.label}
+							</button>
+						);
+					})}
+					{!options.length && (
+						<p className="text-[11px] text-fgSubtle text-center py-2">
+							گزینه‌ای نیست
+						</p>
+					)}
+				</div>
+			)}
+		</div>
+	);
+}
 
 // Tailwind scans source statically, so accent classes are spelled out in full
 // rather than interpolated.
@@ -487,3 +768,232 @@ export const Field = ({ label, children, hint }) => (
 		{hint && <span className="block text-[11px] text-fgSubtle">{hint}</span>}
 	</label>
 );
+
+/* ------------------------------------------------------ jalali date picker -- */
+
+// Saturday-first columns, keyed by weekday name because the initials repeat.
+// Exported so the «سررسید» month grid draws the same header in the same order.
+export const WEEKDAY_COLUMNS = [
+	{ id: "sat", label: JALALI_WEEKDAYS[0] },
+	{ id: "sun", label: JALALI_WEEKDAYS[1] },
+	{ id: "mon", label: JALALI_WEEKDAYS[2] },
+	{ id: "tue", label: JALALI_WEEKDAYS[3] },
+	{ id: "wed", label: JALALI_WEEKDAYS[4] },
+	{ id: "thu", label: JALALI_WEEKDAYS[5] },
+	{ id: "fri", label: JALALI_WEEKDAYS[6] },
+];
+
+/**
+ * A Jalali day picker.
+ *
+ * Built rather than borrowed because `<input type="date">` only speaks
+ * Gregorian: an Iranian user planning instalments thinks in ۱۴۰۴/۰۷/۲۶, and
+ * asking them to convert every due date by hand is the one thing this tab
+ * cannot do. The text box accepts a typed date (Persian or Latin digits) and
+ * the grid is there for picking; both go through `lib/jalali.js`, so neither
+ * can produce a date the model will not accept.
+ *
+ * `value` is a timestamp or null; `onChange` is called with the same.
+ */
+export function JalaliDatePicker({
+	value,
+	onChange,
+	fa = true,
+	placeholder = "۱۴۰۴/۰۷/۲۶",
+	clearable = true,
+	id,
+}) {
+	const [open, setOpen] = useState(false);
+	const [text, setText] = useState(() => jalaliInputValue(value));
+	// Which month the grid is showing — independent of the selection, so paging
+	// to a different month does not change the value until a day is clicked.
+	const [cursor, setCursor] = useState(() => {
+		const parts = value ? toJalali(new Date(value)) : todayJalali();
+		return parts
+			? { year: parts.year, month: parts.month }
+			: { year: 1404, month: 1 };
+	});
+	const boxRef = useRef(null);
+
+	// The text box mirrors the value while the picker is closed. While it is
+	// open the user may be mid-typing, so their keystrokes win.
+	useEffect(() => {
+		if (!open) setText(jalaliInputValue(value));
+	}, [value, open]);
+
+	useEffect(() => {
+		if (!open) return;
+		const onDown = (event) => {
+			if (!boxRef.current?.contains(event.target)) setOpen(false);
+		};
+		const onKey = (event) => event.key === "Escape" && setOpen(false);
+		window.addEventListener("mousedown", onDown);
+		window.addEventListener("keydown", onKey);
+		return () => {
+			window.removeEventListener("mousedown", onDown);
+			window.removeEventListener("keydown", onKey);
+		};
+	}, [open]);
+
+	const commitText = (raw) => {
+		const trimmed = raw.trim();
+		if (!trimmed) {
+			onChange(null);
+			return;
+		}
+		const parsed = parseJalaliInput(trimmed);
+		if (parsed === null) {
+			// Unreadable input snaps back rather than silently clearing the date.
+			setText(jalaliInputValue(value));
+			return;
+		}
+		onChange(parsed);
+		const parts = toJalali(new Date(parsed));
+		if (parts) setCursor({ year: parts.year, month: parts.month });
+	};
+
+	const step = (months) => {
+		const total = cursor.year * 12 + (cursor.month - 1) + months;
+		setCursor({ year: Math.floor(total / 12), month: (total % 12) + 1 });
+	};
+
+	const selected = value ? jalaliInputValue(value) : "";
+	const today = jalaliInputValue(Date.now());
+	const cells = open ? jalaliMonthGrid(cursor.year, cursor.month) : [];
+	const digits = (v) => (fa ? toFa(v) : String(v));
+
+	return (
+		<div ref={boxRef} className="relative">
+			<div className="flex items-center gap-1.5">
+				<input
+					id={id}
+					value={fa ? toFa(text) : text}
+					onChange={(e) => setText(latinDigits(e.target.value))}
+					onFocus={() => setOpen(true)}
+					onBlur={(e) => commitText(e.target.value)}
+					onKeyDown={(e) => {
+						if (e.key === "Enter") {
+							e.preventDefault();
+							commitText(e.currentTarget.value);
+							setOpen(false);
+						}
+					}}
+					placeholder={placeholder}
+					inputMode="numeric"
+					dir="ltr"
+					className="w-full bg-canvas border border-borderDark text-xs text-fg rounded-xl px-3 py-2.5 text-center focus:outline-none focus:border-emerald-500 placeholder:text-fgSubtle transition"
+				/>
+				<button
+					type="button"
+					onClick={() => setOpen((v) => !v)}
+					className="shrink-0 w-10 h-10 rounded-xl bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
+					aria-label="انتخاب تاریخ"
+					aria-expanded={open}
+				>
+					<Icons.calendar className="w-4 h-4" />
+				</button>
+			</div>
+
+			{open && (
+				<div className="absolute z-50 mt-1.5 w-72 glass-card rounded-2xl shadow-bento p-3 fade-in">
+					<div className="flex items-center justify-between gap-2 pb-2">
+						{/* `chevron` points down, so each arrow is rotated into place. */}
+						<button
+							type="button"
+							onClick={() => step(-1)}
+							className="w-8 h-8 rounded-lg bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
+							aria-label="ماه قبل"
+						>
+							<Icons.chevron className="w-4 h-4 rotate-90" />
+						</button>
+						<div className="text-xs font-bold text-fg">
+							{jalaliMonthLabel(cursor.year, cursor.month, fa)}
+						</div>
+						<button
+							type="button"
+							onClick={() => step(1)}
+							className="w-8 h-8 rounded-lg bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
+							aria-label="ماه بعد"
+						>
+							<Icons.chevron className="w-4 h-4 -rotate-90" />
+						</button>
+					</div>
+
+					{/* Weekday initials are not unique (ش and س both appear), so the
+					    column name — not the letter — is the key. */}
+					<div className="grid grid-cols-7 gap-1 pb-1">
+						{WEEKDAY_COLUMNS.map((column) => (
+							<div
+								key={column.id}
+								className="text-[10px] text-fgSubtle text-center py-1"
+							>
+								{column.label}
+							</div>
+						))}
+					</div>
+
+					<div className="grid grid-cols-7 gap-1">
+						{cells.map((cell) => {
+							const key = `${cell.year}/${String(cell.month).padStart(2, "0")}/${String(cell.day).padStart(2, "0")}`;
+							const isSelected = selected === key;
+							const isToday = today === key;
+							return (
+								<button
+									key={key}
+									type="button"
+									onClick={() => {
+										onChange(cell.ts);
+										setText(jalaliInputValue(cell.ts));
+										setOpen(false);
+									}}
+									className={`h-8 rounded-lg text-[11px] transition ${
+										isSelected
+											? "bg-emerald-500 text-emerald-950 font-bold"
+											: cell.inMonth
+												? "text-fgBody hover:bg-elevated"
+												: "text-fgSubtle/60 hover:bg-elevated/60"
+									} ${isToday && !isSelected ? "border border-emerald-500/50" : ""}`}
+								>
+									{digits(cell.day)}
+								</button>
+							);
+						})}
+					</div>
+
+					<div className="flex items-center gap-2 pt-2 mt-2 border-t border-borderDark/60">
+						<Button
+							variant="subtle"
+							className="flex-1"
+							onClick={() => {
+								const now = Date.now();
+								const parts = todayJalali();
+								const ts = parts
+									? fromJalali(parts.year, parts.month, parts.day)
+									: now;
+								onChange(ts);
+								setText(jalaliInputValue(ts));
+								if (parts) setCursor({ year: parts.year, month: parts.month });
+								setOpen(false);
+							}}
+						>
+							امروز
+						</Button>
+						{clearable && (
+							<Button
+								variant="subtle"
+								className="flex-1"
+								onClick={() => {
+									onChange(null);
+									setText("");
+									setOpen(false);
+								}}
+							>
+								پاک کردن
+							</Button>
+						)}
+					</div>
+				</div>
+			)}
+		</div>
+	);
+}

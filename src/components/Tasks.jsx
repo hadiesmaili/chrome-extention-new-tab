@@ -38,6 +38,7 @@ import {
 	Icons,
 	Input,
 	Modal,
+	Select,
 	Textarea,
 	useToast,
 } from "./ui";
@@ -464,10 +465,9 @@ function TaskEditor({ task, onClose }) {
 			</div>
 
 			<Field label="پروژه / هدف">
-				<select
+				<Select
 					value={draft.projectId ?? ""}
 					onChange={(e) => patch({ projectId: e.target.value || null })}
-					className="w-full bg-canvas border border-borderDark text-xs text-fg rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-500"
 				>
 					<option value="">بدون پروژه</option>
 					{projects.map((project) => (
@@ -475,7 +475,7 @@ function TaskEditor({ task, onClose }) {
 							{project.name}
 						</option>
 					))}
-				</select>
+				</Select>
 			</Field>
 
 			<Field
@@ -531,7 +531,7 @@ function TaskEditor({ task, onClose }) {
 
 			<Field label="تکرار">
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-					<select
+					<Select
 						value={draft.recurrence?.frequency ?? ""}
 						onChange={(e) =>
 							patch({
@@ -543,13 +543,12 @@ function TaskEditor({ task, onClose }) {
 									: null,
 							})
 						}
-						className="w-full bg-canvas border border-borderDark text-xs text-fg rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-500"
 					>
 						<option value="">بدون تکرار</option>
 						<option value="daily">روزانه</option>
 						<option value="weekly">هفتگی</option>
 						<option value="monthly">ماهانه</option>
-					</select>
+					</Select>
 					{draft.recurrence && (
 						<label className="flex items-center gap-2 text-xs text-fgMuted">
 							هر
