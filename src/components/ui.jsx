@@ -278,10 +278,25 @@ export function ToastProvider({ children }) {
 	const [toast, setToast] = useState(null);
 	const timer = useRef(null);
 
-	const show = useCallback((message, tone = "ok") => {
-		setToast({ message, tone, key: Date.now() });
+	/**
+	 * `show(message)`, `show(message, "error")`, or — for an undo — an options
+	 * object: `show(message, { tone, action: { label, onClick } })`. The second
+	 * argument stays a tone string at every existing call site.
+	 *
+	 * A toast carrying an action lingers longer: 2.6s is not enough time to
+	 * notice an undo offer, read it and reach it.
+	 */
+	const show = useCallback((message, options = "ok") => {
+		const { tone = "ok", action = null } =
+			typeof options === "string" ? { tone: options } : options;
+		setToast({ message, tone, action, key: Date.now() });
 		clearTimeout(timer.current);
-		timer.current = setTimeout(() => setToast(null), 2600);
+		timer.current = setTimeout(() => setToast(null), action ? 6000 : 2600);
+	}, []);
+
+	const dismiss = useCallback(() => {
+		clearTimeout(timer.current);
+		setToast(null);
 	}, []);
 
 	useEffect(() => () => clearTimeout(timer.current), []);
@@ -308,6 +323,18 @@ export function ToastProvider({ children }) {
 					<Icons.check className="w-4 h-4 shrink-0" />
 				)}
 				<span>{toast?.message ?? ""}</span>
+				{toast?.action && (
+					<button
+						type="button"
+						onClick={() => {
+							toast.action.onClick();
+							dismiss();
+						}}
+						className="shrink-0 font-bold underline underline-offset-2 hover:opacity-80 transition"
+					>
+						{toast.action.label}
+					</button>
+				)}
 			</div>
 		</ToastContext.Provider>
 	);
