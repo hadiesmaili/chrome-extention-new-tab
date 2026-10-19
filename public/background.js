@@ -1,3 +1,9 @@
+import {
+	CLOUD_SYNC_ALARM,
+	restoreCloudSyncAlarm,
+	runCloudSync,
+} from "./sync.js";
+
 const DB_NAME = "devtab-tasks";
 const TASKS_STORE = "tasks";
 const REMINDER_PREFIX = "devtab-task:";
@@ -240,6 +246,17 @@ function registerAlarmListener() {
 	if (!chrome.alarms?.onAlarm || alarmListenerRegistered) return;
 	alarmListenerRegistered = true;
 	chrome.alarms.onAlarm.addListener(async (alarm) => {
+		if (alarm.name === CLOUD_SYNC_ALARM) {
+			try {
+				await runCloudSync();
+			} catch (error) {
+				// Deliberately silent to the user: a background backup that could
+				// not complete this hour will try again the next one, and a
+				// notification an hour at a time is worse than the missed push.
+				console.error("Cloud sync failed", error);
+			}
+			return;
+		}
 		if (alarm.name.startsWith(DUE_PREFIX)) {
 			try {
 				await showDueNotification(alarm.name);
@@ -288,6 +305,11 @@ function restoreAll() {
 	);
 	restoreDueAlarms().catch((error) =>
 		console.error("Failed to restore due reminders", error),
+	);
+	// The hourly cloud push is dropped by an extension update the same way, and
+	// it is opted into once rather than per session.
+	restoreCloudSyncAlarm().catch((error) =>
+		console.error("Failed to restore the cloud-sync schedule", error),
 	);
 }
 

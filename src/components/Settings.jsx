@@ -7,13 +7,23 @@ import {
 	requestPermission,
 } from "../lib/browser";
 import {
+	autoSyncState,
+	canCloudSync,
+	cloudBytes,
+	getLastSync,
+	markPulled,
+	pullFromCloud,
+	pushToCloud,
+	setAutoSync,
+} from "../lib/cloudsync";
+import {
 	backupFileName,
 	decryptBackup,
 	downloadText,
 	encryptBackup,
 	FILE_EXT,
 } from "../lib/crypto";
-import { toFa } from "../lib/datetime";
+import { relativeFa, toFa } from "../lib/datetime";
 import {
 	appFontCss,
 	canQueryLocalFonts,
@@ -27,6 +37,7 @@ import {
 } from "../lib/lockscreen";
 import { CURRENCIES } from "../lib/schedules";
 import { storageBytes } from "../lib/storage";
+import { SYNC_QUOTA_BYTES } from "../lib/synccodec";
 import { fromLegacyTasks } from "../lib/tasks";
 import { WALLPAPER_PRESETS, wallpaperCss } from "../lib/wallpapers";
 import { CITIES, DEFAULT_CITY, locateCity } from "../lib/weather";
@@ -38,6 +49,7 @@ import {
 	Card,
 	CardHead,
 	Field,
+	GoogleGlyph,
 	Icons,
 	Input,
 	Modal,
@@ -198,7 +210,82 @@ function PermissionsCard() {
 	);
 }
 
-/* --------------------------------------------------------- backup card -- */
+/* -------------------------------------------------------- storage cards -- */
+
+/**
+ * The shell both storage cards sit in: one tinted panel with a glyph badged
+ * into its top corner.
+ *
+ * The two live side by side and do opposite things — one writes a file only
+ * this machine can read, the other writes to an account every machine can read
+ * — so each gets its own hue and its own glyph. A reader picking the wrong one
+ * either leaks data to Google or loses it to a dead laptop, and that is too
+ * expensive a mistake to leave resting on two similar headings.
+ *
+ * `tint` is the colour pair as Tailwind classes rather than a palette key: the
+ * two cards are the only users, and threading a lookup table through for a
+ * border and a wash would be more indirection than it saves.
+ */
+function StorageCard({ title, subtitle, tint, badge, children }) {
+	return (
+		<section
+			className={`relative flex h-full flex-col overflow-hidden rounded-2xl border p-5 gap-4 ${tint.shell}`}
+		>
+			{/* The wash sits behind the content, inset from the badge corner, so the
+			    card reads as tinted without washing out the text on it. */}
+			<div
+				aria-hidden="true"
+				className={`pointer-events-none absolute -top-16 start-[-3rem] h-40 w-40 rounded-full blur-2xl ${tint.glow}`}
+			/>
+			{/* In RTL the "corner" is the top left. `end-0` follows the direction, so
+			    the badge stays in the corner opposite the heading either way. Only
+			    the inner corner is rounded — the outer two are the card's own, and
+			    rounding them again would leave a notch against the border. */}
+			<div
+				className={`absolute top-0 end-0 flex items-center gap-1.5 rounded-bl-2xl rounded-br-2xl px-2.5 py-1.5 ${tint.badge}`}
+			>
+				{badge}
+			</div>
+			<div className="relative space-y-1 pe-16">
+				<h3 className="text-sm font-bold text-fg flex items-center gap-2">
+					<span className={`w-2 h-2 rounded-full ${tint.dot}`} />
+					{title}
+				</h3>
+				<p className="text-[11px] text-fgMuted leading-relaxed">{subtitle}</p>
+			</div>
+			{/* `flex-1` lets the taller card set the pair's height while this one's
+			    own rows stay at their natural size — the slack collects at the
+			    bottom rather than stretching every row inside the short card. */}
+			<div className="relative flex-1 space-y-4">{children}</div>
+		</section>
+	);
+}
+
+/**
+ * Cyan for the file on this disk; Google's own blue for the shared space.
+ *
+ * The border carries most of the distinction, so it is held at a high enough
+ * alpha to read against both the dark and the light themes — a 25% tint
+ * disappears into the grey of every other card on the page, which defeats the
+ * whole point of giving the two cards separate hues.
+ */
+// Washes and borders stay Tailwind alpha tints, which read over a light and a
+// dark canvas alike; the glyph *ink* uses the theme tokens, because a fixed
+// `cyan-300` is unreadable on the light themes' near-white card. That split is
+// the rule index.css states for every accent on the page.
+const LOCAL_TINT = {
+	shell: "bg-cyan-500/[0.04] border-cyan-500/40",
+	glow: "bg-cyan-400/20",
+	badge: "bg-cyan-500/20 text-infoSoft",
+	dot: "bg-cyan-400",
+};
+
+const CLOUD_TINT = {
+	shell: "bg-blue-500/[0.04] border-blue-500/40",
+	glow: "bg-blue-400/20",
+	badge: "bg-blue-500/20 text-accentBlueSoft",
+	dot: "bg-blue-400",
+};
 
 function BackupCard() {
 	const { state, replaceAll } = useStore();
@@ -309,11 +396,17 @@ function BackupCard() {
 	};
 
 	return (
-		<div className="bg-canvas border border-borderDark rounded-2xl p-5 space-y-4">
-			<h3 className="text-sm font-bold text-fg flex items-center gap-2">
-				<span className="w-2 h-2 rounded-full bg-cyan-400" />
-				پشتیبان‌گیری رمزنگاری‌شده
-			</h3>
+		<StorageCard
+			tint={LOCAL_TINT}
+			title="ذخیرهٔ محلی و رمزنگاری‌شده"
+			subtitle="یک فایل روی همین دستگاه، با رمز عبور خودتان — فقط شما می‌توانید بازش کنید."
+			badge={
+				<span dir="ltr" className="flex items-center gap-1.5">
+					<Icons.disk className="w-4 h-4" />
+					<Icons.key className="w-3.5 h-3.5" />
+				</span>
+			}
+		>
 			<p className="text-[11px] text-fgMuted leading-relaxed">
 				خروجی با الگوریتم <span className=" ">AES-256-GCM</span> و کلید مشتق‌شده
 				از رمز عبور شما (<span className=" ">PBKDF2-SHA256</span>، ۳۱۰٬۰۰۰
@@ -436,6 +529,215 @@ function BackupCard() {
 					/>
 				</Field>
 			</Modal>
+		</StorageCard>
+	);
+}
+
+/* ----------------------------------------------------- cloud sync card -- */
+
+function CloudSyncCard() {
+	const { state, replaceAll } = useStore();
+	// Same three sources the encrypted backup draws on: settings live in
+	// `state`, tasks and «سررسید» in their own IndexedDB databases.
+	const { snapshot, replaceAll: replaceTasks } = useTasks();
+	const { snapshot: scheduleSnapshot, replaceAll: replaceSchedules } =
+		useSchedules();
+	const toast = useToast();
+	const [busy, setBusy] = useState("");
+	const [bytes, setBytes] = useState(0);
+	const [last, setLast] = useState(null);
+	const [auto, setAuto] = useState({ allowed: false, on: false });
+	const [pullOpen, setPullOpen] = useState(false);
+
+	const refresh = useCallback(async () => {
+		const [used, record, schedule] = await Promise.all([
+			cloudBytes(),
+			getLastSync(),
+			autoSyncState(),
+		]);
+		setBytes(used);
+		setLast(record);
+		setAuto(schedule);
+	}, []);
+
+	useEffect(() => {
+		refresh();
+	}, [refresh]);
+
+	const doPush = async () => {
+		setBusy("push");
+		try {
+			const result = await pushToCloud({
+				state,
+				tasks: snapshot(),
+				schedules: scheduleSnapshot(),
+			});
+			toast(
+				`ذخیره شد — ${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت در ${toFa(result.chunks)} بخش`,
+			);
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doPull = async () => {
+		setBusy("pull");
+		try {
+			const result = await pullFromCloud();
+			if (!result) {
+				toast("هنوز چیزی در فضای مشترک ذخیره نشده است", "error");
+				return;
+			}
+			const { payload, manifest } = result;
+			replaceAll(payload.state ?? payload);
+			if (payload.tasks) await replaceTasks(payload.tasks);
+			if (payload.schedules) await replaceSchedules(payload.schedules);
+			await markPulled(manifest.at);
+			toast("داده‌های فضای مشترک بازیابی شد");
+			setPullOpen(false);
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const toggleAuto = async (next) => {
+		try {
+			const on = await setAutoSync(next);
+			// A declined permission prompt leaves the switch where it was, which is
+			// the honest state: without `alarms` there is nothing to schedule.
+			if (next && !on) toast("دسترسی زمان‌بندی داده نشد", "error");
+			if (next && on) {
+				// The first automatic push is a minute out, so a profile that has
+				// never synced does not sit empty in the cloud for an hour.
+				toast("هر یک ساعت به‌طور خودکار ذخیره می‌شود");
+			}
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		}
+	};
+
+	const quotaPercent = Math.min(
+		100,
+		Math.round((bytes / SYNC_QUOTA_BYTES) * 100),
+	);
+
+	return (
+		<StorageCard
+			tint={CLOUD_TINT}
+			title="ذخیره در فضای مشترک گوگل"
+			subtitle="روی حساب گوگل شما — در هر کرومی که با همان حساب وارد شده‌اید در دسترس است."
+			// `dir="ltr"` on the badge: the glyph pair is a logo, not a sentence,
+			// and under the page's RTL it would otherwise render mirrored — the
+			// cloud before the G.
+			badge={
+				<span dir="ltr" className="flex items-center gap-1.5">
+					<GoogleGlyph className="w-4 h-4" />
+					<Icons.cloud className="w-4 h-4" />
+				</span>
+			}
+		>
+			<p className="text-[11px] text-fgMuted leading-relaxed">
+				تنظیمات، نشانک‌ها، تسک‌ها و سررسیدها در فضای همگام‌سازی حساب گوگل ذخیره
+				می‌شوند. داده‌ها برای جا شدن در سهمیهٔ{" "}
+				<span dir="ltr">{toFa(SYNC_QUOTA_BYTES / 1024)}</span> کیلوبایتی گوگل
+				فشرده و تکه‌تکه ذخیره می‌شوند.
+			</p>
+			<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
+				<Icons.shield className="w-4 h-4 shrink-0 mt-0.5" />
+				<span>
+					کلید این فضا دست گوگل است، نه شما؛ پس گفت‌وگوهای هوش مصنوعی و داده‌های
+					رمزنگاری‌شده عمداً ارسال نمی‌شوند. برای نگه‌داشتن نسخهٔ مطمئن و
+					رمزنگاری‌شده، همان فایل پشتیبان را بگیرید.
+				</span>
+			</div>
+
+			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+				<span>حجم اشغال‌شده در فضای مشترک</span>
+				<span className={quotaPercent > 85 ? "text-dangerSoft" : "text-brand"}>
+					{toFa((bytes / 1024).toFixed(1))} از {toFa(SYNC_QUOTA_BYTES / 1024)}{" "}
+					کیلوبایت ({toFa(quotaPercent)}٪)
+				</span>
+			</div>
+			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+				<span>آخرین ذخیره</span>
+				<span className="text-brand">
+					{last?.at
+						? `${relativeFa(last.at)}${last.direction === "pull" ? " (بازیابی)" : ""}`
+						: "هنوز انجام نشده"}
+				</span>
+			</div>
+
+			<div className="pt-1">
+				<Switch
+					label="ذخیرهٔ خودکار هر یک ساعت"
+					hint="در پس‌زمینه و بدون باز بودن تب — به دسترسی «زمان‌بندی» نیاز دارد"
+					checked={auto.on}
+					onChange={toggleAuto}
+				/>
+			</div>
+
+			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+				<Button variant="primary" onClick={doPush} disabled={Boolean(busy)}>
+					<Icons.cloud className="w-3.5 h-3.5" />
+					{busy === "push" ? "در حال ذخیره…" : "ذخیره در فضای مشترک"}
+				</Button>
+				<Button onClick={() => setPullOpen(true)} disabled={Boolean(busy)}>
+					<Icons.refresh className="w-3.5 h-3.5" />
+					بازیابی از فضای مشترک
+				</Button>
+			</div>
+
+			{!canCloudSync && (
+				<p className="text-[11px] text-warnSoft/90">
+					این بخش فقط وقتی اکستنشن در کروم نصب شده باشد کار می‌کند.
+				</p>
+			)}
+
+			<Modal
+				open={pullOpen}
+				title="بازیابی از فضای مشترک"
+				onClose={() => setPullOpen(false)}
+				footer={
+					<>
+						<Button onClick={() => setPullOpen(false)}>انصراف</Button>
+						<Button variant="primary" onClick={doPull} disabled={Boolean(busy)}>
+							{busy === "pull" ? "در حال بازیابی…" : "بازیابی و جایگزینی"}
+						</Button>
+					</>
+				}
+			>
+				<div className="text-[11px] text-dangerSoft bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
+					داده‌های این مرورگر با نسخهٔ ذخیره‌شده در حساب گوگل جایگزین می‌شود. اگر
+					تغییرات این دستگاه تازه‌تر است، اول «ذخیره در فضای مشترک» را بزنید.
+				</div>
+			</Modal>
+		</StorageCard>
+	);
+}
+
+/**
+ * Both storage cards, side by side.
+ *
+ * One tab rather than two: the choice between them is the actual decision a
+ * reader comes here to make, and that choice cannot be made from inside either
+ * one alone. Side by side below `xl` would squeeze each card's own two-column
+ * button row into a single file, so they stack until there is room.
+ */
+function StorageSection() {
+	return (
+		// `items-stretch` rather than `items-start`: the two cards hold different
+		// amounts of content, and letting the shorter one stop halfway makes the
+		// pair read as one card plus an afterthought instead of two choices.
+		<div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
+			<BackupCard />
+			<CloudSyncCard />
 		</div>
 	);
 }
@@ -1309,10 +1611,10 @@ const SECTIONS = [
 	},
 	{
 		id: "backup",
-		label: "پشتیبان",
-		hint: "خروجی و بازیابی رمزنگاری‌شده",
-		icon: Icons.download,
-		Panel: BackupCard,
+		label: "ذخیره‌سازی",
+		hint: "پشتیبان محلی و فضای مشترک گوگل",
+		icon: Icons.disk,
+		Panel: StorageSection,
 	},
 	{
 		id: "hotkeys",
