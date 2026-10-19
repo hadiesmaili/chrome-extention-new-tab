@@ -4,6 +4,7 @@ import Bookmarks from "./components/Bookmarks";
 import Dashboard from "./components/Dashboard";
 import Focus from "./components/Focus";
 import LockScreen from "./components/LockScreen";
+import Notes from "./components/Notes";
 import Schedules from "./components/Schedules";
 import Settings from "./components/Settings";
 import Tools from "./components/Tools";
@@ -36,16 +37,23 @@ const TABS = [
 		Panel: Focus,
 	},
 	{
+		id: "notes",
+		label: "یادداشت‌ها",
+		key: "3",
+		icon: Icons.note,
+		Panel: Notes,
+	},
+	{
 		id: "tools",
 		label: "ابزارهای فوری",
-		key: "3",
+		key: "4",
 		icon: Icons.bolt,
 		Panel: Tools,
 	},
 	{
 		id: "schedules",
 		label: "سررسید",
-		key: "4",
+		key: "5",
 		icon: Icons.calendar,
 		Panel: Schedules,
 		// Drives the count on the tab button; see `badgeFor` below.
@@ -54,7 +62,7 @@ const TABS = [
 	{
 		id: "bookmarks",
 		label: "تب‌ها و نشانک‌ها",
-		key: "5",
+		key: "6",
 		icon: Icons.bookmark,
 		Panel: Bookmarks,
 	},

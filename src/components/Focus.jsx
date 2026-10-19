@@ -3,7 +3,6 @@ import { notify } from "../lib/browser";
 import { mmss, toFa } from "../lib/datetime";
 import { useStore } from "../store";
 import { useTasks } from "../tasks";
-import Notes from "./Notes";
 import TasksCard from "./Tasks";
 import { Button, Card, Icons, Select, useToast } from "./ui";
 
@@ -236,18 +235,19 @@ function Pomodoro() {
 
 export default function Focus() {
 	return (
-		// On desktop the two columns share one fixed, viewport-tall row: the timer
-		// keeps its natural height and the note fills what is left beside the task
-		// list, so both columns end level and the long lists scroll inside their
-		// own card instead of stretching the page. Below `lg` the row height is
-		// dropped and the stacks grow naturally.
+		// On desktop the two columns share one fixed, viewport-tall row, so the
+		// task list scrolls inside its own card instead of stretching the page and
+		// both columns end level. Below `lg` the row height is dropped and the
+		// stacks grow naturally.
+		//
+		// The scratchpad that used to sit under the timer now has its own
+		// «یادداشت‌ها» tab, so the timer is alone in the side column.
 		<div className="grid grid-cols-1 lg:grid-cols-12 gap-6 fade-in lg:h-[calc(100vh-9rem)] lg:min-h-[34rem]">
+			{/* Minimal mode (تنظیمات) dims the task list; only the timer stays lit. */}
+			<TasksCard className="lg:col-span-7 focus-dim min-h-0" />
 			<div className="lg:col-span-5 flex flex-col gap-6 min-h-0">
 				<Pomodoro />
-				<Notes className="flex-1 min-h-0 focus-dim" />
 			</div>
-			{/* Minimal mode (تنظیمات) dims both of these; only the timer stays lit. */}
-			<TasksCard className="lg:col-span-7 focus-dim min-h-0" />
 		</div>
 	);
 }

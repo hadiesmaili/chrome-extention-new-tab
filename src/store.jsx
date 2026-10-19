@@ -7,6 +7,7 @@ import {
 	useState,
 } from "react";
 import { DEFAULT_APP_FONT, isAppFont } from "./lib/fonts";
+import { emptyBoard, migrateLegacyNote, normalizeBoard } from "./lib/noteboard";
 import { DEFAULT_ENDPOINT, DEFAULT_SYSTEM_PROMPT } from "./lib/ollama";
 import { loadState, saveState } from "./lib/storage";
 import { nanoId } from "./lib/tools";
@@ -144,7 +145,13 @@ export const defaultState = () => ({
 	// The rich-text scratchpad under the pomodoro timer. `html` is sanitized on
 	// the way in and out (lib/richtext.js); font, size and dir are
 	// document-level settings the toolbar writes.
+	// The scratchpad that used to sit under the pomodoro timer. The «یادداشت‌ها»
+	// tab replaced it; the field stays so an install from before that move — or
+	// a backup taken then — can have its text migrated into `noteBoard` once.
 	note: { html: "", font: "sans", size: "md", dir: "rtl", updatedAt: null },
+	// The sticky-note wall behind the «یادداشت‌ها» tab. Shape and invariants
+	// live in lib/noteboard.js, which also repairs a restored backup.
+	noteBoard: emptyBoard(),
 	scratch: {
 		json: JSON.stringify(
 			{
@@ -231,6 +238,12 @@ export function mergeState(incoming) {
 			),
 		},
 		note: { ...base.note, ...incoming.note },
+		// Normalizing before the migration matters: the migration checks the
+		// board for the legacy id, which only a repaired board reports reliably.
+		noteBoard: migrateLegacyNote(normalizeBoard(incoming.noteBoard), {
+			...base.note,
+			...incoming.note,
+		}),
 		scratch: { ...base.scratch, ...incoming.scratch },
 		stats: { ...base.stats, ...incoming.stats },
 		ollama: {

@@ -1,8 +1,39 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { relativeFa, toFa } from "../lib/datetime";
 import {
+	addLabel,
+	addNote,
+	archiveNotes,
+	boardCounts,
+	checklistItems,
+	colorNotes,
+	duplicateNote,
+	isNoteEmpty,
+	LABEL_COLORS,
+	labelCounts,
+	labelNotes,
+	MAX_NOTES,
+	moveNote,
+	NOTE_COLORS,
+	noteColor,
+	notePreview,
+	noteTitle,
+	patchLabel,
+	patchNote,
+	pinNotes,
+	removeLabel,
+	removeNote,
+	removeNotes,
+	restoreNote,
+	SORTS,
+	selectNotes,
+	textToHtml,
+	toggleChecklistItem,
+	toggleNoteLabel,
+	VIEWS,
+} from "../lib/noteboard";
+import {
 	fontCss,
-	isBlankHtml,
 	NOTE_FONTS,
 	NOTE_SIZES,
 	noteDir,
@@ -10,12 +41,7 @@ import {
 	sizeCss,
 } from "../lib/richtext";
 import { useStore } from "../store";
-import { Button, Card, CardHead, Icons, Modal, Select, useToast } from "./ui";
-
-// Used by the word/character counter below the editor, which is commented out
-// for now — kept so turning the counter back on needs no rework.
-// biome-ignore lint/correctness/noUnusedVariables: see above
-const num = (v, fa) => (fa ? toFa(v) : String(v));
+import { Button, Card, Icons, Input, Modal, Select, useToast } from "./ui";
 
 /**
  * `contenteditable` + `document.execCommand`.
@@ -25,7 +51,7 @@ const num = (v, fa) => (fa ? toFa(v) : String(v));
  * runtime dependencies beyond React. The target is a Chromium extension, where
  * the commands used here are all implemented. The cost is accepted knowingly:
  * if it is ever dropped, the replacement is a Selection/Range implementation
- * behind this same `exec` seam, not a rewrite of the card.
+ * behind this same `exec` seam, not a rewrite of the editor.
  */
 const run = (cmd, value = null) => {
 	try {
@@ -48,7 +74,8 @@ const state = (cmd) => {
 
 // Highlights rather than text colours: a background tint leaves the text in
 // the theme's own foreground colour, so a note stays readable after switching
-// between a dark and a light theme.
+// between a dark and a light theme. Separate from the card backgrounds in
+// lib/noteboard.js, which tint a whole note at much lower contrast.
 const HIGHLIGHTS = [
 	{
 		key: "emerald",
@@ -109,73 +136,343 @@ const ToolButton = ({ on, label, onClick, children, className = "" }) => (
 
 const Divider = () => <span className="w-px h-5 bg-borderDark shrink-0" />;
 
-export default function Notes({ className = "" }) {
-	const { state: store, update } = useStore();
-	const toast = useToast();
-	const note = store.note;
-	// biome-ignore lint/correctness/noUnusedVariables: read by the commented-out counter
-	const fa = store.settings.faDigits;
+/** A round icon button, used on the cards and in the modal header. */
+const IconButton = ({ label, onClick, on = false, tone = "", children }) => (
+	<button
+		type="button"
+		onClick={(e) => {
+			// The card itself opens the editor on click; an action on the card must
+			// not also do that.
+			e.stopPropagation();
+			onClick(e);
+		}}
+		title={label}
+		aria-label={label}
+		aria-pressed={on}
+		className={`w-7 h-7 rounded-lg flex items-center justify-center transition shrink-0 ${
+			on
+				? "text-brandSoft bg-emerald-500/15"
+				: `text-fgMuted hover:bg-elevated ${tone || "hover:text-fg"}`
+		}`}
+	>
+		{children}
+	</button>
+);
 
+/* -------------------------------------------------------- colour picker -- */
+
+const ColorRow = ({ value, onPick, className = "" }) => (
+	<div className={`flex items-center gap-1.5 flex-wrap ${className}`}>
+		{NOTE_COLORS.map((c) => (
+			<button
+				key={c.key}
+				type="button"
+				onClick={(e) => {
+					e.stopPropagation();
+					onPick(c.key);
+				}}
+				title={c.label}
+				aria-label={c.label}
+				aria-pressed={value === c.key}
+				className={`w-5 h-5 rounded-full border-2 transition ${c.dot} ${
+					value === c.key
+						? "border-fg scale-110"
+						: "border-transparent hover:scale-110"
+				}`}
+			/>
+		))}
+	</div>
+);
+
+/* ------------------------------------------------------------ label chip -- */
+
+const LabelChip = ({ label, count, on, onClick, onRemove }) => {
+	const color = noteColor(label.color);
+	return (
+		<span
+			className="inline-flex items-center rounded-full border text-[10px] transition"
+			style={{
+				backgroundColor: on ? color.border : color.bg,
+				borderColor: color.border,
+			}}
+		>
+			<button
+				type="button"
+				onClick={onClick}
+				className={`px-2 py-1 ${on ? "text-fg font-bold" : "text-fgBody"}`}
+			>
+				{label.name}
+				{count !== undefined && count > 0 && (
+					<span className="text-fgSubtle"> · {count}</span>
+				)}
+			</button>
+			{onRemove && (
+				<button
+					type="button"
+					onClick={onRemove}
+					title={`حذف برچسب ${label.name}`}
+					aria-label={`حذف برچسب ${label.name}`}
+					className="pl-1.5 pr-1 text-fgSubtle hover:text-danger transition"
+				>
+					<Icons.close className="w-3 h-3" />
+				</button>
+			)}
+		</span>
+	);
+};
+
+/* ------------------------------------------------------------ note card -- */
+
+function NoteCard({
+	note,
+	labels,
+	fa,
+	compact,
+	selected,
+	selectMode,
+	onOpen,
+	onToggleSelect,
+	onPin,
+	onColor,
+	onArchive,
+	onDuplicate,
+	onDelete,
+	onToggleItem,
+	dragging,
+	onDragStart,
+	onDragEnter,
+	onDragEnd,
+}) {
+	const color = noteColor(note.color);
+	const title = noteTitle(note);
+	const preview = notePreview(note);
+	const items = note.checklist ? checklistItems(note) : [];
+	const chips = note.labels
+		.map((id) => labels.find((l) => l.id === id))
+		.filter(Boolean);
+
+	return (
+		// The whole card is the hit target for opening the editor, which is what
+		// a sticky note should feel like; the keyboard gets the same through the
+		// button role and the Enter/Space handler.
+		// biome-ignore lint/a11y/useSemanticElements: a <button> cannot legally wrap the card's own action buttons
+		<div
+			role="button"
+			tabIndex={0}
+			draggable={!selectMode}
+			onDragStart={onDragStart}
+			onDragEnter={onDragEnter}
+			onDragEnd={onDragEnd}
+			onDragOver={(e) => e.preventDefault()}
+			onClick={() => (selectMode ? onToggleSelect() : onOpen())}
+			onKeyDown={(e) => {
+				if (e.key !== "Enter" && e.key !== " ") return;
+				e.preventDefault();
+				if (selectMode) onToggleSelect();
+				else onOpen();
+			}}
+			className={`group relative text-right rounded-2xl border p-3.5 flex flex-col gap-2 cursor-pointer transition hover:-translate-y-0.5 hover:shadow-bento focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${
+				selected ? "ring-2 ring-emerald-500" : ""
+			} ${dragging ? "opacity-40" : ""}`}
+			style={{ backgroundColor: color.bg, borderColor: color.border }}
+		>
+			{selectMode && (
+				<span
+					className={`absolute top-2 left-2 w-5 h-5 rounded-md border flex items-center justify-center ${
+						selected
+							? "bg-emerald-500 border-emerald-500 text-emerald-950"
+							: "bg-canvas/70 border-borderDark"
+					}`}
+				>
+					{selected && <Icons.check className="w-3 h-3" />}
+				</span>
+			)}
+
+			<div className="flex items-start gap-2">
+				<h4
+					className="flex-1 min-w-0 text-[13px] font-bold text-fg line-clamp-2 break-words"
+					dir={noteDir(note.dir)}
+				>
+					{title || <span className="text-fgSubtle font-normal">بی‌عنوان</span>}
+				</h4>
+				{!selectMode && (
+					<IconButton
+						label={note.pinned ? "برداشتن سنجاق" : "سنجاق‌کردن"}
+						on={note.pinned}
+						onClick={onPin}
+					>
+						<Icons.bookmark className="w-3.5 h-3.5" />
+					</IconButton>
+				)}
+			</div>
+
+			{note.checklist ? (
+				<ul className="space-y-1" dir={noteDir(note.dir)}>
+					{items.slice(0, compact ? 3 : 6).map((item) => (
+						<li key={item.at} className="flex items-start gap-1.5">
+							<button
+								type="button"
+								onClick={(e) => {
+									e.stopPropagation();
+									onToggleItem(item.at);
+								}}
+								aria-label={item.text}
+								aria-pressed={item.done}
+								className={`mt-0.5 w-3.5 h-3.5 shrink-0 rounded border flex items-center justify-center transition ${
+									item.done
+										? "bg-emerald-500 border-emerald-500 text-emerald-950"
+										: "border-borderDark hover:border-emerald-500"
+								}`}
+							>
+								{item.done && <Icons.check className="w-2.5 h-2.5" />}
+							</button>
+							<span
+								className={`text-[11px] leading-relaxed break-words ${
+									item.done ? "text-fgSubtle line-through" : "text-fgBody"
+								}`}
+							>
+								{item.text}
+							</span>
+						</li>
+					))}
+					{items.length > (compact ? 3 : 6) && (
+						<li className="text-[10px] text-fgSubtle">
+							{fa
+								? toFa(items.length - (compact ? 3 : 6))
+								: items.length - (compact ? 3 : 6)}{" "}
+							مورد دیگر
+						</li>
+					)}
+				</ul>
+			) : (
+				preview && (
+					<p
+						className={`text-[11px] text-fgBody leading-relaxed whitespace-pre-line break-words ${
+							compact ? "line-clamp-3" : "line-clamp-6"
+						}`}
+						dir={noteDir(note.dir)}
+					>
+						{preview}
+					</p>
+				)
+			)}
+
+			{chips.length > 0 && (
+				<div className="flex items-center gap-1 flex-wrap">
+					{chips.map((l) => {
+						const c = noteColor(l.color);
+						return (
+							<span
+								key={l.id}
+								className="px-1.5 py-0.5 rounded-full border text-[9px] text-fgBody"
+								style={{ backgroundColor: c.bg, borderColor: c.border }}
+							>
+								{l.name}
+							</span>
+						);
+					})}
+				</div>
+			)}
+
+			<div className="flex items-center justify-between gap-2 mt-auto pt-1">
+				<span className="text-[9px] text-fgSubtle shrink-0">
+					{note.updatedAt ? relativeFa(note.updatedAt) : ""}
+				</span>
+				{/* The per-card actions. Hidden until hover on a pointer device, but
+				    always reachable by keyboard through `focus-within`. */}
+				{!selectMode && (
+					<div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition">
+						<IconButton label="رنگ پس‌زمینه" onClick={onColor}>
+							<span
+								className="w-3.5 h-3.5 rounded-full border border-borderDark"
+								style={{ backgroundColor: color.border }}
+							/>
+						</IconButton>
+						<IconButton label="رونوشت" onClick={onDuplicate}>
+							<Icons.copy className="w-3.5 h-3.5" />
+						</IconButton>
+						<IconButton
+							label={note.archived ? "بازگرداندن" : "بایگانی"}
+							onClick={onArchive}
+						>
+							{note.archived ? (
+								<Icons.upload className="w-3.5 h-3.5" />
+							) : (
+								<Icons.archive className="w-3.5 h-3.5" />
+							)}
+						</IconButton>
+						<IconButton label="حذف" tone="hover:text-danger" onClick={onDelete}>
+							<Icons.trash className="w-3.5 h-3.5" />
+						</IconButton>
+					</div>
+				)}
+			</div>
+		</div>
+	);
+}
+
+/* --------------------------------------------------------- editor modal -- */
+
+/**
+ * The full editor. Mounted only while a note is open, so the `contentEditable`
+ * surface is seeded once from storage and never fights the caret afterwards:
+ * every later write goes the other way, to the store.
+ */
+function NoteEditor({
+	note,
+	labels,
+	onPatch,
+	onClose,
+	onAddLabel,
+	onToggleLabel,
+}) {
 	const editorRef = useRef(null);
-	// What is currently in storage, so an edit here is not mistaken for an
-	// external change (a backup restore) and does not reset the caret.
-	const savedRef = useRef(note.html);
 	const saveTimer = useRef(null);
 	const pending = useRef(false);
-
 	const [marks, setMarks] = useState({});
 	const [dirty, setDirty] = useState(false);
-	// `counts` is read by the commented-out counter; `recount` still maintains it.
-	// biome-ignore lint/correctness/noUnusedVariables: see above
-	const [counts, setCounts] = useState({ words: 0, chars: 0 });
-	const [clearOpen, setClearOpen] = useState(false);
+	const [labelDraft, setLabelDraft] = useState("");
 
-	const recount = useCallback(() => {
-		const text = editorRef.current?.innerText ?? "";
-		const trimmed = text.trim();
-		setCounts({
-			words: trimmed ? trimmed.split(/\s+/).length : 0,
-			chars: trimmed.length,
-		});
+	const onPatchRef = useRef(onPatch);
+	onPatchRef.current = onPatch;
+
+	const persist = useCallback((html) => {
+		pending.current = false;
+		onPatchRef.current({ html });
+		setDirty(false);
 	}, []);
 
-	const persist = useCallback(
-		(html) => {
-			const clean = sanitizeHtml(html);
-			savedRef.current = clean;
-			pending.current = false;
-			update((prev) => ({
-				...prev,
-				note: { ...prev.note, html: clean, updatedAt: Date.now() },
-			}));
-			setDirty(false);
-		},
-		[update],
-	);
-
-	// Flushing on unmount matters: leaving the tab unmounts this panel, and the
-	// debounce would otherwise drop the last few seconds of typing.
-	const persistRef = useRef(persist);
-	persistRef.current = persist;
+	// Flushing on unmount matters: closing the dialog unmounts the editor, and
+	// the debounce would otherwise drop the last few seconds of typing.
 	useEffect(
 		() => () => {
 			clearTimeout(saveTimer.current);
-			if (pending.current && editorRef.current) {
-				persistRef.current(editorRef.current.innerHTML);
-			}
+			if (pending.current && editorRef.current)
+				onPatchRef.current({ html: editorRef.current.innerHTML });
 		},
 		[],
 	);
 
+	// Seed once per opened note. Keyed on `note.id` and deliberately NOT on
+	// `note.html`: this effect writes the editor's DOM, and re-running it when
+	// our own debounced save lands would reset the caret to the start of the
+	// note on every keystroke batch.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: see above
+	useEffect(() => {
+		const el = editorRef.current;
+		if (!el) return;
+		el.innerHTML = sanitizeHtml(note.html);
+		el.focus();
+	}, [note.id]);
+
 	const queueSave = useCallback(() => {
 		pending.current = true;
 		setDirty(true);
-		recount();
 		clearTimeout(saveTimer.current);
 		saveTimer.current = setTimeout(() => {
-			if (editorRef.current) persistRef.current(editorRef.current.innerHTML);
+			if (editorRef.current) persist(editorRef.current.innerHTML);
 		}, 600);
-	}, [recount]);
+	}, [persist]);
 
 	const syncMarks = useCallback(() => {
 		setMarks({
@@ -190,18 +487,6 @@ export default function Notes({ className = "" }) {
 			justifyLeft: state("justifyLeft"),
 		});
 	}, []);
-
-	/* Write stored HTML into the editor on mount, and again only when storage
-     changed behind our back — never on our own keystrokes. */
-	useEffect(() => {
-		const el = editorRef.current;
-		if (!el) return;
-		if (note.html !== savedRef.current || !el.innerHTML) {
-			el.innerHTML = sanitizeHtml(note.html);
-			savedRef.current = note.html;
-			recount();
-		}
-	}, [note.html, recount]);
 
 	useEffect(() => {
 		const onSelect = () => {
@@ -219,11 +504,8 @@ export default function Notes({ className = "" }) {
 		queueSave();
 	};
 
-	const setNote = (patch) =>
-		update((prev) => ({ ...prev, note: { ...prev.note, ...patch } }));
-
-	// Paste is the one way foreign markup reaches the note, so it goes through
-	// the sanitizer before it is inserted rather than only on the way to storage.
+	// Paste is the one way foreign markup reaches a note, so it goes through the
+	// sanitizer before it is inserted rather than only on the way to storage.
 	const onPaste = (e) => {
 		const html = e.clipboardData?.getData("text/html");
 		const text = e.clipboardData?.getData("text/plain");
@@ -240,56 +522,121 @@ export default function Notes({ className = "" }) {
 		queueSave();
 	};
 
-	const clearAll = () => {
-		if (editorRef.current) editorRef.current.innerHTML = "";
-		persist("");
-		recount();
-		setClearOpen(false);
-		toast("یادداشت پاک شد");
+	const flushThen = (patch) => {
+		// A toolbar change writes alongside the text: flush the pending text
+		// first, or the patch's older `html` would clobber what was just typed.
+		clearTimeout(saveTimer.current);
+		const html =
+			pending.current && editorRef.current
+				? editorRef.current.innerHTML
+				: undefined;
+		pending.current = false;
+		setDirty(false);
+		onPatch(html === undefined ? patch : { ...patch, html });
 	};
 
 	const dir = noteDir(note.dir);
-	const blank = isBlankHtml(note.html);
+	const chips = note.labels
+		.map((id) => labels.find((l) => l.id === id))
+		.filter(Boolean);
+
+	const submitLabel = (e) => {
+		e.preventDefault();
+		const name = labelDraft.trim();
+		if (!name) return;
+		onAddLabel(name, note.id);
+		setLabelDraft("");
+	};
 
 	return (
-		// Whether minimal mode dims this card is the caller's call: the تمرکز tab
-		// passes `focus-dim`, so a running timer leaves only the timer itself lit.
-		// A column, so the editor can take whatever height the card is given when
-		// the layout around it is height-constrained (the تمرکز tab on desktop).
-		<Card className={`p-6 lg:p-7 flex flex-col gap-3 ${className}`}>
-			<CardHead
-				icon={<Icons.note className="w-4 h-4" />}
-				title="یادداشت"
-				subtitle="ذخیرهٔ خودکار در همین مرورگر"
-				className="shrink-0"
-				aside={
-					<div className="flex items-center gap-2 shrink-0">
-						<span className="text-[10px] text-fgSubtle ">
-							{dirty
-								? "در حال ذخیره…"
-								: note.updatedAt
-									? relativeFa(note.updatedAt)
-									: "خالی"}
-						</span>
-						{!blank && (
-							<button
-								type="button"
-								onClick={() => setClearOpen(true)}
-								className="text-fgSubtle hover:text-danger transition"
-								title="پاک‌کردن یادداشت"
-							>
-								<Icons.trash className="w-3.5 h-3.5" />
-							</button>
-						)}
-					</div>
-				}
+		<Modal
+			open
+			size="lg"
+			title={noteTitle(note) || "یادداشت"}
+			onClose={onClose}
+			footer={
+				<>
+					<span className="mr-auto text-[10px] text-fgSubtle">
+						{dirty
+							? "در حال ذخیره…"
+							: note.updatedAt
+								? `ویرایش ${relativeFa(note.updatedAt)}`
+								: "ذخیرهٔ خودکار"}
+					</span>
+					<Button onClick={onClose}>بستن</Button>
+				</>
+			}
+		>
+			{/* Card-level settings: colour, pin, checklist mode. */}
+			<div className="flex items-center gap-3 flex-wrap">
+				<ColorRow value={note.color} onPick={(color) => flushThen({ color })} />
+				<Divider />
+				<ToolButton
+					on={note.pinned}
+					label={note.pinned ? "برداشتن سنجاق" : "سنجاق‌کردن"}
+					onClick={() => flushThen({ pinned: !note.pinned })}
+				>
+					<Icons.bookmark className="w-3.5 h-3.5" />
+				</ToolButton>
+				<ToolButton
+					on={note.checklist}
+					label="حالت فهرست کارها"
+					onClick={() => flushThen({ checklist: !note.checklist })}
+				>
+					<Icons.listBullet className="w-3.5 h-3.5" />
+				</ToolButton>
+			</div>
+
+			<Input
+				value={note.title}
+				onChange={(e) => flushThen({ title: e.target.value })}
+				placeholder="عنوان (خالی بماند، سطر اول متن عنوان می‌شود)"
+				dir={dir}
+				className="text-[13px] font-bold"
 			/>
 
+			{/* Labels. The field both creates a label and attaches it. */}
+			<div className="space-y-2">
+				<div className="flex items-center gap-1.5 flex-wrap">
+					{chips.map((l) => (
+						<LabelChip
+							key={l.id}
+							label={l}
+							on
+							onClick={() => onToggleLabel(note.id, l.id)}
+							onRemove={() => onToggleLabel(note.id, l.id)}
+						/>
+					))}
+					{labels
+						.filter((l) => !note.labels.includes(l.id))
+						.map((l) => (
+							<LabelChip
+								key={l.id}
+								label={l}
+								on={false}
+								onClick={() => onToggleLabel(note.id, l.id)}
+							/>
+						))}
+				</div>
+				<form onSubmit={submitLabel} className="flex items-center gap-2">
+					<Icons.tag className="w-3.5 h-3.5 text-fgSubtle shrink-0" />
+					<Input
+						value={labelDraft}
+						onChange={(e) => setLabelDraft(e.target.value)}
+						placeholder="برچسب تازه…"
+						className="text-[11px] py-1.5"
+					/>
+					<Button type="submit" className="px-3 py-1.5 text-[11px]">
+						افزودن
+					</Button>
+				</form>
+			</div>
+
 			{/* Document-level typography. */}
-			<div className="flex items-center gap-2 shrink-0">
+			<div className="flex items-center gap-2 flex-wrap">
 				<Select
 					value={note.font}
-					onChange={(e) => setNote({ font: e.target.value })}
+					onChange={(e) => flushThen({ font: e.target.value })}
 					className="text-[11px] py-1.5"
 					title="فونت یادداشت"
 				>
@@ -301,7 +648,7 @@ export default function Notes({ className = "" }) {
 				</Select>
 				<Select
 					value={note.size}
-					onChange={(e) => setNote({ size: e.target.value })}
+					onChange={(e) => flushThen({ size: e.target.value })}
 					className="text-[11px] py-1.5"
 					title="اندازهٔ متن"
 				>
@@ -315,14 +662,14 @@ export default function Notes({ className = "" }) {
 					<ToolButton
 						on={dir === "rtl"}
 						label="راست‌به‌چپ"
-						onClick={() => setNote({ dir: "rtl" })}
+						onClick={() => flushThen({ dir: "rtl" })}
 					>
 						<span className="font-bold">ع</span>
 					</ToolButton>
 					<ToolButton
 						on={dir === "ltr"}
 						label="چپ‌به‌راست"
-						onClick={() => setNote({ dir: "ltr" })}
+						onClick={() => flushThen({ dir: "ltr" })}
 					>
 						<span className="font-bold">A</span>
 					</ToolButton>
@@ -330,7 +677,7 @@ export default function Notes({ className = "" }) {
 			</div>
 
 			{/* Selection-level formatting. */}
-			<div className="flex items-center flex-wrap gap-1 shrink-0">
+			<div className="flex items-center flex-wrap gap-1">
 				<ToolButton
 					on={marks.bold}
 					label="درشت (Ctrl+B)"
@@ -442,7 +789,11 @@ export default function Notes({ className = "" }) {
 				aria-multiline="true"
 				aria-label="متن یادداشت"
 				dir={dir}
-				data-placeholder="هر چیزی که وسط تمرکز به ذهنتان می‌رسد اینجا بنویسید…"
+				data-placeholder={
+					note.checklist
+						? "هر سطر یک مورد از فهرست کارها است…"
+						: "هر چیزی که به ذهنتان می‌رسد اینجا بنویسید…"
+				}
 				onInput={queueSave}
 				onBlur={() => {
 					clearTimeout(saveTimer.current);
@@ -452,35 +803,647 @@ export default function Notes({ className = "" }) {
 				onKeyUp={syncMarks}
 				onMouseUp={syncMarks}
 				onPaste={onPaste}
-				className="rich-note flex-1 min-h-[9rem] max-h-80 lg:max-h-none overflow-y-auto bg-canvas border border-borderDark rounded-2xl px-3.5 py-3 text-fgBody leading-relaxed focus:outline-none focus:border-emerald-500 transition"
+				className="rich-note min-h-[14rem] max-h-[50vh] overflow-y-auto bg-canvas border border-borderDark rounded-2xl px-3.5 py-3 text-fgBody leading-relaxed focus:outline-none focus:border-emerald-500 transition"
 				style={{ fontFamily: fontCss(note.font), fontSize: sizeCss(note.size) }}
 			/>
+			<p className="text-[10px] text-fgSubtle">
+				تصاویر و اسکریپت در چسباندن حذف می‌شوند.
+			</p>
+		</Modal>
+	);
+}
 
-			{/* <div className="flex items-center justify-between text-[10px] text-fgSubtle  pt-1">
-        <span>
-          {num(counts.words, fa)} واژه • {num(counts.chars, fa)} نویسه
-        </span>
-        <span>تصاویر و اسکریپت در چسباندن حذف می‌شوند</span>
-      </div> */}
+/* ------------------------------------------------------------- quick add -- */
+
+/** The dashed "+" card. Typing here creates a note without the modal. */
+function QuickAdd({ onCreate, compact }) {
+	const [text, setText] = useState("");
+	const [open, setOpen] = useState(false);
+
+	const commit = (openEditor = false) => {
+		const trimmed = text.trim();
+		setText("");
+		setOpen(false);
+		if (!trimmed && !openEditor) return;
+		onCreate(trimmed ? textToHtml(trimmed) : "", openEditor);
+	};
+
+	if (!open)
+		return (
+			<button
+				type="button"
+				onClick={() => setOpen(true)}
+				className={`rounded-2xl border border-dashed border-borderDark text-fgMuted hover:text-fg hover:border-emerald-500/60 hover:bg-elevated/40 transition flex flex-col items-center justify-center gap-1.5 ${
+					compact ? "min-h-[7rem]" : "min-h-[9rem]"
+				}`}
+			>
+				<Icons.plus className="w-5 h-5" />
+				<span className="text-[11px]">یادداشت تازه</span>
+			</button>
+		);
+
+	return (
+		<div
+			className={`rounded-2xl border border-emerald-500/50 bg-elevated/40 p-3 flex flex-col gap-2 ${
+				compact ? "min-h-[7rem]" : "min-h-[9rem]"
+			}`}
+		>
+			{/* A plain textarea, not the rich editor: the point of the quick-add is
+			    that a one-line reminder costs no dialog. */}
+			<textarea
+				// biome-ignore lint/a11y/noAutofocus: the card only renders after a deliberate click on it
+				autoFocus
+				value={text}
+				onChange={(e) => setText(e.target.value)}
+				onKeyDown={(e) => {
+					if (e.key === "Escape") {
+						setText("");
+						setOpen(false);
+					}
+					// Enter saves, Shift+Enter adds a line — the sticky-note reflex.
+					if (e.key === "Enter" && !e.shiftKey) {
+						e.preventDefault();
+						commit();
+					}
+				}}
+				onBlur={() => commit()}
+				dir="auto"
+				placeholder="بنویسید… (Enter ذخیره، Shift+Enter سطر تازه)"
+				className="flex-1 w-full bg-transparent text-[12px] text-fgBody placeholder:text-fgSubtle resize-none focus:outline-none leading-relaxed"
+			/>
+			<div className="flex items-center justify-end gap-2">
+				<Button
+					className="px-2.5 py-1 text-[10px]"
+					// mousedown, not click: the textarea's blur would commit first and
+					// unmount this button before a click could land.
+					onMouseDown={(e) => {
+						e.preventDefault();
+						commit(true);
+					}}
+				>
+					ویرایشگر کامل
+				</Button>
+				<Button
+					variant="primary"
+					className="px-2.5 py-1 text-[10px]"
+					onMouseDown={(e) => {
+						e.preventDefault();
+						commit();
+					}}
+				>
+					ذخیره
+				</Button>
+			</div>
+		</div>
+	);
+}
+
+/* ------------------------------------------------------------------ tab -- */
+
+export default function Notes() {
+	const { state: store, update } = useStore();
+	const toast = useToast();
+	const board = store.noteBoard;
+	const fa = store.settings.faDigits;
+
+	const [query, setQuery] = useState("");
+	const [labelFilter, setLabelFilter] = useState("");
+	const [sort, setSort] = useState("manual");
+	const [view, setView] = useState("cozy");
+	const [shelf, setShelf] = useState("board");
+	const [openId, setOpenId] = useState(null);
+	const [colorForId, setColorForId] = useState(null);
+	const [selected, setSelected] = useState([]);
+	const [confirm, setConfirm] = useState(null);
+	const [labelsOpen, setLabelsOpen] = useState(false);
+	const [labelDraft, setLabelDraft] = useState("");
+	const [labelColor, setLabelColor] = useState(LABEL_COLORS[0].key);
+	const dragId = useRef(null);
+
+	const setBoard = useCallback(
+		(next) =>
+			update((prev) => ({
+				...prev,
+				noteBoard: typeof next === "function" ? next(prev.noteBoard) : next,
+			})),
+		[update],
+	);
+
+	const archived = shelf === "archive";
+	const counts = useMemo(() => boardCounts(board), [board]);
+	const perLabel = useMemo(() => labelCounts(board), [board]);
+	const { pinned, rest } = useMemo(
+		() => selectNotes(board, { query, labelId: labelFilter, sort, archived }),
+		[board, query, labelFilter, sort, archived],
+	);
+
+	const open = openId ? board.notes.find((n) => n.id === openId) : null;
+	const selectMode = selected.length > 0;
+	const compact = view === "compact";
+
+	// A label that gets deleted while it is the active filter would leave the
+	// wall looking empty with no way back.
+	useEffect(() => {
+		if (labelFilter && !board.labels.some((l) => l.id === labelFilter))
+			setLabelFilter("");
+	}, [board.labels, labelFilter]);
+
+	// Likewise a note deleted from under the open dialog, or from under a
+	// selection (a restored backup replaces the whole board).
+	useEffect(() => {
+		if (openId && !board.notes.some((n) => n.id === openId)) setOpenId(null);
+		setSelected((prev) => {
+			const live = prev.filter((id) => board.notes.some((n) => n.id === id));
+			return live.length === prev.length ? prev : live;
+		});
+	}, [board.notes, openId]);
+
+	/* ------------------------------------------------------------ actions */
+
+	const create = (html, openEditor) => {
+		let created = null;
+		setBoard((prev) => {
+			const { board: next, note } = addNote(prev, {
+				html,
+				// A note made while a label filter is on gets that label, so it does
+				// not vanish from the view it was created in.
+				labels: labelFilter ? [labelFilter] : [],
+			});
+			created = note;
+			return next;
+		});
+		if (!created) {
+			toast(`بیشتر از ${fa ? toFa(MAX_NOTES) : MAX_NOTES} یادداشت نمی‌شود`);
+			return;
+		}
+		if (openEditor) setOpenId(created.id);
+	};
+
+	const patch = (id, patchBody) =>
+		setBoard((prev) => patchNote(prev, id, patchBody));
+
+	/**
+	 * Deleting is destructive and the only undo is this toast, so the note and
+	 * its place in the manual order are captured before the write.
+	 */
+	const destroy = (id) => {
+		const note = board.notes.find((n) => n.id === id);
+		if (!note) return;
+		const at = board.order.indexOf(id);
+		setBoard((prev) => removeNote(prev, id));
+		setOpenId((prev) => (prev === id ? null : prev));
+		toast("یادداشت حذف شد", {
+			label: "بازگردانی",
+			onClick: () => setBoard((prev) => restoreNote(prev, note, at)),
+		});
+	};
+
+	const duplicate = (id) => {
+		let made = null;
+		setBoard((prev) => {
+			const { board: next, note } = duplicateNote(prev, id);
+			made = note;
+			return next;
+		});
+		toast(made ? "رونوشت ساخته شد" : "ظرفیت یادداشت‌ها پر است");
+	};
+
+	const addBoardLabel = (name, attachTo) => {
+		let made = null;
+		setBoard((prev) => {
+			const { board: next, label } = addLabel(prev, name, labelColor);
+			made = label;
+			if (!label) return prev;
+			return attachTo ? labelNotes(next, [attachTo], label.id) : next;
+		});
+		if (!made) toast("برچسب ساخته نشد؛ ظرفیت برچسب‌ها پر است");
+	};
+
+	/* ------------------------------------------------------------- bulk */
+
+	const clearSelection = () => setSelected([]);
+
+	const toggleSelect = (id) =>
+		setSelected((prev) =>
+			prev.includes(id) ? prev.filter((entry) => entry !== id) : [...prev, id],
+		);
+
+	const bulkColor = (color) => {
+		setBoard((prev) => colorNotes(prev, selected, color));
+		clearSelection();
+	};
+
+	const bulkPin = (on) => {
+		setBoard((prev) => pinNotes(prev, selected, on));
+		clearSelection();
+	};
+
+	const bulkArchive = (on) => {
+		setBoard((prev) => archiveNotes(prev, selected, on));
+		toast(on ? "به بایگانی رفت" : "از بایگانی برگشت");
+		clearSelection();
+	};
+
+	const bulkLabel = (labelId) => {
+		setBoard((prev) => labelNotes(prev, selected, labelId));
+		clearSelection();
+	};
+
+	const bulkDelete = () => {
+		// Multi-delete has no undo toast — too much state to restore reliably —
+		// so it is the one action that asks first.
+		const ids = selected;
+		setConfirm({
+			title: "حذف یادداشت‌های انتخاب‌شده؟",
+			body: `${fa ? toFa(ids.length) : ids.length} یادداشت برای همیشه حذف می‌شود و بازگشت‌پذیر نیست. اگر لازمشان دارید، اول از «تنظیمات» یک پشتیبان بگیرید.`,
+			confirmLabel: "بله، حذف شوند",
+			onConfirm: () => {
+				setBoard((prev) => removeNotes(prev, ids));
+				clearSelection();
+				setConfirm(null);
+				toast("یادداشت‌ها حذف شدند");
+			},
+		});
+	};
+
+	/* ------------------------------------------------------------- drag */
+
+	// Reordering writes through to the manual order, so a drag while a derived
+	// sort is on would look like it did nothing. The handlers are wired only in
+	// manual mode; the cards are not draggable otherwise.
+	const manual = sort === "manual" && !archived;
+
+	const onDragEnter = (id) => {
+		if (!manual || !dragId.current || dragId.current === id) return;
+		setBoard((prev) => moveNote(prev, dragId.current, id));
+	};
+
+	/* ------------------------------------------------------------ render */
+
+	const gridClass = compact
+		? "grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr))] items-start"
+		: "grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))] items-start";
+
+	const cardProps = (note) => ({
+		note,
+		labels: board.labels,
+		fa,
+		compact,
+		selected: selected.includes(note.id),
+		selectMode,
+		onOpen: () => setOpenId(note.id),
+		onToggleSelect: () => toggleSelect(note.id),
+		onPin: () => patch(note.id, { pinned: !note.pinned }),
+		onColor: () => setColorForId(note.id),
+		onArchive: () => {
+			setBoard((prev) => archiveNotes(prev, [note.id], !note.archived));
+			toast(note.archived ? "از بایگانی برگشت" : "به بایگانی رفت");
+		},
+		onDuplicate: () => duplicate(note.id),
+		onDelete: () => destroy(note.id),
+		onToggleItem: (at) =>
+			patch(note.id, { html: toggleChecklistItem(note, at) }),
+		dragging: dragId.current === note.id,
+		onDragStart: manual ? () => (dragId.current = note.id) : undefined,
+		onDragEnter: manual ? () => onDragEnter(note.id) : undefined,
+		onDragEnd: manual ? () => (dragId.current = null) : undefined,
+	});
+
+	const colorTarget = colorForId
+		? board.notes.find((n) => n.id === colorForId)
+		: null;
+
+	return (
+		<div className="space-y-5 fade-in">
+			{/* The board's own toolbar: search, label filter, sort, density. */}
+			<Card className="p-4 lg:p-5 space-y-3">
+				<div className="flex items-center gap-2 flex-wrap">
+					<div className="relative flex-1 min-w-[12rem]">
+						<Icons.filter className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-fgSubtle pointer-events-none" />
+						<Input
+							value={query}
+							onChange={(e) => setQuery(e.target.value)}
+							placeholder="جست‌وجو در یادداشت‌ها و برچسب‌ها…"
+							className="pr-9 text-[12px]"
+						/>
+					</div>
+					<Select
+						value={sort}
+						onChange={(e) => setSort(e.target.value)}
+						className="text-[11px] py-1.5 w-auto"
+						title="ترتیب"
+					>
+						{SORTS.map((s) => (
+							<option key={s.key} value={s.key}>
+								{s.label}
+							</option>
+						))}
+					</Select>
+					<Select
+						value={view}
+						onChange={(e) => setView(e.target.value)}
+						className="text-[11px] py-1.5 w-auto"
+						title="چیدمان"
+					>
+						{VIEWS.map((v) => (
+							<option key={v.key} value={v.key}>
+								{v.label}
+							</option>
+						))}
+					</Select>
+					<div className="flex items-center gap-1 bg-canvas border border-borderDark rounded-full p-0.5 shrink-0">
+						{[
+							{ key: "board", label: "تخته", count: counts.active },
+							{ key: "archive", label: "بایگانی", count: counts.archived },
+						].map((s) => (
+							<button
+								key={s.key}
+								type="button"
+								onClick={() => {
+									setShelf(s.key);
+									clearSelection();
+								}}
+								className={`px-3 py-1.5 rounded-full text-[11px] transition ${
+									shelf === s.key
+										? "bg-emerald-500 text-emerald-950 font-bold"
+										: "text-fgMuted hover:text-fg"
+								}`}
+							>
+								{s.label}
+								{s.count > 0 && ` · ${fa ? toFa(s.count) : s.count}`}
+							</button>
+						))}
+					</div>
+					<Button
+						className="px-3 py-1.5 text-[11px] shrink-0"
+						onClick={() => setLabelsOpen(true)}
+					>
+						<Icons.tag className="w-3.5 h-3.5" />
+						<span>برچسب‌ها</span>
+					</Button>
+				</div>
+
+				{board.labels.length > 0 && (
+					<div className="flex items-center gap-1.5 flex-wrap">
+						<button
+							type="button"
+							onClick={() => setLabelFilter("")}
+							className={`px-2.5 py-1 rounded-full border text-[10px] transition ${
+								labelFilter
+									? "border-borderDark text-fgMuted hover:text-fg"
+									: "border-emerald-500/50 bg-emerald-500/15 text-brandSoft font-bold"
+							}`}
+						>
+							همه
+						</button>
+						{board.labels.map((l) => (
+							<LabelChip
+								key={l.id}
+								label={l}
+								count={perLabel.get(l.id) ?? 0}
+								on={labelFilter === l.id}
+								onClick={() =>
+									setLabelFilter((prev) => (prev === l.id ? "" : l.id))
+								}
+							/>
+						))}
+					</div>
+				)}
+			</Card>
+
+			{/* The bulk bar. Only rendered while something is selected, so it never
+			    takes space on an idle board. */}
+			{selectMode && (
+				<Card className="p-3 flex items-center gap-2 flex-wrap sticky top-2 z-20">
+					<span className="text-[11px] font-bold text-fg">
+						{fa ? toFa(selected.length) : selected.length} انتخاب‌شده
+					</span>
+					<Divider />
+					<ColorRow value={null} onPick={bulkColor} />
+					<Divider />
+					{!archived && (
+						<>
+							<Button
+								className="px-2.5 py-1 text-[10px]"
+								onClick={() => bulkPin(true)}
+							>
+								سنجاق
+							</Button>
+							<Button
+								className="px-2.5 py-1 text-[10px]"
+								onClick={() => bulkPin(false)}
+							>
+								برداشتن سنجاق
+							</Button>
+						</>
+					)}
+					<Button
+						className="px-2.5 py-1 text-[10px]"
+						onClick={() => bulkArchive(!archived)}
+					>
+						{archived ? "بازگرداندن" : "بایگانی"}
+					</Button>
+					{board.labels.length > 0 && (
+						<Select
+							value=""
+							onChange={(e) => e.target.value && bulkLabel(e.target.value)}
+							className="text-[10px] py-1 w-auto"
+							title="افزودن برچسب"
+						>
+							<option value="">افزودن برچسب…</option>
+							{board.labels.map((l) => (
+								<option key={l.id} value={l.id}>
+									{l.name}
+								</option>
+							))}
+						</Select>
+					)}
+					<Button
+						variant="danger"
+						className="px-2.5 py-1 text-[10px]"
+						onClick={bulkDelete}
+					>
+						حذف
+					</Button>
+					<Button
+						className="px-2.5 py-1 text-[10px] mr-auto"
+						onClick={clearSelection}
+					>
+						انصراف
+					</Button>
+				</Card>
+			)}
+
+			{pinned.length > 0 && (
+				<section className="space-y-2.5">
+					<h3 className="flex items-center gap-1.5 text-[11px] font-bold text-fgMuted">
+						<Icons.bookmark className="w-3.5 h-3.5" />
+						سنجاق‌شده
+					</h3>
+					<div className={gridClass}>
+						{pinned.map((note) => (
+							<NoteCard key={note.id} {...cardProps(note)} />
+						))}
+					</div>
+				</section>
+			)}
+
+			<section className="space-y-2.5">
+				{pinned.length > 0 && (
+					<h3 className="text-[11px] font-bold text-fgMuted">بقیه</h3>
+				)}
+				<div className={gridClass}>
+					{/* The quick-add sits first on the board, and is absent from the
+					    archive, where a new note would make no sense. */}
+					{!archived && <QuickAdd onCreate={create} compact={compact} />}
+					{rest.map((note) => (
+						<NoteCard key={note.id} {...cardProps(note)} />
+					))}
+				</div>
+				{rest.length === 0 && pinned.length === 0 && (
+					<p className="text-xs text-fgSubtle text-center py-6">
+						{archived
+							? "بایگانی خالی است."
+							: query || labelFilter
+								? "یادداشتی با این جست‌وجو پیدا نشد."
+								: "هنوز یادداشتی ندارید؛ از کارت «یادداشت تازه» شروع کنید."}
+					</p>
+				)}
+			</section>
+
+			{open && (
+				<NoteEditor
+					note={open}
+					labels={board.labels}
+					onPatch={(body) => patch(open.id, body)}
+					onClose={() => {
+						// An untouched note left empty would otherwise litter the wall
+						// with a blank card every time the dialog is opened by mistake.
+						const current = board.notes.find((n) => n.id === open.id);
+						if (current && isNoteEmpty(current))
+							setBoard((prev) => removeNote(prev, open.id));
+						setOpenId(null);
+					}}
+					onAddLabel={addBoardLabel}
+					onToggleLabel={(noteId, labelId) =>
+						setBoard((prev) => toggleNoteLabel(prev, noteId, labelId))
+					}
+				/>
+			)}
+
+			{/* The per-card colour picker, kept as its own small dialog so the card
+			    does not need a popover layer of its own. */}
+			<Modal
+				open={Boolean(colorTarget)}
+				size="sm"
+				title="رنگ پس‌زمینه"
+				onClose={() => setColorForId(null)}
+			>
+				<ColorRow
+					value={colorTarget?.color}
+					onPick={(color) => {
+						patch(colorForId, { color });
+						setColorForId(null);
+					}}
+					className="justify-center py-2"
+				/>
+			</Modal>
+
+			{/* Label management: rename, recolour, delete. */}
+			<Modal
+				open={labelsOpen}
+				title="برچسب‌ها"
+				onClose={() => setLabelsOpen(false)}
+				footer={<Button onClick={() => setLabelsOpen(false)}>بستن</Button>}
+			>
+				<form
+					onSubmit={(e) => {
+						e.preventDefault();
+						const name = labelDraft.trim();
+						if (!name) return;
+						addBoardLabel(name);
+						setLabelDraft("");
+					}}
+					className="space-y-2"
+				>
+					<Input
+						value={labelDraft}
+						onChange={(e) => setLabelDraft(e.target.value)}
+						placeholder="نام برچسب تازه"
+						className="text-[12px]"
+					/>
+					<div className="flex items-center justify-between gap-2">
+						<ColorRow value={labelColor} onPick={setLabelColor} />
+						<Button
+							type="submit"
+							variant="primary"
+							className="px-3 py-1.5 text-[11px]"
+						>
+							افزودن
+						</Button>
+					</div>
+				</form>
+
+				{board.labels.length === 0 ? (
+					<p className="text-xs text-fgSubtle">هنوز برچسبی نساخته‌اید.</p>
+				) : (
+					<ul className="space-y-2">
+						{board.labels.map((l) => (
+							<li key={l.id} className="flex items-center gap-2">
+								<Input
+									value={l.name}
+									onChange={(e) =>
+										setBoard((prev) =>
+											patchLabel(prev, l.id, { name: e.target.value }),
+										)
+									}
+									className="text-[11px] py-1.5"
+								/>
+								<ColorRow
+									value={l.color}
+									onPick={(color) =>
+										setBoard((prev) => patchLabel(prev, l.id, { color }))
+									}
+								/>
+								<IconButton
+									label={`حذف برچسب ${l.name}`}
+									tone="hover:text-danger"
+									onClick={() =>
+										setConfirm({
+											title: "حذف برچسب؟",
+											body: `برچسب «${l.name}» از همهٔ یادداشت‌هایی که دارند برداشته می‌شود. خود یادداشت‌ها حذف نمی‌شوند.`,
+											confirmLabel: "بله، حذف شود",
+											onConfirm: () => {
+												setBoard((prev) => removeLabel(prev, l.id));
+												setConfirm(null);
+											},
+										})
+									}
+								>
+									<Icons.trash className="w-3.5 h-3.5" />
+								</IconButton>
+							</li>
+						))}
+					</ul>
+				)}
+			</Modal>
 
 			<Modal
-				open={clearOpen}
-				title="پاک‌کردن یادداشت؟"
-				onClose={() => setClearOpen(false)}
+				open={Boolean(confirm)}
+				size="sm"
+				title={confirm?.title ?? ""}
+				onClose={() => setConfirm(null)}
 				footer={
 					<>
-						<Button onClick={() => setClearOpen(false)}>انصراف</Button>
-						<Button variant="danger" onClick={clearAll}>
-							بله، پاک شود
+						<Button onClick={() => setConfirm(null)}>انصراف</Button>
+						<Button variant="danger" onClick={() => confirm?.onConfirm()}>
+							{confirm?.confirmLabel ?? "تأیید"}
 						</Button>
 					</>
 				}
 			>
-				<p className="text-xs text-fgBody leading-relaxed">
-					کل متن یادداشت حذف می‌شود و بازگشت‌پذیر نیست. اگر لازمش دارید، اول از
-					«تنظیمات» یک پشتیبان بگیرید.
-				</p>
+				<p className="text-xs text-fgBody leading-relaxed">{confirm?.body}</p>
 			</Modal>
-		</Card>
+		</div>
 	);
 }

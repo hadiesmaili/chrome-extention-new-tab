@@ -1008,7 +1008,7 @@ function AppearanceSection({ s, setSettings }) {
 			<div className="space-y-3 pt-1">
 				<Switch
 					label="حالت مینیمال فوکوس"
-					hint="تا وقتی تایمر در حال اجراست (تمرکز یا استراحت) فقط تایمر روشن می‌ماند و کارت‌های تسک و یادداشت کم‌رنگ می‌شوند"
+					hint="تا وقتی تایمر در حال اجراست (تمرکز یا استراحت) فقط تایمر روشن می‌ماند و کارت تسک‌ها کم‌رنگ می‌شود"
 					checked={s.focusMode}
 					onChange={(v) => setSettings({ focusMode: v })}
 				/>
@@ -1165,13 +1165,14 @@ function HotkeysSection() {
 	return (
 		<SectionCard dot="bg-indigo-400" title="کلیدهای میانبر">
 			<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 text-xs">
+				{/* Mirrors the `key` field of TABS in App.jsx; keep the two in step. */}
 				{[
 					["۱", "داشبورد"],
 					["۲", "تمرکز"],
-					["۳", "ابزارهای فوری"],
-					["۴", "سررسید"],
-					["۵", "تب‌ها و نشانک‌ها"],
-					["۶", "هوش لوکال"],
+					["۳", "یادداشت‌ها"],
+					["۴", "ابزارهای فوری"],
+					["۵", "سررسید"],
+					["۶", "تب‌ها و نشانک‌ها"],
 					["۷", "تنظیمات"],
 					["Esc", "بستن پنجره‌ها"],
 				].map(([key, label]) => (
