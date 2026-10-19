@@ -231,45 +231,46 @@
 		inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
-/* Indigo Night — Borderless on a cool violet-blue ramp, with the divider
-   brought back at the faintest level that still registers. Same wide surface
-   steps and same lifted shadow as Borderless, because contrast is still doing
-   most of the separating; the border only has to hint at an edge, not draw it.
+/* Soft Edge — Obsidian Dark's palette with the divider taken down to a hint.
+   Surfaces, text ramp and accents are Obsidian Dark's; the one deliberate
+   change is `--c-border`, which drops from that theme's `52 60 63` to the
+   midpoint between canvas and card, so the seam reads as a faint lift rather
+   than a drawn outline. Obsidian Dark's `surface-subtle` stays on
+   `--c-elevated`, so a raised panel keeps its own step even though the border
+   no longer marks it; the wider Borderless shadow and inset highlight carry
+   what the border gave up.
 
-   `--c-border` is picked to sit a hair *above* every surface it edges rather
-   than below any of them — 1.14:1 on card, 1.06:1 on elevated — so the seam
-   reads as a faint lift instead of a groove, and fades to nothing in the
-   `/40`–`/60` tints used around the app. Matching the canvas exactly is
-   Borderless; going much past these channels turns it back into a normal
-   outlined theme. It must stay three plain channels; see the Borderless note
-   on why a baked-in alpha breaks it. */
-:root[data-theme="indigo-night"] {
-	--c-canvas: 19 20 33;
-	--c-surface: 27 29 46;
-	--c-card: 35 38 60;
-	--c-elevated: 47 51 78;
-	--c-border: 44 47 72;
+   `--c-border` must stay three plain channels — it is consumed as
+   `rgb(var(--c-border) / <alpha>)`, so a baked-in alpha breaks every call site
+   (see the Borderless note above). Going back toward `52 60 63` turns this into
+   Obsidian Dark; matching the canvas exactly turns it into Borderless. */
+:root[data-theme="soft-edge"] {
+	--c-canvas: 17 20 23; /* background-canvas  #111417 */
+	--c-surface: 22 26 28; /* background-surface #161a1c */
+	--c-card: 31 37 40; /* surface-elevated   #1f2528 */
+	--c-elevated: 52 60 63; /* surface-subtle     #343c3f */
+	--c-border: 29 33 36; /* Obsidian Dark's #343c3f, pulled down to a hint */
 
-	--c-fg: 255 255 255;
-	--c-fg-body: 224 226 242;
-	--c-fg-muted: 158 162 192;
-	--c-fg-subtle: 114 119 150;
+	--c-fg: 245 247 247;
+	--c-fg-body: 219 225 226;
+	--c-fg-muted: 184 193 195;
+	--c-fg-subtle: 143 155 158;
 
-	--a-brand: 129 140 248;
-	--a-brand-soft: 165 180 252;
-	--a-warn: 251 191 36;
-	--a-warn-soft: 252 211 77;
-	--a-danger: 251 113 133;
-	--a-danger-soft: 253 164 175;
-	--a-info: 56 189 248;
-	--a-info-soft: 125 211 252;
-	--a-blue: 96 165 250;
-	--a-blue-soft: 147 197 253;
-	--a-insight: 217 139 250;
-	--a-insight-soft: 232 180 254;
+	--a-brand: 49 220 126;
+	--a-brand-soft: 2 179 82;
+	--a-warn: 250 204 21;
+	--a-warn-soft: 224 169 10;
+	--a-danger: 248 113 113;
+	--a-danger-soft: 239 68 68;
+	--a-info: 64 150 255;
+	--a-info-soft: 22 119 255;
+	--a-blue: 64 150 255;
+	--a-blue-soft: 22 119 255;
+	--a-insight: 167 139 250;
+	--a-insight-soft: 139 92 246;
 
 	--shadow-bento:
-		0 24px 48px -16px rgba(5, 6, 20, 0.6),
+		0 24px 48px -16px rgba(0, 0, 0, 0.55),
 		inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
 }
 

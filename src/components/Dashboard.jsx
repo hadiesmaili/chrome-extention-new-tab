@@ -11,11 +11,9 @@ import {
 	greetingFa,
 	persianDate,
 	relativeFa,
-	timeZoneLabel,
 	toFa,
-	weekdayFa,
 } from "../lib/datetime";
-import { JALALI_MONTHS, toJalali } from "../lib/jalali";
+import { toJalali } from "../lib/jalali";
 import { dueLabelFa, formatAmount } from "../lib/schedules";
 import { nanoId } from "../lib/tools";
 import { fetchWeather } from "../lib/weather";
@@ -92,11 +90,11 @@ function HeroWeather({ now }) {
 			<span className="text-xs text-fgMuted">{weather.label}</span>
 			<span className="w-1 h-1 rounded-full bg-borderDark" />
 			<span className="text-xs text-fgMuted">{weather.city}</span>
-			<span className="w-1 h-1 rounded-full bg-borderDark" />
+			{/* <span className="w-1 h-1 rounded-full bg-borderDark" />
 			<span className="text-xs text-fgSubtle">
 				{weekdayFa(now)} {num(jalali.day, faDigits)}{" "}
 				{JALALI_MONTHS[jalali.month - 1]} {num(jalali.year, faDigits)}
-			</span>
+			</span> */}
 		</div>
 	);
 }
@@ -121,9 +119,7 @@ function HeroCard() {
 			<div className="space-y-2.5 relative z-10">
 				<div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs font-semibold">
 					<span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-					<span>
-						{persianDate(now)} • {timeZoneLabel()}
-					</span>
+					<span>{persianDate(now)}</span>
 				</div>
 
 				<div className="flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-4 pt-1">

@@ -104,10 +104,10 @@ const THEMES = [
 		swatch: ["#0f1216", "#212832", "#34d399"],
 	},
 	{
-		key: "indigo-night",
-		label: "Indigo Night",
+		key: "soft-edge",
+		label: "Soft Edge",
 		mode: "تیره بردر محو",
-		swatch: ["#131421", "#23263c", "#818cf8"],
+		swatch: ["#111417", "#1f2528", "#31dc7e"],
 	},
 ];
 

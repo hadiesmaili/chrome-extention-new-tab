@@ -192,7 +192,7 @@ function Shell() {
 
 					{/* Six tabs no longer fit with labels at `md`, so the labels appear a
             breakpoint later and the rail scrolls below that. */}
-					<nav className="flex items-center min-w-0 bg-surface border border-borderDark rounded-full p-1 shadow-inner text-xs sm:text-sm font-medium overflow-x-auto">
+					<nav className="flex items-center min-w-0 bg-surface border border-borderDark rounded-full p-1 gap-x-1 shadow-inner text-xs sm:text-sm font-medium overflow-x-auto">
 						{TABS.map((t) => {
 							const on = active === t.id;
 							const Icon = t.icon;
