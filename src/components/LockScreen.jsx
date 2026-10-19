@@ -228,7 +228,10 @@ export default function LockScreen({ settings, onUnlock }) {
 						{season}
 					</span>
 				</p>
-
+				<span
+					className="mx-auto mt-3 block h-px w-48 --bg-white/30"
+					aria-hidden="true"
+				/>
 				{weather && (
 					<p className="mt-4 inline-flex items-center gap-2.5 rounded-full bg-white/20 px-4 py-1.5 shadow-sm outline outline-1 -outline-offset-1 outline-white/30 backdrop-blur-[6px]">
 						<WeatherGlyph
@@ -247,11 +250,6 @@ export default function LockScreen({ settings, onUnlock }) {
 						</span>
 					</p>
 				)}
-
-				<span
-					className="mx-auto mt-6 block h-px w-24 bg-white/30"
-					aria-hidden="true"
-				/>
 			</div>
 		</section>
 	);
