@@ -6,6 +6,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { DEFAULT_APP_FONT, isAppFont } from "./lib/fonts";
 import { DEFAULT_ENDPOINT, DEFAULT_SYSTEM_PROMPT } from "./lib/ollama";
 import { loadState, saveState } from "./lib/storage";
 import { nanoId } from "./lib/tools";
@@ -21,6 +22,9 @@ export const defaultState = () => ({
 	version: SCHEMA_VERSION,
 	settings: {
 		theme: "obsidian",
+		// The app-wide typeface, stored as a font-family name. A name that is
+		// not installed falls back through the stack in lib/fonts.js.
+		appFont: DEFAULT_APP_FONT,
 		displayName: "DV",
 		// Flipped by the first-run modal. A backup taken after this field existed
 		// carries its own value; one taken before it will show the intro once.
@@ -209,6 +213,13 @@ export function mergeState(incoming) {
 		settings: {
 			...base.settings,
 			...incoming.settings,
+			// A backup from before the picker existed carries no name at all. A
+			// name for a font this machine lacks is kept, not rewritten: the user
+			// may be restoring onto a machine that has it, and the CSS stack
+			// already falls back on its own.
+			appFont: isAppFont(incoming.settings?.appFont)
+				? incoming.settings.appFont
+				: base.settings.appFont,
 			pomodoro: { ...base.settings.pomodoro, ...incoming.settings?.pomodoro },
 			dueAlertDefault: {
 				...base.settings.dueAlertDefault,

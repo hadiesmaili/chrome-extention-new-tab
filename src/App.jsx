@@ -10,6 +10,7 @@ import Tools from "./components/Tools";
 import { Icons, ToastProvider, useToast } from "./components/ui";
 import Welcome from "./components/Welcome";
 import { toFa } from "./lib/datetime";
+import { applyAppFont } from "./lib/fonts";
 import {
 	loadLockedState,
 	saveLockedState,
@@ -94,6 +95,10 @@ function Shell() {
 	useEffect(() => {
 		document.documentElement.dataset.theme = state.settings.theme;
 	}, [state.settings.theme]);
+
+	useEffect(() => {
+		applyAppFont(state.settings.appFont);
+	}, [state.settings.appFont]);
 
 	useEffect(() => {
 		let active = true;

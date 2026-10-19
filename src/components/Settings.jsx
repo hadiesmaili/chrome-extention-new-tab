@@ -15,6 +15,12 @@ import {
 } from "../lib/crypto";
 import { toFa } from "../lib/datetime";
 import {
+	appFontCss,
+	canQueryLocalFonts,
+	detectFonts,
+	queryInstalledFonts,
+} from "../lib/fonts";
+import {
 	clearLockWallpaper,
 	loadLockWallpaper,
 	saveLockWallpaper,
@@ -799,21 +805,289 @@ function LockScreenSettings({ settings, setSettings }) {
 	);
 }
 
-/* ------------------------------------------------------------------ tab -- */
+/* ----------------------------------------------------------- font picker -- */
 
-export default function Settings() {
-	const { state, setSettings, replaceAll } = useStore();
-	const { resetAll: resetTasks } = useTasks();
-	const { resetAll: resetSchedules } = useSchedules();
+/* Only fonts installed on this machine are offered, so a preview always shows
+   the real face.
+
+   The full list comes from the Local Font Access API, which needs a one-time
+   permission and therefore a user gesture — hence the button. Until it is
+   granted (or where the API is missing) the measured list stands in; it finds
+   far fewer families, but needs no permission at all. */
+function FontPicker({ value, setSettings }) {
 	const toast = useToast();
-	const s = state.settings;
-	const [resetOpen, setResetOpen] = useState(false);
+	const [fonts, setFonts] = useState([]);
+	const [full, setFull] = useState(false);
+	const [persianOnly, setPersianOnly] = useState(true);
+	const [query, setQuery] = useState("");
+
+	useEffect(() => {
+		setFonts(detectFonts());
+	}, []);
+
+	const grantAccess = async () => {
+		try {
+			setFonts(await queryInstalledFonts());
+			setFull(true);
+		} catch (error) {
+			console.error("Unable to read the local font list", error);
+			toast("دسترسی به فونت‌های سیستم داده نشد", "error");
+		}
+	};
+
+	const needle = query.trim().toLowerCase();
+	const shown = fonts.filter((font) => {
+		if (font.family === value) return true;
+		if (persianOnly && !font.persian) return false;
+		return !needle || font.label.toLowerCase().includes(needle);
+	});
+	const missing = value && !fonts.some((font) => font.family === value);
+
+	return (
+		<Field
+			label="فونت برنامه"
+			hint="فقط فونت‌های نصب‌شده روی همین سیستم؛ روی همهٔ تب‌ها و صفحهٔ قفل اعمال می‌شود."
+		>
+			<div className="space-y-2.5">
+				<Switch
+					label="فقط فونت‌های فارسی"
+					checked={persianOnly}
+					onChange={setPersianOnly}
+				/>
+
+				{!full && canQueryLocalFonts() && (
+					<div className="flex items-center gap-2 rounded-xl border border-borderDark bg-elevated/60 px-3 py-2.5">
+						<span className="flex-1 text-[10px] text-fgMuted leading-relaxed">
+							برای دیدن همهٔ فونت‌های نصب‌شده، به فهرست فونت‌های سیستم دسترسی بدهید.
+							فهرست فقط در همین مرورگر خوانده می‌شود و جایی ارسال نمی‌شود.
+						</span>
+						<Button onClick={grantAccess}>اجازه دادن</Button>
+					</div>
+				)}
+
+				<Input
+					value={query}
+					placeholder="جست‌وجوی فونت…"
+					onChange={(event) => setQuery(event.target.value)}
+				/>
+
+				<div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-72 overflow-y-auto pe-1">
+					{missing && (
+						<button
+							type="button"
+							aria-pressed="true"
+							style={{ fontFamily: appFontCss(value) }}
+							className="rounded-xl px-3 py-2.5 text-right transition bg-surface ring-2 ring-emerald-500 border border-emerald-500"
+						>
+							<span className="block text-xs truncate text-fg font-bold">
+								{value}
+							</span>
+							<span className="block text-[10px] text-fgSubtle truncate mt-0.5">
+								شناسایی نشد
+							</span>
+						</button>
+					)}
+					{shown.map((font) => {
+						const on = value === font.family;
+						return (
+							<button
+								key={font.family}
+								type="button"
+								onClick={() => setSettings({ appFont: font.family })}
+								aria-pressed={on}
+								style={{ fontFamily: appFontCss(font.family) }}
+								className={`rounded-xl px-3 py-2.5 text-right transition bg-surface ${
+									on
+										? "ring-2 ring-emerald-500 border border-emerald-500"
+										: "border border-borderDark hover:border-fgSubtle"
+								}`}
+							>
+								<span
+									className={`block text-xs truncate ${on ? "text-fg font-bold" : "text-fgBody"}`}
+								>
+									{font.label}
+								</span>
+								<span className="block text-[10px] text-fgSubtle truncate mt-0.5">
+									{font.persian ? "آزمایش ۱۲۳" : "Sample 123"}
+								</span>
+							</button>
+						);
+					})}
+					{!shown.length && (
+						<p className="col-span-full py-6 text-center text-[11px] text-fgSubtle">
+							فونتی پیدا نشد.
+						</p>
+					)}
+				</div>
+			</div>
+		</Field>
+	);
+}
+
+/* ------------------------------------------------------------- sections -- */
+
+/* Every category is its own component and one entry in `SECTIONS`, so the rail
+   shows exactly one at a time and a new feature gets a full-width panel of its
+   own instead of another card competing for room in one long page. */
+
+function SectionCard({ dot, title, children }) {
+	return (
+		<div className="bg-canvas border border-borderDark rounded-2xl p-5 space-y-4">
+			<h3 className="text-sm font-bold text-fg flex items-center gap-2">
+				<span className={`w-2 h-2 rounded-full ${dot}`} />
+				{title}
+			</h3>
+			{children}
+		</div>
+	);
+}
+
+function AppearanceSection({ s, setSettings }) {
+	return (
+		<SectionCard dot="bg-emerald-400" title="پوسته و ظاهر">
+			<Field label="تم رنگی">
+				<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+					{THEMES.map((t) => {
+						const on = s.theme === t.key;
+						return (
+							<button
+								key={t.key}
+								type="button"
+								onClick={() => setSettings({ theme: t.key })}
+								aria-pressed={on}
+								className={`rounded-xl overflow-hidden text-right transition ${
+									on
+										? "ring-2 ring-emerald-500 border border-emerald-500"
+										: "border border-borderDark hover:border-fgSubtle"
+								}`}
+							>
+								<span
+									className="flex items-center gap-1.5 px-2.5 py-3"
+									style={{ background: t.swatch[0] }}
+								>
+									<span
+										className="h-6 flex-1 rounded-md"
+										style={{
+											background: t.swatch[1],
+											border: `1px solid ${t.swatch[2]}33`,
+										}}
+									/>
+									<span
+										className="w-2.5 h-2.5 rounded-full shrink-0"
+										style={{ background: t.swatch[2] }}
+									/>
+								</span>
+								<span className="flex items-center justify-between gap-1 px-2.5 py-1.5 bg-surface">
+									<span
+										className={`text-[11px] truncate ${on ? "text-fg font-bold" : "text-fgBody"}`}
+									>
+										{t.label}
+									</span>
+									<span className="text-[9px] text-fgSubtle shrink-0">
+										{t.mode}
+									</span>
+								</span>
+							</button>
+						);
+					})}
+				</div>
+			</Field>
+
+			<Field
+				label="نام نمایشی"
+				hint="در سلام صفحه اصلی و آواتار استفاده می‌شود."
+			>
+				<Input
+					value={s.displayName}
+					maxLength={24}
+					onChange={(e) => setSettings({ displayName: e.target.value })}
+					placeholder="DV"
+				/>
+			</Field>
+
+			<div className="space-y-3 pt-1">
+				<Switch
+					label="حالت مینیمال فوکوس"
+					hint="تا وقتی تایمر در حال اجراست (تمرکز یا استراحت) فقط تایمر روشن می‌ماند و کارت‌های تسک و یادداشت کم‌رنگ می‌شوند"
+					checked={s.focusMode}
+					onChange={(v) => setSettings({ focusMode: v })}
+				/>
+				<Switch
+					label="اعداد فارسی"
+					hint="نمایش شمارنده‌ها با ارقام فارسی"
+					checked={s.faDigits}
+					onChange={(v) => setSettings({ faDigits: v })}
+				/>
+				<Switch
+					label="پایش خودکار پورت‌ها"
+					hint="بررسی سلامت سرویس‌ها هنگام باز شدن تب"
+					checked={s.autoProbePorts}
+					onChange={(v) => setSettings({ autoProbePorts: v })}
+				/>
+			</div>
+		</SectionCard>
+	);
+}
+
+function FontSection({ s, setSettings }) {
+	return (
+		<SectionCard dot="bg-sky-400" title="فونت">
+			<FontPicker value={s.appFont} setSettings={setSettings} />
+		</SectionCard>
+	);
+}
+
+function PomodoroSection({ s, state, replaceAll, setSettings }) {
+	const toast = useToast();
 
 	const setPomodoro = (key, value) => {
 		const minutes = Math.min(180, Math.max(1, Number(value) || 1));
 		setSettings({ pomodoro: { ...s.pomodoro, [key]: minutes } });
 	};
 
+	return (
+		<SectionCard dot="bg-amber-400" title="مدت جلسات پومودورو">
+			<div className="grid grid-cols-3 gap-3">
+				{[
+					["focus", "تمرکز"],
+					["short", "استراحت کوتاه"],
+					["long", "استراحت طولانی"],
+				].map(([key, label]) => (
+					<Field key={key} label={label}>
+						<Input
+							type="number"
+							min={1}
+							max={180}
+							dir="ltr"
+							className="text-center code-font"
+							value={s.pomodoro[key]}
+							onChange={(e) => setPomodoro(key, e.target.value)}
+						/>
+					</Field>
+				))}
+			</div>
+			<div className="text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2 flex items-center justify-between">
+				<span>مجموع جلسات انجام‌شده</span>
+				<span className="  text-brand">
+					{toFa(state.stats.pomodoroSessions)} جلسه /{" "}
+					{toFa(state.stats.focusMinutes)} دقیقه
+				</span>
+			</div>
+			<Button
+				variant="subtle"
+				className="w-full"
+				onClick={() => {
+					replaceAll({ ...state, stats: defaultState().stats });
+					toast("آمار تمرکز صفر شد");
+				}}
+			>
+				صفر کردن آمار تمرکز
+			</Button>
+		</SectionCard>
+	);
+}
+
+function SchedulesSection({ s, setSettings }) {
 	// `||` rather than `??`: a backup written before this setting existed can
 	// carry an explicit null, which would otherwise reach the number inputs.
 	const dueDefault =
@@ -825,270 +1099,119 @@ export default function Settings() {
 	};
 
 	return (
-		<div className="space-y-6 fade-in">
-			<Card className="p-6 sm:p-8 space-y-6">
-				<CardHead
-					icon={<Icons.gear className="w-4 h-4" />}
-					title="تنظیمات اکستنشن DevTab"
-					subtitle="ظاهر، حریم خصوصی، پشتیبان‌گیری محلی و کلیدهای میانبر"
-				/>
+		<SectionCard dot="bg-rose-400" title="سررسید و اقساط">
+			<Field
+				label="واحد پول"
+				hint="فقط برچسب مبالغ را عوض می‌کند؛ عددها دست‌نخورده می‌مانند."
+			>
+				<Select
+					value={s.currency ?? "toman"}
+					onChange={(e) => setSettings({ currency: e.target.value })}
+				>
+					{CURRENCIES.map((currency) => (
+						<option key={currency.id} value={currency.id}>
+							{currency.label}
+						</option>
+					))}
+				</Select>
+			</Field>
 
-				<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-					{/* Appearance */}
-					<div className="bg-canvas border border-borderDark rounded-2xl p-5 space-y-4">
-						<h3 className="text-sm font-bold text-fg flex items-center gap-2">
-							<span className="w-2 h-2 rounded-full bg-emerald-400" />
-							پوسته و ظاهر
-						</h3>
-
-						<Field label="تم رنگی">
-							<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-								{THEMES.map((t) => {
-									const on = s.theme === t.key;
-									return (
-										<button
-											key={t.key}
-											type="button"
-											onClick={() => setSettings({ theme: t.key })}
-											aria-pressed={on}
-											className={`rounded-xl overflow-hidden text-right transition ${
-												on
-													? "ring-2 ring-emerald-500 border border-emerald-500"
-													: "border border-borderDark hover:border-fgSubtle"
-											}`}
-										>
-											<span
-												className="flex items-center gap-1.5 px-2.5 py-3"
-												style={{ background: t.swatch[0] }}
-											>
-												<span
-													className="h-6 flex-1 rounded-md"
-													style={{
-														background: t.swatch[1],
-														border: `1px solid ${t.swatch[2]}33`,
-													}}
-												/>
-												<span
-													className="w-2.5 h-2.5 rounded-full shrink-0"
-													style={{ background: t.swatch[2] }}
-												/>
-											</span>
-											<span className="flex items-center justify-between gap-1 px-2.5 py-1.5 bg-surface">
-												<span
-													className={`text-[11px] truncate ${on ? "text-fg font-bold" : "text-fgBody"}`}
-												>
-													{t.label}
-												</span>
-												<span className="text-[9px] text-fgSubtle shrink-0">
-													{t.mode}
-												</span>
-											</span>
-										</button>
-									);
-								})}
-							</div>
-						</Field>
-
-						<Field
-							label="نام نمایشی"
-							hint="در سلام صفحه اصلی و آواتار استفاده می‌شود."
-						>
-							<Input
-								value={s.displayName}
-								maxLength={24}
-								onChange={(e) => setSettings({ displayName: e.target.value })}
-								placeholder="DV"
-							/>
-						</Field>
-
-						<div className="space-y-3 pt-1">
-							<Switch
-								label="حالت مینیمال فوکوس"
-								hint="تا وقتی تایمر در حال اجراست (تمرکز یا استراحت) فقط تایمر روشن می‌ماند و کارت‌های تسک و یادداشت کم‌رنگ می‌شوند"
-								checked={s.focusMode}
-								onChange={(v) => setSettings({ focusMode: v })}
-							/>
-							<Switch
-								label="اعداد فارسی"
-								hint="نمایش شمارنده‌ها با ارقام فارسی"
-								checked={s.faDigits}
-								onChange={(v) => setSettings({ faDigits: v })}
-							/>
-							<Switch
-								label="پایش خودکار پورت‌ها"
-								hint="بررسی سلامت سرویس‌ها هنگام باز شدن تب"
-								checked={s.autoProbePorts}
-								onChange={(v) => setSettings({ autoProbePorts: v })}
-							/>
-						</div>
-					</div>
-
-					<LockScreenSettings
-						settings={s.lockScreen}
-						setSettings={setSettings}
+			{/* The offset a new plan's first alert starts with. Existing plans
+			    keep whatever rules they already carry. */}
+			<div className="grid grid-cols-3 gap-3">
+				<Field label="هشدار پیش‌فرض (روز)">
+					<Input
+						type="number"
+						min={0}
+						max={365}
+						dir="ltr"
+						className="text-center"
+						value={dueDefault.days}
+						onChange={(e) => setDueDefault("days", e.target.value, 0, 365)}
 					/>
+				</Field>
+				<Field label="ساعت">
+					<Input
+						type="number"
+						min={0}
+						max={23}
+						dir="ltr"
+						className="text-center"
+						value={dueDefault.hour}
+						onChange={(e) => setDueDefault("hour", e.target.value, 0, 23)}
+					/>
+				</Field>
+				<Field label="دقیقه">
+					<Input
+						type="number"
+						min={0}
+						max={59}
+						dir="ltr"
+						className="text-center"
+						value={dueDefault.minute}
+						onChange={(e) => setDueDefault("minute", e.target.value, 0, 59)}
+					/>
+				</Field>
+			</div>
+			<p className="text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+				این مقدار فقط برای طرح‌های تازه به کار می‌رود. هشدار سیستمی به اجازهٔ
+				«اعلان‌ها» نیاز دارد.
+			</p>
+		</SectionCard>
+	);
+}
 
-					{/* Pomodoro */}
-					<div className="bg-canvas border border-borderDark rounded-2xl p-5 space-y-4">
-						<h3 className="text-sm font-bold text-fg flex items-center gap-2">
-							<span className="w-2 h-2 rounded-full bg-amber-400" />
-							مدت جلسات پومودورو
-						</h3>
-						<div className="grid grid-cols-3 gap-3">
-							{[
-								["focus", "تمرکز"],
-								["short", "استراحت کوتاه"],
-								["long", "استراحت طولانی"],
-							].map(([key, label]) => (
-								<Field key={key} label={label}>
-									<Input
-										type="number"
-										min={1}
-										max={180}
-										dir="ltr"
-										className="text-center code-font"
-										value={s.pomodoro[key]}
-										onChange={(e) => setPomodoro(key, e.target.value)}
-									/>
-								</Field>
-							))}
-						</div>
-						<div className="text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2 flex items-center justify-between">
-							<span>مجموع جلسات انجام‌شده</span>
-							<span className="  text-brand">
-								{toFa(state.stats.pomodoroSessions)} جلسه /{" "}
-								{toFa(state.stats.focusMinutes)} دقیقه
-							</span>
-						</div>
-						<Button
-							variant="subtle"
-							className="w-full"
-							onClick={() => {
-								replaceAll({ ...state, stats: defaultState().stats });
-								toast("آمار تمرکز صفر شد");
-							}}
-						>
-							صفر کردن آمار تمرکز
-						</Button>
-					</div>
-
-					{/* Schedules */}
-					<div className="bg-canvas border border-borderDark rounded-2xl p-5 space-y-4">
-						<h3 className="text-sm font-bold text-fg flex items-center gap-2">
-							<span className="w-2 h-2 rounded-full bg-rose-400" />
-							سررسید و اقساط
-						</h3>
-
-						<Field
-							label="واحد پول"
-							hint="فقط برچسب مبالغ را عوض می‌کند؛ عددها دست‌نخورده می‌مانند."
-						>
-							<Select
-								value={s.currency ?? "toman"}
-								onChange={(e) => setSettings({ currency: e.target.value })}
-							>
-								{CURRENCIES.map((currency) => (
-									<option key={currency.id} value={currency.id}>
-										{currency.label}
-									</option>
-								))}
-							</Select>
-						</Field>
-
-						{/* The offset a new plan's first alert starts with. Existing plans
-						    keep whatever rules they already carry. */}
-						<div className="grid grid-cols-3 gap-3">
-							<Field label="هشدار پیش‌فرض (روز)">
-								<Input
-									type="number"
-									min={0}
-									max={365}
-									dir="ltr"
-									className="text-center"
-									value={dueDefault.days}
-									onChange={(e) =>
-										setDueDefault("days", e.target.value, 0, 365)
-									}
-								/>
-							</Field>
-							<Field label="ساعت">
-								<Input
-									type="number"
-									min={0}
-									max={23}
-									dir="ltr"
-									className="text-center"
-									value={dueDefault.hour}
-									onChange={(e) => setDueDefault("hour", e.target.value, 0, 23)}
-								/>
-							</Field>
-							<Field label="دقیقه">
-								<Input
-									type="number"
-									min={0}
-									max={59}
-									dir="ltr"
-									className="text-center"
-									value={dueDefault.minute}
-									onChange={(e) =>
-										setDueDefault("minute", e.target.value, 0, 59)
-									}
-								/>
-							</Field>
-						</div>
-						<p className="text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-							این مقدار فقط برای طرح‌های تازه به کار می‌رود. هشدار سیستمی به اجازهٔ
-							«اعلان‌ها» نیاز دارد.
-						</p>
-					</div>
-
-					<PermissionsCard />
-					<BackupCard />
-				</div>
-
-				{/* Hotkeys */}
-				<div className="bg-canvas border border-borderDark rounded-2xl p-4 text-xs space-y-2">
-					<span className="font-bold text-fgBody">کلیدهای میانبر:</span>
-					<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 pt-1">
-						{[
-							["۱", "داشبورد"],
-							["۲", "تمرکز"],
-							["۳", "ابزارهای فوری"],
-							["۴", "سررسید"],
-							["۵", "تب‌ها و نشانک‌ها"],
-							["۶", "هوش لوکال"],
-							["۷", "تنظیمات"],
-							["Esc", "بستن پنجره‌ها"],
-						].map(([key, label]) => (
-							<div
-								key={key}
-								className="p-2 rounded-lg bg-surface border border-borderDark text-center text-fgBody"
-							>
-								<kbd className="  text-brand">{key}</kbd> {label}
-							</div>
-						))}
-					</div>
-				</div>
-
-				{/* Danger zone */}
-				<div className="bg-rose-500/5 border border-rose-500/20 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-					<div>
-						<h3 className="text-sm font-bold text-dangerSoft">بازنشانی کامل</h3>
-						<p className="text-[11px] text-fgMuted mt-1">
-							همه تسک‌ها، سررسیدها، نشانک‌ها، سرویس‌ها و تنظیمات به حالت اولیه
-							برمی‌گردند.
-						</p>
-					</div>
-					<Button
-						variant="danger"
-						className="shrink-0"
-						onClick={() => setResetOpen(true)}
+function HotkeysSection() {
+	return (
+		<SectionCard dot="bg-indigo-400" title="کلیدهای میانبر">
+			<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 text-xs">
+				{[
+					["۱", "داشبورد"],
+					["۲", "تمرکز"],
+					["۳", "ابزارهای فوری"],
+					["۴", "سررسید"],
+					["۵", "تب‌ها و نشانک‌ها"],
+					["۶", "هوش لوکال"],
+					["۷", "تنظیمات"],
+					["Esc", "بستن پنجره‌ها"],
+				].map(([key, label]) => (
+					<div
+						key={key}
+						className="p-2 rounded-lg bg-surface border border-borderDark text-center text-fgBody"
 					>
-						<Icons.trash className="w-3.5 h-3.5" />
-						بازنشانی DevTab
-					</Button>
+						<kbd className="  text-brand">{key}</kbd> {label}
+					</div>
+				))}
+			</div>
+		</SectionCard>
+	);
+}
+
+function DangerSection({ replaceAll }) {
+	const { resetAll: resetTasks } = useTasks();
+	const { resetAll: resetSchedules } = useSchedules();
+	const toast = useToast();
+	const [resetOpen, setResetOpen] = useState(false);
+
+	return (
+		<>
+			<div className="bg-rose-500/5 border border-rose-500/20 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+				<div>
+					<h3 className="text-sm font-bold text-dangerSoft">بازنشانی کامل</h3>
+					<p className="text-[11px] text-fgMuted mt-1">
+						همه تسک‌ها، سررسیدها، نشانک‌ها، سرویس‌ها و تنظیمات به حالت اولیه
+						برمی‌گردند.
+					</p>
 				</div>
-			</Card>
+				<Button
+					variant="danger"
+					className="shrink-0"
+					onClick={() => setResetOpen(true)}
+				>
+					<Icons.trash className="w-3.5 h-3.5" />
+					بازنشانی DevTab
+				</Button>
+			</div>
 
 			<Modal
 				open={resetOpen}
@@ -1120,6 +1243,146 @@ export default function Settings() {
 					یک پشتیبان تهیه کنید.
 				</p>
 			</Modal>
+		</>
+	);
+}
+
+/* The rail's own order and labels. `Panel` receives every prop the sections
+   need; each one picks what it uses. */
+const SECTIONS = [
+	{
+		id: "appearance",
+		label: "ظاهر",
+		hint: "تم رنگی، نام نمایشی و رفتار کارت‌ها",
+		icon: Icons.grid,
+		Panel: AppearanceSection,
+	},
+	{
+		id: "font",
+		label: "فونت",
+		hint: "فونت برنامه از میان فونت‌های نصب‌شده",
+		icon: Icons.pencil,
+		Panel: FontSection,
+	},
+	{
+		id: "lock",
+		label: "صفحهٔ قفل",
+		hint: "پس‌زمینه، شیشه و آب‌وهوا",
+		icon: Icons.lock,
+		Panel: ({ s, setSettings }) => (
+			<LockScreenSettings settings={s.lockScreen} setSettings={setSettings} />
+		),
+	},
+	{
+		id: "pomodoro",
+		label: "پومودورو",
+		hint: "مدت جلسات و آمار تمرکز",
+		icon: Icons.timer,
+		Panel: PomodoroSection,
+	},
+	{
+		id: "schedules",
+		label: "سررسید",
+		hint: "واحد پول و هشدار پیش‌فرض اقساط",
+		icon: Icons.calendar,
+		Panel: SchedulesSection,
+	},
+	{
+		id: "permissions",
+		label: "دسترسی‌ها",
+		hint: "دسترسی‌های اختیاری مرورگر",
+		icon: Icons.shield,
+		Panel: PermissionsCard,
+	},
+	{
+		id: "backup",
+		label: "پشتیبان",
+		hint: "خروجی و بازیابی رمزنگاری‌شده",
+		icon: Icons.download,
+		Panel: BackupCard,
+	},
+	{
+		id: "hotkeys",
+		label: "میانبرها",
+		hint: "کلیدهای جابه‌جایی بین تب‌ها",
+		icon: Icons.bolt,
+		Panel: HotkeysSection,
+	},
+	{
+		id: "danger",
+		label: "بازنشانی",
+		hint: "پاک‌کردن کامل داده‌ها",
+		icon: Icons.trash,
+		Panel: DangerSection,
+		danger: true,
+	},
+];
+
+/* ------------------------------------------------------------------ tab -- */
+
+export default function Settings() {
+	const { state, setSettings, replaceAll } = useStore();
+	const s = state.settings;
+	// The chosen category is not persisted: reopening «تنظیمات» starts at the
+	// top of the rail rather than wherever the last visit happened to end.
+	const [section, setSection] = useState(SECTIONS[0].id);
+	const current = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
+	const Panel = current.Panel;
+
+	return (
+		// `main` pads the page by 24px, so the extra 8px here puts the rail the
+		// same 32px from the right edge as `lg:top-8` puts it from the top.
+		<div className="fade-in flex flex-col lg:flex-row items-start gap-4 lg:gap-6 lg:pe-2">
+			{/* The rail: the same pill nav as the header, stood on end — so it is the
+			    first child and, in RTL, sits against the right edge with the page's
+			    own 2rem gutter, matching the header's distance from the top. It
+			    scrolls horizontally below `lg`, where there is no room beside the
+			    panel. */}
+			<nav
+				aria-label="دسته‌بندی تنظیمات"
+				className=" shrink-0 lg:sticky lg:top-8 flex lg:flex-col min-w-0 bg-surface border border-borderDark rounded-full p-1 shadow-inner gap-y-1 text-xs sm:text-sm font-medium overflow-x-auto"
+			>
+				{SECTIONS.map((item) => {
+					const on = item.id === section;
+					const Icon = item.icon;
+					return (
+						<button
+							key={item.id}
+							type="button"
+							onClick={() => setSection(item.id)}
+							aria-current={on ? "true" : undefined}
+							title={item.hint}
+							className={`flex items-center h-11 gap-1.5 px-3 sm:px-4 py-1.5 rounded-full transition whitespace-nowrap ${
+								on
+									? item.danger
+										? "bg-rose-500 text-white font-bold shadow-sm"
+										: "bg-emerald-500 text-emerald-950 font-bold shadow-sm"
+									: `${item.danger ? "text-dangerSoft" : "text-fgMuted"} hover:text-fg hover:bg-elevated`
+							}`}
+						>
+							<Icon className="w-4 h-4 shrink-0" />
+							{/* <span className="truncate">{item.label}</span> */}
+						</button>
+					);
+				})}
+			</nav>
+
+			<Card className="flex-1 min-w-0 w-full p-6 sm:p-8 space-y-6">
+				<CardHead
+					icon={<Icons.gear className="w-4 h-4" />}
+					title={`تنظیمات — ${current.label}`}
+					subtitle={current.hint}
+				/>
+				{/* `key` remounts on a category change, so a panel's own local state
+				    (an open modal, a font search) does not leak into the next one. */}
+				<Panel
+					key={current.id}
+					s={s}
+					state={state}
+					setSettings={setSettings}
+					replaceAll={replaceAll}
+				/>
+			</Card>
 		</div>
 	);
 }

@@ -212,7 +212,9 @@ html {
 }
 
 body {
-	font-family: "Vazirmatn", system-ui, sans-serif;
+	/* Set from the font picker (lib/fonts.js); the literal stack is the
+	   fallback for the first paint, before React has applied the setting. */
+	font-family: var(--app-font, "Vazirmatn", system-ui, sans-serif);
 	background-color: rgb(var(--c-canvas));
 	color: rgb(var(--c-fg-body));
 	letter-spacing: -0.015em;
