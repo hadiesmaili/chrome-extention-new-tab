@@ -46,9 +46,12 @@ function HeroCard({ onGoTools, onGoBookmarks }) {
 	}, []);
 
 	return (
-		<Card className="flex-1 p-6 lg:p-7 flex flex-col justify-between relative overflow-hidden">
-			<div className="absolute -top-24 -right-24 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-			<div className="space-y-4 relative z-10">
+		<Card className="w-full h-full p-4 lg:p-5 flex flex-col justify-between relative overflow-hidden">
+			<div
+				aria-hidden="true"
+				className="aurora absolute -inset-16 pointer-events-none"
+			/>
+			<div className="space-y-2.5 relative z-10">
 				<div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs font-semibold">
 					<span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
 					<span>
@@ -57,7 +60,7 @@ function HeroCard({ onGoTools, onGoBookmarks }) {
 				</div>
 
 				<div className="flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-4 pt-1">
-					<span className="  text-5xl sm:text-6xl font-black text-brand tracking-tight tabular-nums">
+					<span className="  text-4xl sm:text-5xl font-black text-brand tracking-tight tabular-nums">
 						{clockParts(now)}
 					</span>
 					<span className="text-fgBody text-base sm:text-lg font-medium">
@@ -71,17 +74,17 @@ function HeroCard({ onGoTools, onGoBookmarks }) {
 				</p>
 			</div>
 
-			<div className="flex items-center flex-wrap gap-3 pt-6 border-t border-borderDark/50 mt-6 relative z-10">
+			<div className="flex items-center flex-wrap gap-2.5 pt-4 border-t border-borderDark/50 mt-4 relative z-10">
 				<Button
 					variant="amber"
-					className="px-5 py-2.5 rounded-full text-xs sm:text-sm"
+					className="px-4 py-2 rounded-full text-xs"
 					onClick={onGoTools}
 				>
 					<span>ورود به ابزارهای فوری</span>
 					<Icons.arrow className="w-4 h-4 " />
 				</Button>
 				<Button
-					className="px-4 py-2.5 rounded-full text-xs sm:text-sm"
+					className="px-3.5 py-2 rounded-full text-xs"
 					onClick={onGoBookmarks}
 				>
 					مشاهده تب‌ها و بوکمارک‌ها
@@ -96,13 +99,13 @@ function HeroCard({ onGoTools, onGoBookmarks }) {
 const Stat = ({ label, value, hint, tone = "emerald" }) => {
 	const a = accent(tone);
 	return (
-		<div className="bg-canvas border border-borderDark rounded-2xl p-3.5">
+		<div className="bg-canvas border border-borderDark rounded-xl p-2.5">
 			<span className="flex items-center gap-1.5 text-[10px] text-fgMuted">
 				<span className={`w-1.5 h-1.5 rounded-full shrink-0 ${a.dot}`} />
 				<span className="truncate">{label}</span>
 			</span>
 			<span
-				className={`block  text-2xl font-black tabular-nums mt-1 ${a.text}`}
+				className={`block  text-xl font-black tabular-nums mt-0.5 ${a.text}`}
 			>
 				{value}
 			</span>
@@ -123,15 +126,15 @@ function TodayCard({ onGoFocus }) {
 	const { pomodoroSessions, focusMinutes, lastSessionAt } = state.stats;
 
 	return (
-		<Card className="lg:col-span-5 p-6 lg:p-7 flex flex-col justify-between">
-			<div className="space-y-4">
+		<Card className="h-full p-4 lg:p-5 flex flex-col justify-between">
+			<div className="space-y-3">
 				<CardHead
 					icon="📊"
 					title="نمای امروز"
 					subtitle="جمع‌بندی تمرکز و کارهای روزانه"
 				/>
 
-				<div className="grid grid-cols-2 gap-3">
+				<div className="grid grid-cols-2 gap-2.5">
 					<Stat
 						tone="amber"
 						label="جلسه‌های تمرکز"
@@ -180,8 +183,8 @@ function TodayCard({ onGoFocus }) {
 				</div>
 			</div>
 
-			<div className="pt-4 border-t border-borderDark/50 mt-4">
-				<Button variant="primary" className="w-full py-2.5" onClick={onGoFocus}>
+			<div className="pt-3 border-t border-borderDark/50 mt-3">
+				<Button variant="primary" className="w-full py-2" onClick={onGoFocus}>
 					<Icons.timer className="w-4 h-4" />
 					<span>شروع یک جلسه تمرکز</span>
 				</Button>
@@ -209,7 +212,7 @@ function DueCard({ onGoSchedules }) {
 	const upcoming = stats.upcoming.slice(0, 3);
 
 	return (
-		<Card className="p-6 lg:p-7 space-y-4">
+		<Card className="h-full p-4 lg:p-5 flex flex-col gap-3">
 			<CardHead
 				icon={<Icons.calendar className="w-4 h-4" />}
 				title="سررسیدهای نزدیک"
@@ -227,7 +230,7 @@ function DueCard({ onGoSchedules }) {
 				}
 			/>
 
-			<div className="grid grid-cols-2 gap-3">
+			<div className="grid grid-cols-2 gap-2.5">
 				<Stat
 					tone={stats.overdueCount > 0 ? "rose" : "emerald"}
 					label="عقب‌افتاده"
@@ -556,18 +559,24 @@ function PortModal({ port, onClose, onSave }) {
 /* ------------------------------------------------------------------ tab -- */
 
 export default function Dashboard({ onNavigate }) {
+	/*
+	 * One row of three on a wide screen: the hero gets half the width and the
+	 * two summaries a quarter each. The row is sized by its tallest card rather
+	 * than by the viewport, and sits vertically centred in the space the shell
+	 * gives it. Narrower screens stack it back into a column.
+	 */
 	return (
-		<div className="space-y-6 fade-in">
-			<div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-				<div className="lg:col-span-7 flex">
+		<div className="lg:min-h-[calc(100vh-8rem)] flex flex-col justify-center">
+			<div className="grid grid-cols-1 lg:grid-cols-4 gap-4 fade-in items-stretch">
+				<TodayCard onGoFocus={() => onNavigate("focus")} />
+				<div className="lg:col-span-2 flex">
 					<HeroCard
 						onGoTools={() => onNavigate("tools")}
 						onGoBookmarks={() => onNavigate("bookmarks")}
 					/>
 				</div>
-				<TodayCard onGoFocus={() => onNavigate("focus")} />
+				<DueCard onGoSchedules={() => onNavigate("schedules")} />
 			</div>
-			<DueCard onGoSchedules={() => onNavigate("schedules")} />
 			{/* <PortsCard /> */}
 		</div>
 	);
