@@ -128,7 +128,7 @@ function HeroCard() {
 
 				<div className="flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-4 pt-1">
 					<span className="  text-4xl sm:text-5xl font-black text-brand tracking-tight tabular-nums">
-						{clockParts(now)}
+						{toFa(clockParts(now))}
 					</span>
 					<span className="text-fgBody text-base sm:text-lg font-medium">
 						{greetingFa(now)}، {state.settings.displayName || "برنامه‌نویس"}!
