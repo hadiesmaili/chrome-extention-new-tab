@@ -508,9 +508,46 @@ function Transformer() {
 
 /* ------------------------------------------------------------------ tab -- */
 
+/* The rail's own order and labels — the same shape «تنظیمات» uses, so one tool
+   fills the panel at a time instead of four cards competing for the page. */
+const SECTIONS = [
+	{
+		id: "json",
+		label: "JSON",
+		hint: "زیباسازی، فشرده‌سازی و بررسی سینتکس",
+		icon: Icons.grid,
+		Panel: JsonTool,
+	},
+	{
+		id: "transform",
+		label: "مبدل",
+		hint: "Base64، URL، SHA-256 و بازگشایی JWT",
+		icon: Icons.bolt,
+		Panel: Transformer,
+	},
+	{
+		id: "micro",
+		label: "تک‌کلیکی",
+		hint: "UUID، تایم‌استمپ و رمز تصادفی",
+		icon: Icons.refresh,
+		Panel: MicroTools,
+	},
+	{
+		id: "lorem",
+		label: "لورم",
+		hint: "تولید متن نمونه فارسی و لاتین",
+		icon: Icons.pencil,
+		Panel: LoremTool,
+	},
+];
+
 export default function Tools() {
 	const { update } = useStore();
 	const toast = useToast();
+	// Not persisted: reopening the tab starts at the top of the rail.
+	const [section, setSection] = useState(SECTIONS[0].id);
+	const current = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
+	const Panel = current.Panel;
 
 	const loadSample = () => {
 		update((prev) => ({
@@ -534,39 +571,61 @@ export default function Tools() {
 	};
 
 	return (
-		<div className="space-y-6 fade-in">
-			<Card className="p-6">
-				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-					<div>
-						<div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs font-semibold mb-2">
-							<Icons.shield className="w-3.5 h-3.5" />
-							<span>پردازش کامل در مرورگر • ۱۰۰٪ آفلاین</span>
-						</div>
-						<h1 className="text-2xl font-extrabold text-fg">
-							جعبه‌ابزار فوری برنامه‌نویس
-						</h1>
-						<p className="text-xs text-fgMuted mt-1">
-							مرتب‌سازی JSON، تولید UUID و رمز، مبدل Base64/JWT و لورم ایپسوم —
-							بدون ارسال هیچ داده‌ای به سرور.
-						</p>
-					</div>
-					<Button className="shrink-0" onClick={loadSample}>
-						بارگذاری JSON تستی
-					</Button>
-				</div>
-			</Card>
+		// The rail is the first child so that, in RTL, it sits against the right
+		// edge — `lg:pe-2` gives it the same 32px gutter `lg:top-8` gives it from
+		// the top. Below `lg` it scrolls horizontally above the panel.
+		<div className="fade-in flex flex-col lg:flex-row items-start gap-4 lg:gap-6 lg:pe-2">
+			<nav
+				aria-label="دسته‌بندی ابزارها"
+				className="shrink-0 lg:sticky lg:top-8 flex lg:flex-col min-w-0 bg-surface border border-borderDark rounded-full p-1 shadow-inner gap-y-1 text-xs sm:text-sm font-medium overflow-x-auto"
+			>
+				{SECTIONS.map((item) => {
+					const on = item.id === section;
+					const Icon = item.icon;
+					return (
+						<button
+							key={item.id}
+							type="button"
+							onClick={() => setSection(item.id)}
+							aria-current={on ? "true" : undefined}
+							title={`${item.label} — ${item.hint}`}
+							className={`flex items-center h-11 gap-1.5 px-3 sm:px-4 py-1.5 rounded-full transition whitespace-nowrap ${
+								on
+									? "bg-emerald-500 text-emerald-950 font-bold shadow-sm"
+									: "text-fgMuted hover:text-fg hover:bg-elevated"
+							}`}
+						>
+							<Icon className="w-4 h-4 shrink-0" />
+						</button>
+					);
+				})}
+			</nav>
 
-			{/* Two independent stacks rather than one 12-column flow: a grid row is
-          as tall as its tallest cell, which left a gap under the JSON card. */}
-			<div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-				<div className="lg:col-span-7 space-y-6">
-					<JsonTool />
-					<Transformer />
-				</div>
-				<div className="lg:col-span-5 space-y-6">
-					<MicroTools />
-					<LoremTool />
-				</div>
+			<div className="flex-1 min-w-0 w-full space-y-6">
+				<Card className="p-6">
+					<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+						<div>
+							<div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs font-semibold mb-2">
+								<Icons.shield className="w-3.5 h-3.5" />
+								<span>پردازش کامل در مرورگر • ۱۰۰٪ آفلاین</span>
+							</div>
+							<h1 className="text-2xl font-extrabold text-fg">
+								جعبه‌ابزار فوری — {current.label}
+							</h1>
+							<p className="text-xs text-fgMuted mt-1">{current.hint}</p>
+						</div>
+						{/* The sample only has somewhere to land while the JSON tool is up. */}
+						{current.id === "json" && (
+							<Button className="shrink-0" onClick={loadSample}>
+								بارگذاری JSON تستی
+							</Button>
+						)}
+					</div>
+				</Card>
+
+				{/* `key` remounts on a category change, so a tool's local state (a picked
+			    transformer mode, a generated password) does not leak into the next. */}
+				<Panel key={current.id} />
 			</div>
 		</div>
 	);
