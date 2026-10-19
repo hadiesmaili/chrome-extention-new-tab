@@ -179,7 +179,7 @@ function Shell() {
 						className="flex items-center gap-2.5 group focus:outline-none shrink-0"
 						onClick={() => go("dashboard")}
 					>
-						<div className="w-9 h-9  rounded-full bg-emerald-600 flex items-center justify-center text-fg  group-hover:scale-105 transition">
+						<div className="w-9 h-9 rounded-[10px] bg-[#12845B] flex items-center justify-center text-white group-hover:scale-105 transition">
 							<Icons.logo className="w-5 h-5" />
 						</div>
 						{/* <span className="text-xl sm:text-2xl font-black text-brand tracking-tight hidden sm:flex items-center gap-1.5">

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="ASSISTANT icon">
+      <rect x="4" y="4" width="248" height="248" rx="54" fill="#12845B"/>
+      
+      <path d="M128 53 143 103 153 113 203 128 153 143 143 153 128 203 113 153 103 143 53 128 103 113 113 103Z" fill="#fff"/>
+      <circle cx="128" cy="128" r="15" fill="#12845B"/>
+    
+    </svg>

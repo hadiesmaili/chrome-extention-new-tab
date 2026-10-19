@@ -45,10 +45,26 @@ export const Icons = {
 			<path d="M13 10V3L4 14h7v7l9-11h-7z" />
 		</I>
 	),
-	logo: (p) => (
-		<I strokeWidth={2.5} {...p}>
-			<path d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-		</I>
+	logo: ({ className = "w-4 h-4" }) => (
+		<svg
+			className={className}
+			viewBox="0 0 256 256"
+			fill="none"
+			aria-hidden="true"
+		>
+			<path
+				d="M128 53 143 103 153 113 203 128 153 143 143 153 128 203 113 153 103 143 53 128 103 113 113 103Z"
+				fill="currentColor"
+			/>
+			<circle
+				cx="128"
+				cy="128"
+				r="15"
+				fill="none"
+				stroke="currentColor"
+				strokeWidth="14"
+			/>
+		</svg>
 	),
 	grid: (p) => (
 		<I strokeWidth={2} {...p}>
@@ -267,7 +283,58 @@ export const Icons = {
 			<path d="M5 8v11a1 1 0 001 1h12a1 1 0 001-1V8M10 12h4" />
 		</I>
 	),
+	cloud: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<path d="M7 18a4 4 0 01-.4-7.98A5.5 5.5 0 0117.4 9.2A3.9 3.9 0 0117 18H7z" />
+		</I>
+	),
+	// A stack of platters rather than a floppy: the local backup is a file on
+	// this machine's disk, and a disk reads as storage at 16px where a floppy
+	// reads as "save".
+	disk: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<ellipse cx="12" cy="6" rx="7" ry="3" />
+			<path d="M5 6v5c0 1.66 3.13 3 7 3s7-1.34 7-3V6" />
+			<path d="M5 11v5c0 1.66 3.13 3 7 3s7-1.34 7-3v-5" />
+		</I>
+	),
+	key: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<circle cx="8" cy="8" r="4" />
+			<path d="M10.9 10.9L20 20M17 17l-2 2M20 14l-2 2" />
+		</I>
+	),
 };
+
+/* --------------------------------------------------------- brand glyphs -- */
+
+/**
+ * Google's four-colour G.
+ *
+ * Deliberately not an `Icons` entry: those are single-stroke shapes that take
+ * their colour from `currentColor`, and this one carries its own palette —
+ * drawn flat so it stays legible at the 18px the storage card badges it at.
+ */
+export const GoogleGlyph = ({ className = "w-4 h-4" }) => (
+	<svg className={className} viewBox="0 0 48 48" aria-hidden="true">
+		<path
+			fill="#4285F4"
+			d="M45.1 24.5c0-1.6-.14-3.14-.41-4.63H24v8.76h11.84a10.13 10.13 0 01-4.4 6.65v5.52h7.1c4.16-3.83 6.56-9.47 6.56-16.3z"
+		/>
+		<path
+			fill="#34A853"
+			d="M24 46c5.94 0 10.92-1.97 14.55-5.33l-7.1-5.52c-1.97 1.32-4.49 2.1-7.45 2.1-5.73 0-10.58-3.87-12.3-9.07H4.4v5.72A22 22 0 0024 46z"
+		/>
+		<path
+			fill="#FBBC05"
+			d="M11.7 28.18A13.2 13.2 0 0111 24c0-1.45.25-2.86.7-4.18V14.1H4.4A22 22 0 002 24c0 3.55.85 6.91 2.4 9.9l7.3-5.72z"
+		/>
+		<path
+			fill="#EA4335"
+			d="M24 10.75c3.23 0 6.13 1.11 8.41 3.29l6.3-6.3C34.91 4.18 29.93 2 24 2A22 22 0 004.4 14.1l7.3 5.72C13.42 14.62 18.27 10.75 24 10.75z"
+		/>
+	</svg>
+);
 
 /* ---------------------------------------------------------------- toast -- */
 
@@ -372,8 +439,7 @@ export const CardHead = ({ icon, title, subtitle, aside, className = "" }) => (
 );
 
 const VARIANTS = {
-	primary:
-		"bg-emerald-500 hover:bg-emerald-400 text-white font-bold shadow-sm",
+	primary: "bg-emerald-500 hover:bg-emerald-400 text-white font-bold shadow-sm",
 	amber:
 		"bg-accentAmber hover:bg-amber-600 text-slate-950 font-bold shadow-amber-glow",
 	ghost:
