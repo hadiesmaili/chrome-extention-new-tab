@@ -169,6 +169,11 @@ export const defaultState = () => ({
 		notes: "",
 	},
 	stats: { pomodoroSessions: 0, focusMinutes: 0, lastSessionAt: null },
+	// The pomodoro timer survives a tab switch, which unmounts its component.
+	// Only the three facts a remount can't recompute are stored, never the
+	// per-tick countdown: `endsAt` is an absolute epoch so the remaining time is
+	// derived from the wall clock, and `left` holds the paused remainder.
+	timer: { mode: "focus", endsAt: null, left: null },
 	ollama: {
 		endpoint: DEFAULT_ENDPOINT,
 		model: "",
@@ -246,6 +251,7 @@ export function mergeState(incoming) {
 		}),
 		scratch: { ...base.scratch, ...incoming.scratch },
 		stats: { ...base.stats, ...incoming.stats },
+		timer: { ...base.timer, ...incoming.timer },
 		ollama: {
 			...base.ollama,
 			...incoming.ollama,

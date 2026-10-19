@@ -444,6 +444,7 @@ export function Select({
 }) {
 	const [open, setOpen] = useState(false);
 	const [activeIndex, setActiveIndex] = useState(-1);
+	const [rect, setRect] = useState(null);
 	const boxRef = useRef(null);
 	const listRef = useRef(null);
 	const typeahead = useRef({ text: "", at: 0 });
@@ -486,10 +487,46 @@ export function Select({
 	useEffect(() => {
 		if (!open) return;
 		const onDown = (event) => {
-			if (!boxRef.current?.contains(event.target)) setOpen(false);
+			if (
+				!boxRef.current?.contains(event.target) &&
+				!listRef.current?.contains(event.target)
+			)
+				setOpen(false);
 		};
 		window.addEventListener("mousedown", onDown);
 		return () => window.removeEventListener("mousedown", onDown);
+	}, [open]);
+
+	// The list is portalled to the body so an ancestor's `overflow-hidden` can't
+	// clip it and no sibling card can paint over it, whatever its z-index. That
+	// costs the automatic placement a positioned parent gave, so the trigger box
+	// is measured and the list is placed in viewport coordinates instead —
+	// flipped above the trigger when there isn't room below it.
+	useEffect(() => {
+		if (!open) return;
+		const place = () => {
+			const box = boxRef.current?.getBoundingClientRect();
+			if (!box) return;
+			const below = window.innerHeight - box.bottom - 8;
+			const height = Math.min(224, Math.max(below, box.top - 8));
+			const flip = below < Math.min(224, box.top - 8);
+			setRect({
+				left: box.left,
+				width: box.width,
+				top: flip ? undefined : box.bottom + 4,
+				bottom: flip ? window.innerHeight - box.top + 4 : undefined,
+				maxHeight: height,
+			});
+		};
+		place();
+		window.addEventListener("resize", place);
+		// `true` to catch scrolling in any ancestor, not only the window.
+		window.addEventListener("scroll", place, true);
+		return () => {
+			window.removeEventListener("resize", place);
+			window.removeEventListener("scroll", place, true);
+			setRect(null);
+		};
 	}, [open]);
 
 	// Keeps the highlighted row in view when navigating with the keyboard.
@@ -605,45 +642,56 @@ export function Select({
 				/>
 			</button>
 
-			{open && (
-				<div
-					ref={listRef}
-					id={`${id ?? name ?? "sel"}-list`}
-					role="listbox"
-					className="absolute z-50 mt-1 w-full max-h-56 overflow-y-auto glass-card rounded-xl shadow-bento p-1 fade-in"
-				>
-					{options.map((option, index) => {
-						const isSelected = index === selectedIndex;
-						const isActive = index === activeIndex;
-						return (
-							<button
-								key={option.value}
-								id={`${id ?? name ?? "sel"}-opt-${index}`}
-								type="button"
-								role="option"
-								aria-selected={isSelected}
-								disabled={option.disabled}
-								onClick={() => commit(index)}
-								onMouseEnter={() => setActiveIndex(index)}
-								className={`w-full text-right text-xs px-2.5 py-2 rounded-lg transition truncate disabled:opacity-40 ${
-									isSelected
-										? "bg-emerald-500 text-emerald-950 font-bold"
-										: isActive
-											? "bg-elevated text-fg"
-											: "text-fgBody hover:bg-elevated"
-								}`}
-							>
-								{option.label}
-							</button>
-						);
-					})}
-					{!options.length && (
-						<p className="text-[11px] text-fgSubtle text-center py-2">
-							گزینه‌ای نیست
-						</p>
-					)}
-				</div>
-			)}
+			{open &&
+				rect &&
+				createPortal(
+					<div
+						ref={listRef}
+						id={`${id ?? name ?? "sel"}-list`}
+						role="listbox"
+						onKeyDown={onKeyDown}
+						style={{
+							left: rect.left,
+							width: rect.width,
+							top: rect.top,
+							bottom: rect.bottom,
+							maxHeight: rect.maxHeight,
+						}}
+						className="fixed z-[200] overflow-y-auto glass-card rounded-xl shadow-bento p-1 fade-in"
+					>
+						{options.map((option, index) => {
+							const isSelected = index === selectedIndex;
+							const isActive = index === activeIndex;
+							return (
+								<button
+									key={option.value}
+									id={`${id ?? name ?? "sel"}-opt-${index}`}
+									type="button"
+									role="option"
+									aria-selected={isSelected}
+									disabled={option.disabled}
+									onClick={() => commit(index)}
+									onMouseEnter={() => setActiveIndex(index)}
+									className={`w-full text-right text-xs px-2.5 py-2 rounded-lg transition truncate disabled:opacity-40 ${
+										isSelected
+											? "bg-emerald-500 text-emerald-950 font-bold"
+											: isActive
+												? "bg-elevated text-fg"
+												: "text-fgBody hover:bg-elevated"
+									}`}
+								>
+									{option.label}
+								</button>
+							);
+						})}
+						{!options.length && (
+							<p className="text-[11px] text-fgSubtle text-center py-2">
+								گزینه‌ای نیست
+							</p>
+						)}
+					</div>,
+					document.body,
+				)}
 		</div>
 	);
 }

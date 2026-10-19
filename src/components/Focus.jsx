@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { notify } from "../lib/browser";
 import { mmss, toFa } from "../lib/datetime";
 import { useStore } from "../store";
@@ -45,21 +45,41 @@ function Pomodoro() {
 		}
 	}, [chooseTask, state.settings.focusTaskId, tasks]);
 
-	const [mode, setMode] = useState("focus");
-	const [left, setLeft] = useState(durations.focus * 60);
-	const [running, setRunning] = useState(false);
-	const deadline = useRef(null);
-
+	// Switching tabs unmounts this card, so the timer lives in the store rather
+	// than in local state: `endsAt` is an absolute epoch, which both survives the
+	// remount and keeps a throttled background tab accurate. Only `left` — the
+	// countdown itself — is local, recomputed from `endsAt` on every tick and on
+	// every remount, so a running timer never writes to storage four times a
+	// second.
+	const timer = state.timer;
+	const mode = timer.mode;
+	const running = timer.endsAt != null;
 	const total = (durations[mode] ?? 25) * 60;
 
-	// Reset whenever the configured length for the active mode changes.
+	const remaining = useCallback(
+		() =>
+			timer.endsAt != null
+				? Math.max(0, Math.round((timer.endsAt - Date.now()) / 1000))
+				: (timer.left ?? total),
+		[timer.endsAt, timer.left, total],
+	);
+
+	const [left, setLeft] = useState(remaining);
+
+	const setTimer = useCallback(
+		(next) =>
+			update((prev) => ({ ...prev, timer: { ...prev.timer, ...next } })),
+		[update],
+	);
+
+	// Re-sync on mount and whenever the stored timer changes: a remount, a mode
+	// switch, or a change to the configured length for the paused mode.
 	useEffect(() => {
-		if (!running) setLeft(total);
-	}, [total, running]);
+		setLeft(remaining());
+	}, [remaining]);
 
 	const finish = useCallback(() => {
-		setRunning(false);
-		deadline.current = null;
+		setTimer({ endsAt: null, left: 0 });
 		setLeft(0);
 		const isFocus = mode === "focus";
 		if (isFocus) {
@@ -83,42 +103,46 @@ function Pomodoro() {
 			: "استراحت تمام شد، برگرد به کد 💻";
 		toast(msg);
 		notify("DevTab", msg);
-	}, [mode, durations.focus, update, toast, activeTask, recordFocusSession]);
+	}, [
+		mode,
+		durations.focus,
+		update,
+		setTimer,
+		toast,
+		activeTask,
+		recordFocusSession,
+	]);
 
 	// Tick off a wall-clock deadline so a throttled background tab stays accurate.
 	useEffect(() => {
 		if (!running) return;
 		const id = setInterval(() => {
-			const remaining = Math.round((deadline.current - Date.now()) / 1000);
-			if (remaining <= 0) finish();
-			else setLeft(remaining);
+			const secondsLeft = Math.round((timer.endsAt - Date.now()) / 1000);
+			if (secondsLeft <= 0) finish();
+			else setLeft(secondsLeft);
 		}, 250);
 		return () => clearInterval(id);
-	}, [running, finish]);
+	}, [running, timer.endsAt, finish]);
 
 	const toggle = () => {
 		if (running) {
-			setRunning(false);
-			deadline.current = null;
+			// Freeze the countdown where it stands, so resuming picks it back up.
+			setTimer({ endsAt: null, left });
 		} else {
 			const start = left > 0 ? left : total;
 			setLeft(start);
-			deadline.current = Date.now() + start * 1000;
-			setRunning(true);
+			setTimer({ endsAt: Date.now() + start * 1000, left: start });
 		}
 	};
 
 	const reset = () => {
-		setRunning(false);
-		deadline.current = null;
 		setLeft(total);
+		setTimer({ endsAt: null, left: null });
 	};
 
 	const pick = (key) => {
-		setMode(key);
-		setRunning(false);
-		deadline.current = null;
 		setLeft((durations[key] ?? 25) * 60);
+		setTimer({ mode: key, endsAt: null, left: null });
 	};
 
 	const progress = total > 0 ? ((total - left) / total) * 100 : 0;
@@ -154,9 +178,9 @@ function Pomodoro() {
 							تایمر پومودورو — {current.label}
 						</span>
 					</div>
-					<span className="text-[10px] bg-amber-500/10 text-warn border border-amber-500/30  px-2 py-0.5 rounded-full">
+					{/* <span className="text-[10px] bg-amber-500/10 text-warn border border-amber-500/30  px-2 py-0.5 rounded-full">
 						{current.badge}
-					</span>
+					</span> */}
 				</div>
 
 				<div className="text-center py-2">
