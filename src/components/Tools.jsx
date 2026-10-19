@@ -212,7 +212,7 @@ function LoremTool() {
 								onClick={() => setLang(key)}
 								className={`px-2.5 py-1 rounded-lg transition ${
 									lang === key
-										? "bg-emerald-500 text-slate-950 font-bold"
+										? "bg-emerald-500 text-white font-bold"
 										: "text-fgMuted hover:text-fg"
 								}`}
 							>
@@ -455,7 +455,7 @@ function Transformer() {
 						onClick={() => setMode(m.key)}
 						className={`px-3 py-1.5 rounded-xl text-xs transition border ${
 							mode === m.key
-								? "bg-emerald-500 text-slate-950 font-bold border-emerald-500"
+								? "bg-emerald-500 text-white font-bold border-emerald-500"
 								: "bg-canvas text-fgBody border-borderDark hover:bg-elevated"
 						}`}
 					>
@@ -591,7 +591,7 @@ export default function Tools() {
 							title={`${item.label} — ${item.hint}`}
 							className={`flex items-center h-11 gap-1.5 px-3 sm:px-4 py-1.5 rounded-full transition whitespace-nowrap ${
 								on
-									? "bg-emerald-500 text-emerald-950 font-bold shadow-sm"
+									? "bg-emerald-500 text-white font-bold shadow-sm"
 									: "text-fgMuted hover:text-fg hover:bg-elevated"
 							}`}
 						>

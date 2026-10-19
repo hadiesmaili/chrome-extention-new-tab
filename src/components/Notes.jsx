@@ -280,7 +280,7 @@ function NoteCard({
 				<span
 					className={`absolute top-2 left-2 w-5 h-5 rounded-md border flex items-center justify-center ${
 						selected
-							? "bg-emerald-500 border-emerald-500 text-emerald-950"
+							? "bg-emerald-500 border-emerald-500 text-white"
 							: "bg-canvas/70 border-borderDark"
 					}`}
 				>
@@ -320,7 +320,7 @@ function NoteCard({
 								aria-pressed={item.done}
 								className={`mt-0.5 w-3.5 h-3.5 shrink-0 rounded border flex items-center justify-center transition ${
 									item.done
-										? "bg-emerald-500 border-emerald-500 text-emerald-950"
+										? "bg-emerald-500 border-emerald-500 text-white"
 										: "border-borderDark hover:border-emerald-500"
 								}`}
 							>
@@ -1165,7 +1165,7 @@ export default function Notes() {
 								}}
 								className={`px-3 py-1.5 rounded-full text-[11px] transition ${
 									shelf === s.key
-										? "bg-emerald-500 text-emerald-950 font-bold"
+										? "bg-emerald-500 text-white font-bold"
 										: "text-fgMuted hover:text-fg"
 								}`}
 							>

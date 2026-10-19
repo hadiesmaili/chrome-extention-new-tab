@@ -96,7 +96,7 @@ const Segmented = ({ options, value, onChange, className = "" }) => (
 				aria-pressed={value === o.key}
 				className={`px-2.5 py-1.5 rounded-[0.6rem] transition whitespace-nowrap ${
 					value === o.key
-						? "bg-emerald-500 text-emerald-950 font-bold"
+						? "bg-emerald-500 text-white font-bold"
 						: "text-fgMuted hover:text-fg"
 				}`}
 			>

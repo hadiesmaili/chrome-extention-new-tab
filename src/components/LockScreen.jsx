@@ -68,7 +68,9 @@ export default function LockScreen({ settings, onUnlock }) {
 	const lat = weatherCoords?.lat;
 	const lon = weatherCoords?.lon;
 	useEffect(() => {
-		if (!showWeather) return setWeather(null);
+		// Cleared up front so a stale city's reading never outlives a change.
+		setWeather(null);
+		if (!showWeather) return;
 		const controller = new AbortController();
 		fetchWeather({ name: weatherCity, lat, lon }, { signal: controller.signal })
 			.then(setWeather)

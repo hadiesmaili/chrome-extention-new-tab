@@ -612,7 +612,7 @@ function InstalmentRow({
 				onClick={() => onToggle(row.id)}
 				className={`w-5 h-5 shrink-0 rounded-md border flex items-center justify-center transition ${
 					row.paid
-						? "bg-emerald-500 border-emerald-500 text-emerald-950"
+						? "bg-emerald-500 border-emerald-500 text-white"
 						: "border-borderDark hover:border-emerald-500"
 				}`}
 				aria-label={row.paid ? "برگرداندن به پرداخت‌نشده" : "پرداخت شد"}
@@ -1142,7 +1142,7 @@ function TableView({ rows, currency, fa, onToggle, onEditRow }) {
 									onClick={() => onToggle(row.id)}
 									className={`w-5 h-5 rounded-md border flex items-center justify-center transition ${
 										row.paid
-											? "bg-emerald-500 border-emerald-500 text-emerald-950"
+											? "bg-emerald-500 border-emerald-500 text-white"
 											: "border-borderDark hover:border-emerald-500"
 									}`}
 									aria-label={row.paid ? "برگرداندن" : "پرداخت شد"}
@@ -1414,7 +1414,7 @@ export default function Schedules() {
 								aria-current={view === item.id ? "true" : undefined}
 								className={`px-3 py-1.5 rounded-full transition ${
 									view === item.id
-										? "bg-emerald-500 text-emerald-950 font-bold"
+										? "bg-emerald-500 text-white font-bold"
 										: "text-fgMuted hover:text-fg"
 								}`}
 							>

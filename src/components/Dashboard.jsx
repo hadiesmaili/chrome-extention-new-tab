@@ -48,12 +48,14 @@ const num = (v, fa) => (fa ? toFa(v) : String(v));
  */
 function HeroWeather({ now }) {
 	const { state } = useStore();
+	const { faDigits } = state.settings;
+	// The weather settings live under `lockScreen`: the hero strip and the
+	// lock-screen chip are the same reading, so they share one source.
 	const {
 		showWeather = true,
 		weatherCity = "",
 		weatherCoords = null,
-		faDigits,
-	} = state.settings;
+	} = state.settings.lockScreen ?? {};
 	const [weather, setWeather] = useState(null);
 
 	// Depended on as primitives: `weatherCoords` is a fresh object on each
@@ -61,7 +63,10 @@ function HeroWeather({ now }) {
 	const lat = weatherCoords?.lat;
 	const lon = weatherCoords?.lon;
 	useEffect(() => {
-		if (!showWeather) return setWeather(null);
+		// Cleared up front: the chip must never keep showing the previous city's
+		// reading while the new one loads, or if the new lookup fails.
+		setWeather(null);
+		if (!showWeather) return;
 		const controller = new AbortController();
 		fetchWeather({ name: weatherCity, lat, lon }, { signal: controller.signal })
 			.then(setWeather)

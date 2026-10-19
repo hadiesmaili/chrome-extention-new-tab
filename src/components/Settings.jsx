@@ -702,7 +702,7 @@ function LockScreenSettings({ settings, setSettings }) {
 								style={{ background: preset.css }}
 							>
 								{on && (
-									<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-emerald-500 text-emerald-950 flex items-center justify-center">
+									<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
 										<Icons.check className="w-3 h-3" />
 									</span>
 								)}
@@ -1357,7 +1357,7 @@ export default function Settings() {
 								on
 									? item.danger
 										? "bg-rose-500 text-white font-bold shadow-sm"
-										: "bg-emerald-500 text-emerald-950 font-bold shadow-sm"
+										: "bg-emerald-500 text-white font-bold shadow-sm"
 									: `${item.danger ? "text-dangerSoft" : "text-fgMuted"} hover:text-fg hover:bg-elevated`
 							}`}
 						>

@@ -228,7 +228,7 @@ function Shell() {
 									{/* <kbd
                   className={`hidden xl:inline-block  text-[9px] px-1 rounded ${
                     on
-                      ? "bg-emerald-900/30 text-emerald-950"
+                      ? "bg-emerald-900/30 text-white"
                       : "bg-canvas text-fgMuted"
                   }`}
                 >

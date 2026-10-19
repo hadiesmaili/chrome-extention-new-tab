@@ -373,7 +373,7 @@ export const CardHead = ({ icon, title, subtitle, aside, className = "" }) => (
 
 const VARIANTS = {
 	primary:
-		"bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shadow-sm",
+		"bg-emerald-500 hover:bg-emerald-400 text-white font-bold shadow-sm",
 	amber:
 		"bg-accentAmber hover:bg-amber-600 text-slate-950 font-bold shadow-amber-glow",
 	ghost:
@@ -674,7 +674,7 @@ export function Select({
 									onMouseEnter={() => setActiveIndex(index)}
 									className={`w-full text-right text-xs px-2.5 py-2 rounded-lg transition truncate disabled:opacity-40 ${
 										isSelected
-											? "bg-emerald-500 text-emerald-950 font-bold"
+											? "bg-emerald-500 text-white font-bold"
 											: isActive
 												? "bg-elevated text-fg"
 												: "text-fgBody hover:bg-elevated"
@@ -1023,7 +1023,7 @@ export function JalaliDatePicker({
 									}}
 									className={`h-8 rounded-lg text-[11px] transition ${
 										isSelected
-											? "bg-emerald-500 text-emerald-950 font-bold"
+											? "bg-emerald-500 text-white font-bold"
 											: cell.inMonth
 												? "text-fgBody hover:bg-elevated"
 												: "text-fgSubtle/60 hover:bg-elevated/60"
