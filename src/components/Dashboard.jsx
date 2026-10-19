@@ -568,7 +568,7 @@ export default function Dashboard({ onNavigate }) {
 				<TodayCard onGoFocus={() => onNavigate("focus")} />
 			</div>
 			<DueCard onGoSchedules={() => onNavigate("schedules")} />
-			<PortsCard />
+			{/* <PortsCard /> */}
 		</div>
 	);
 }

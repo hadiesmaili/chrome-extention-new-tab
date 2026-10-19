@@ -3,7 +3,6 @@ import { ChatProvider } from "./chat";
 import Bookmarks from "./components/Bookmarks";
 import Dashboard from "./components/Dashboard";
 import Focus from "./components/Focus";
-import LocalAI from "./components/LocalAI";
 import LockScreen from "./components/LockScreen";
 import Schedules from "./components/Schedules";
 import Settings from "./components/Settings";
@@ -58,13 +57,13 @@ const TABS = [
 		icon: Icons.bookmark,
 		Panel: Bookmarks,
 	},
-	{
-		id: "localai",
-		label: "هوش لوکال",
-		key: "6",
-		icon: Icons.spark,
-		Panel: LocalAI,
-	},
+	// {
+	// 	id: "localai",
+	// 	label: "هوش لوکال",
+	// 	key: "6",
+	// 	icon: Icons.spark,
+	// 	Panel: LocalAI,
+	// },
 	{
 		id: "settings",
 		label: "تنظیمات",
