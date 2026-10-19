@@ -205,7 +205,7 @@ function Shell() {
 									aria-current={on ? "page" : undefined}
 									className={`relative flex items-center h-11 gap-1.5 px-3 sm:px-4 py-1.5 rounded-full transition whitespace-nowrap ${
 										on
-											? "bg-emerald-500 text-emerald-950 font-bold shadow-sm"
+											? "bg-emerald-500 text-white font-bold shadow-sm"
 											: "text-fgMuted hover:text-fg hover:bg-elevated"
 									}`}
 								>
