@@ -188,6 +188,91 @@
 		inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
 }
 
+/* Borderless — the no-divider experiment. `--c-border` is fully transparent,
+   so all 120-odd `border-borderDark` edges vanish at once and surfaces have to
+   separate themselves by contrast alone. The surface ramp is therefore pulled
+   wider apart than Obsidian's: with no outline to mark where a card ends, the
+   step between canvas, card and elevated is the only thing left doing that job.
+   Shadow is kept, and the inset top highlight raised, to carry the edge that
+   the border used to.
+
+   The token must stay three plain channels: it is consumed as
+   `rgb(var(--c-border) / <alpha>)`, so baking an alpha in here (`0 0 0 / 0`)
+   produces `rgb(0 0 0 / 0 / .4)` — invalid, dropped, and the border then falls
+   back to `currentColor`, i.e. brighter rather than gone. Matching the canvas
+   channels keeps every alpha tint of it invisible and the syntax valid. */
+:root[data-theme="borderless"] {
+	--c-canvas: 15 18 22;
+	--c-surface: 25 30 37;
+	--c-card: 33 40 50;
+	--c-elevated: 45 54 66;
+	--c-border: 15 18 22;
+
+	--c-fg: 255 255 255;
+	--c-fg-body: 226 232 240;
+	--c-fg-muted: 148 163 184;
+	--c-fg-subtle: 100 116 139;
+
+	--a-brand: 52 211 153;
+	--a-brand-soft: 110 231 183;
+	--a-warn: 251 191 36;
+	--a-warn-soft: 252 211 77;
+	--a-danger: 251 113 133;
+	--a-danger-soft: 253 164 175;
+	--a-info: 34 211 238;
+	--a-info-soft: 103 232 249;
+	--a-blue: 96 165 250;
+	--a-blue-soft: 147 197 253;
+	--a-insight: 192 132 252;
+	--a-insight-soft: 216 180 254;
+
+	--shadow-bento:
+		0 24px 48px -16px rgba(0, 0, 0, 0.55),
+		inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Indigo Night — Borderless on a cool violet-blue ramp, with the divider
+   brought back at the faintest level that still registers. Same wide surface
+   steps and same lifted shadow as Borderless, because contrast is still doing
+   most of the separating; the border only has to hint at an edge, not draw it.
+
+   `--c-border` is picked to sit a hair *above* every surface it edges rather
+   than below any of them — 1.14:1 on card, 1.06:1 on elevated — so the seam
+   reads as a faint lift instead of a groove, and fades to nothing in the
+   `/40`–`/60` tints used around the app. Matching the canvas exactly is
+   Borderless; going much past these channels turns it back into a normal
+   outlined theme. It must stay three plain channels; see the Borderless note
+   on why a baked-in alpha breaks it. */
+:root[data-theme="indigo-night"] {
+	--c-canvas: 19 20 33;
+	--c-surface: 27 29 46;
+	--c-card: 35 38 60;
+	--c-elevated: 47 51 78;
+	--c-border: 44 47 72;
+
+	--c-fg: 255 255 255;
+	--c-fg-body: 224 226 242;
+	--c-fg-muted: 158 162 192;
+	--c-fg-subtle: 114 119 150;
+
+	--a-brand: 129 140 248;
+	--a-brand-soft: 165 180 252;
+	--a-warn: 251 191 36;
+	--a-warn-soft: 252 211 77;
+	--a-danger: 251 113 133;
+	--a-danger-soft: 253 164 175;
+	--a-info: 56 189 248;
+	--a-info-soft: 125 211 252;
+	--a-blue: 96 165 250;
+	--a-blue-soft: 147 197 253;
+	--a-insight: 217 139 250;
+	--a-insight-soft: 232 180 254;
+
+	--shadow-bento:
+		0 24px 48px -16px rgba(5, 6, 20, 0.6),
+		inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+}
+
 /* Drives the browser's own rendering: <select> popups, checkbox chrome and the
    default scrollbar. Without it a light theme gets dark native dropdowns. */
 :root {

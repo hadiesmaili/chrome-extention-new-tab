@@ -85,6 +85,18 @@ const THEMES = [
 		mode: "تیره",
 		swatch: ["#000000", "#0e1114", "#34d399"],
 	},
+	{
+		key: "borderless",
+		label: "Borderless",
+		mode: "تیره بی‌بردر",
+		swatch: ["#0f1216", "#212832", "#34d399"],
+	},
+	{
+		key: "indigo-night",
+		label: "Indigo Night",
+		mode: "تیره بردر محو",
+		swatch: ["#131421", "#23263c", "#818cf8"],
+	},
 ];
 
 const OPTIONAL = [
