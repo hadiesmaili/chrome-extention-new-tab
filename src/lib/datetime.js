@@ -59,6 +59,30 @@ export function relativeFa(timestamp) {
 	return `${toFa(Math.floor(diff / 3600))} ساعت پیش`;
 }
 
+/** Full Saturday-first weekday names, for the lock-screen card. */
+const WEEKDAYS_FA = [
+	"یکشنبه",
+	"دوشنبه",
+	"سه‌شنبه",
+	"چهارشنبه",
+	"پنجشنبه",
+	"جمعه",
+	"شنبه",
+];
+
+export const weekdayFa = (date = new Date()) => WEEKDAYS_FA[date.getDay()];
+
+/* The four Iranian seasons, each three Jalali months long and in calendar
+   order from فروردین. Derived from the month number, so no date arithmetic is
+   needed and the boundary always falls exactly on the 1st. */
+const SEASONS_FA = ["بهار", "تابستان", "پاییز", "زمستان"];
+
+/** Season name for a Jalali month number (1-12). */
+export function jalaliSeason(month) {
+	const index = Math.floor((Number(month) - 1) / 3);
+	return SEASONS_FA[index] ?? SEASONS_FA[0];
+}
+
 export function greetingFa(date = new Date()) {
 	const h = date.getHours();
 	if (h < 5) return "شب‌بخیر";

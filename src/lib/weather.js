@@ -1,0 +1,192 @@
+/* Lock-screen weather, from Open-Meteo. The service needs no API key and no
+   account, so nothing secret lives here; the only thing sent out is the city
+   name the user typed in settings, and then its coordinates.
+
+   Results are cached in localStorage for CACHE_MS, because a new tab mounts
+   this screen often and the weather does not change by the minute. */
+
+const GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search";
+const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
+const CACHE_KEY = "devtab.weather.v1";
+const CACHE_MS = 30 * 60 * 1000;
+
+export const DEFAULT_CITY = "تهران";
+
+/* The main Iranian cities, with coordinates baked in so picking one from the
+   list skips the geocoding request entirely — only the forecast call goes
+   out. Province capitals plus the larger metros, ordered by population. */
+export const CITIES = [
+	{ name: "تهران", lat: 35.6892, lon: 51.389 },
+	{ name: "مشهد", lat: 36.2605, lon: 59.6168 },
+	{ name: "اصفهان", lat: 32.6539, lon: 51.666 },
+	{ name: "کرج", lat: 35.8355, lon: 50.9915 },
+	{ name: "شیراز", lat: 29.5918, lon: 52.5837 },
+	{ name: "تبریز", lat: 38.0962, lon: 46.2738 },
+	{ name: "قم", lat: 34.6416, lon: 50.8746 },
+	{ name: "اهواز", lat: 31.3183, lon: 48.6706 },
+	{ name: "کرمانشاه", lat: 34.3142, lon: 47.065 },
+	{ name: "ارومیه", lat: 37.5527, lon: 45.0761 },
+	{ name: "رشت", lat: 37.2808, lon: 49.5832 },
+	{ name: "زاهدان", lat: 29.4963, lon: 60.8629 },
+	{ name: "همدان", lat: 34.7992, lon: 48.5146 },
+	{ name: "کرمان", lat: 30.2839, lon: 57.0834 },
+	{ name: "یزد", lat: 31.8974, lon: 54.3569 },
+	{ name: "اردبیل", lat: 38.2498, lon: 48.2933 },
+	{ name: "بندرعباس", lat: 27.1865, lon: 56.2808 },
+	{ name: "اراک", lat: 34.0917, lon: 49.6892 },
+	{ name: "زنجان", lat: 36.6736, lon: 48.4787 },
+	{ name: "ساری", lat: 36.5633, lon: 53.0601 },
+	{ name: "قزوین", lat: 36.2688, lon: 50.0041 },
+	{ name: "خرم‌آباد", lat: 33.4878, lon: 48.3558 },
+	{ name: "گرگان", lat: 36.8427, lon: 54.4436 },
+	{ name: "سنندج", lat: 35.3119, lon: 46.9862 },
+	{ name: "بیرجند", lat: 32.8663, lon: 59.2211 },
+	{ name: "بوشهر", lat: 28.9234, lon: 50.8203 },
+	{ name: "بجنورد", lat: 37.4747, lon: 57.329 },
+	{ name: "ایلام", lat: 33.6374, lon: 46.4227 },
+	{ name: "شهرکرد", lat: 32.3256, lon: 50.8644 },
+	{ name: "یاسوج", lat: 30.6682, lon: 51.588 },
+	{ name: "سمنان", lat: 35.5769, lon: 53.3954 },
+	{ name: "کیش", lat: 26.5578, lon: 53.9809 },
+];
+
+/* WMO weather codes, grouped to the handful of conditions worth naming in a
+   one-line chip. `icon` picks the glyph the lock screen draws. */
+const WMO = [
+	{ codes: [0], label: "آفتابی", icon: "sun" },
+	{ codes: [1, 2], label: "کمی ابری", icon: "cloudSun" },
+	{ codes: [3], label: "ابری", icon: "cloud" },
+	{ codes: [45, 48], label: "مه", icon: "fog" },
+	{ codes: [51, 53, 55, 56, 57], label: "نم‌نم باران", icon: "drizzle" },
+	{ codes: [61, 63, 65, 66, 67, 80, 81, 82], label: "بارانی", icon: "rain" },
+	{ codes: [71, 73, 75, 77, 85, 86], label: "برفی", icon: "snow" },
+	{ codes: [95, 96, 99], label: "رعدوبرق", icon: "storm" },
+];
+
+export function describeWeather(code) {
+	const match = WMO.find((entry) => entry.codes.includes(code));
+	return match ?? { label: "نامشخص", icon: "cloud" };
+}
+
+const readCache = (city) => {
+	try {
+		const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+		if (!cached || cached.city !== city) return null;
+		if (Date.now() - cached.fetchedAt > CACHE_MS) return null;
+		return cached;
+	} catch {
+		return null;
+	}
+};
+
+const writeCache = (value) => {
+	try {
+		localStorage.setItem(CACHE_KEY, JSON.stringify(value));
+	} catch {
+		/* A full or blocked storage only costs us the cache, not the feature. */
+	}
+};
+
+async function getJson(url, signal) {
+	const response = await fetch(url, { signal });
+	if (!response.ok) throw new Error(`Open-Meteo responded ${response.status}`);
+	return response.json();
+}
+
+/** The nearest city in CITIES, used to name a coordinate pair from the
+    browser's geolocation. Flat-earth distance is plenty at this scale. */
+export function nearestCity(lat, lon) {
+	let best = CITIES[0];
+	let bestDistance = Number.POSITIVE_INFINITY;
+	for (const city of CITIES) {
+		const dLat = city.lat - lat;
+		// Longitude degrees narrow towards the poles; without this, cities due
+		// east would look closer than they are.
+		const dLon = (city.lon - lon) * Math.cos((lat * Math.PI) / 180);
+		const distance = dLat * dLat + dLon * dLon;
+		if (distance < bestDistance) {
+			bestDistance = distance;
+			best = city;
+		}
+	}
+	return best;
+}
+
+/**
+ * The device's coordinates, named with the nearest city in CITIES.
+ *
+ * Prompts for the browser's location permission, so call it from a user
+ * gesture. Resolves to `{ name, lat, lon }`.
+ */
+export function locateCity({ timeout = 10000 } = {}) {
+	return new Promise((resolve, reject) => {
+		if (!navigator.geolocation)
+			return reject(new Error("Geolocation is unavailable"));
+		navigator.geolocation.getCurrentPosition(
+			({ coords }) => {
+				const near = nearestCity(coords.latitude, coords.longitude);
+				// The user's own coordinates are kept, not the city's: the name is
+				// only a label, and the forecast should be for where they are.
+				resolve({
+					name: near.name,
+					lat: coords.latitude,
+					lon: coords.longitude,
+				});
+			},
+			reject,
+			{ timeout, maximumAge: 10 * 60 * 1000 },
+		);
+	});
+}
+
+/**
+ * Current temperature and condition for a place.
+ *
+ * `place` is either a city name or a `{ name, lat, lon }` object; with
+ * coordinates the geocoding request is skipped. Returns
+ * `{ city, temperature, code, label, icon, fetchedAt }`, served from the cache
+ * when it is fresh. Throws when the city cannot be found.
+ */
+export async function fetchWeather(place = DEFAULT_CITY, { signal } = {}) {
+	const input = typeof place === "string" ? { name: place } : (place ?? {});
+	const name = String(input.name ?? "").trim() || DEFAULT_CITY;
+	const cached = readCache(name);
+	if (cached) return cached;
+
+	let { lat, lon } = input;
+	if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+		const preset = CITIES.find((city) => city.name === name);
+		if (preset) {
+			lat = preset.lat;
+			lon = preset.lon;
+		} else {
+			const geo = await getJson(
+				`${GEOCODE_URL}?name=${encodeURIComponent(name)}&count=1&language=fa&format=json`,
+				signal,
+			);
+			const found = geo.results?.[0];
+			if (!found) throw new Error(`No coordinates for "${name}"`);
+			lat = found.latitude;
+			lon = found.longitude;
+		}
+	}
+
+	const forecast = await getJson(
+		`${FORECAST_URL}?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`,
+		signal,
+	);
+	const current = forecast.current;
+	if (!current) throw new Error("Open-Meteo returned no current conditions");
+
+	const described = describeWeather(current.weather_code);
+	const result = {
+		city: name,
+		temperature: Math.round(current.temperature_2m),
+		code: current.weather_code,
+		label: described.label,
+		icon: described.icon,
+		fetchedAt: Date.now(),
+	};
+	writeCache(result);
+	return result;
+}

@@ -23,6 +23,7 @@ import { CURRENCIES } from "../lib/schedules";
 import { storageBytes } from "../lib/storage";
 import { fromLegacyTasks } from "../lib/tasks";
 import { WALLPAPER_PRESETS, wallpaperCss } from "../lib/wallpapers";
+import { CITIES, DEFAULT_CITY, locateCity } from "../lib/weather";
 import { useSchedules } from "../schedules";
 import { defaultState, useStore } from "../store";
 import { useTasks } from "../tasks";
@@ -507,6 +508,25 @@ function LockScreenSettings({ settings, setSettings }) {
 			lockScreen: { ...settings, [key]: Number(value) },
 		});
 
+	/* The coordinates are stored alongside the city name and sent to Open-Meteo
+	   with the forecast request; they are not kept anywhere else. */
+	const useMyLocation = async () => {
+		try {
+			const place = await locateCity();
+			setSettings({
+				lockScreen: {
+					...settings,
+					weatherCity: place.name,
+					weatherCoords: { lat: place.lat, lon: place.lon },
+				},
+			});
+			toast(`موقعیت شما: ${place.name}`);
+		} catch (error) {
+			console.error("Unable to read the device location", error);
+			toast("دسترسی به موقعیت مکانی ممکن نشد", "error");
+		}
+	};
+
 	const chooseWallpaper = async (event) => {
 		const file = event.target.files?.[0];
 		event.target.value = "";
@@ -714,6 +734,63 @@ function LockScreenSettings({ settings, setSettings }) {
 					/>
 				))}
 			</div>
+			{/* The one part of the app that talks to the network, so the trade-off
+			    is spelled out next to the switch that enables it. */}
+			<div className="rounded-2xl bg-elevated/60 border border-borderDark/70 px-4 py-4 space-y-3">
+				<Switch
+					label="نمایش آب‌وهوا"
+					checked={settings.showWeather !== false}
+					onChange={(checked) =>
+						setSettings({
+							lockScreen: { ...settings, showWeather: checked },
+						})
+					}
+				/>
+				<p className="text-[10px] text-fgSubtle leading-relaxed">
+					برای گرفتن آب‌وهوا، مختصات شهر انتخابی شما به سرویس Open-Meteo فرستاده
+					می‌شود. این تنها بخشی از برنامه است که به اینترنت وصل می‌شود؛ با
+					خاموش‌کردن این گزینه هیچ درخواستی ارسال نمی‌شود. دکمهٔ «موقعیت من» مختصات
+					دقیق دستگاه شما را جایگزین مختصات شهر می‌کند.
+				</p>
+				{settings.showWeather !== false && (
+					<Field label="شهر">
+						<div className="flex items-center gap-2">
+							<Select
+								className="flex-1"
+								value={settings.weatherCity ?? DEFAULT_CITY}
+								onChange={(event) =>
+									setSettings({
+										lockScreen: {
+											...settings,
+											weatherCity: event.target.value,
+											// The preset carries its own coordinates, so any pair
+											// left over from a location lookup has to go.
+											weatherCoords: null,
+										},
+									})
+								}
+							>
+								{/* A city restored from a backup, or found by location, may not
+								    be one of the presets — it is listed so the Select has
+								    something to show rather than silently reading as Tehran. */}
+								{!CITIES.some((c) => c.name === settings.weatherCity) &&
+									settings.weatherCity && (
+										<option value={settings.weatherCity}>
+											{settings.weatherCity}
+										</option>
+									)}
+								{CITIES.map((city) => (
+									<option key={city.name} value={city.name}>
+										{city.name}
+									</option>
+								))}
+							</Select>
+							<Button onClick={useMyLocation}>موقعیت من</Button>
+						</div>
+					</Field>
+				)}
+			</div>
+
 			<p className="text-[10px] text-fgSubtle">
 				تصویر در IndexedDB همین مرورگر نگه‌داری می‌شود و داخل فایل پشتیبان تنظیمات
 				قرار نمی‌گیرد.

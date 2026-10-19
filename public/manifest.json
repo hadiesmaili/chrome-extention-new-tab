@@ -3,7 +3,7 @@
 	"name": "DevTab — داشبورد بنتو توسعه‌دهنده",
 	"short_name": "DevTab",
 	"version": "2.4.0",
-	"description": "تب جدید بنتو برای توسعه‌دهندگان: پومودورو، تسک، پایش پورت‌های لوکال، جعبه‌ابزار JSON/UUID/Base64 و نشانک‌ها — کاملاً آفلاین.",
+	"description": "تب جدید بنتو برای توسعه‌دهندگان: پومودورو، تسک، پایش پورت‌های لوکال، جعبه‌ابزار JSON/UUID/Base64 و نشانک‌ها — آفلاین، به‌جز آب‌وهوای اختیاری صفحهٔ قفل.",
 	"chrome_url_overrides": {
 		"newtab": "index.html"
 	},
@@ -23,7 +23,11 @@
 		"48": "icons/icon-48.png",
 		"128": "icons/icon-128.png"
 	},
-	"permissions": ["storage", "favicon"],
+	"permissions": ["storage", "favicon", "geolocation"],
+	"host_permissions": [
+		"https://api.open-meteo.com/*",
+		"https://geocoding-api.open-meteo.com/*"
+	],
 	"optional_permissions": [
 		"tabs",
 		"bookmarks",

@@ -10,6 +10,7 @@ import { DEFAULT_ENDPOINT, DEFAULT_SYSTEM_PROMPT } from "./lib/ollama";
 import { loadState, saveState } from "./lib/storage";
 import { nanoId } from "./lib/tools";
 import { DEFAULT_WALLPAPER, isWallpaperPreset } from "./lib/wallpapers";
+import { DEFAULT_CITY } from "./lib/weather";
 
 /** Keeps the persisted transcript from growing without bound. */
 export const MAX_HISTORY = 80;
@@ -39,6 +40,12 @@ export const defaultState = () => ({
 		dueAlertDefault: { days: 3, hour: 10, minute: 0 },
 		lockScreen: {
 			wallpaper: DEFAULT_WALLPAPER,
+			// The weather chip on the clock card. Turning it off stops the
+			// network call too. `weatherCoords` is set when the city came from
+			// the browser's location, and lets lib/weather.js skip geocoding.
+			showWeather: true,
+			weatherCity: DEFAULT_CITY,
+			weatherCoords: null,
 			wallpaperOpacity: 100,
 			wallpaperBlur: 0,
 			glassOpacity: 18,
@@ -178,6 +185,16 @@ const normalizeLockScreenSettings = (value, defaults) => {
 	clamp("glassBlur", 0, 40);
 	if (!isWallpaperPreset(settings.wallpaper))
 		settings.wallpaper = defaults.wallpaper;
+	settings.showWeather = settings.showWeather !== false;
+	settings.weatherCity =
+		typeof settings.weatherCity === "string" && settings.weatherCity.trim()
+			? settings.weatherCity.trim()
+			: defaults.weatherCity;
+	// Half a coordinate pair is worse than none: it would send the forecast
+	// request to a garbage location rather than falling back to the city name.
+	const { lat, lon } = settings.weatherCoords ?? {};
+	settings.weatherCoords =
+		Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
 	return settings;
 };
 
