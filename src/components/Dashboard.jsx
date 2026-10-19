@@ -13,9 +13,12 @@ import {
 	relativeFa,
 	timeZoneLabel,
 	toFa,
+	weekdayFa,
 } from "../lib/datetime";
+import { JALALI_MONTHS, toJalali } from "../lib/jalali";
 import { dueLabelFa, formatAmount } from "../lib/schedules";
 import { nanoId } from "../lib/tools";
+import { fetchWeather } from "../lib/weather";
 import { useSchedules } from "../schedules";
 import { useStore } from "../store";
 import { useTasks } from "../tasks";
@@ -31,12 +34,71 @@ import {
 	Select,
 	useToast,
 } from "./ui";
+import WeatherGlyph from "./WeatherGlyph";
 
 const num = (v, fa) => (fa ? toFa(v) : String(v));
 
+/* ---------------------------------------------------------- hero weather -- */
+
+/**
+ * The minimal weather strip at the foot of the hero: condition glyph, degrees,
+ * label, city and the Jalali weekday + date. Decoration only — a failed lookup
+ * renders nothing rather than putting an error next to the clock, and the
+ * settings switch that hides the lock-screen chip hides this too.
+ */
+function HeroWeather({ now }) {
+	const { state } = useStore();
+	const {
+		showWeather = true,
+		weatherCity = "",
+		weatherCoords = null,
+		faDigits,
+	} = state.settings;
+	const [weather, setWeather] = useState(null);
+
+	// Depended on as primitives: `weatherCoords` is a fresh object on each
+	// store update and would re-fire the effect forever.
+	const lat = weatherCoords?.lat;
+	const lon = weatherCoords?.lon;
+	useEffect(() => {
+		if (!showWeather) return setWeather(null);
+		const controller = new AbortController();
+		fetchWeather({ name: weatherCity, lat, lon }, { signal: controller.signal })
+			.then(setWeather)
+			.catch((error) => {
+				if (error.name !== "AbortError")
+					console.error("Unable to load the dashboard weather", error);
+			});
+		return () => controller.abort();
+	}, [showWeather, weatherCity, lat, lon]);
+
+	const jalali = toJalali(now);
+
+	if (!showWeather || !weather) return null;
+
+	return (
+		<div className="flex items-center flex-wrap gap-x-3 gap-y-1.5 pt-4 border-t border-borderDark/50 mt-4 relative z-10">
+			<span className="flex items-center gap-2 text-fgBody">
+				<WeatherGlyph icon={weather.icon} className="w-6 h-6 text-brandSoft" />
+				<span className="text-2xl font-black tabular-nums">
+					{num(weather.temperature, faDigits)}°
+				</span>
+			</span>
+			<span className="text-xs text-fgMuted">{weather.label}</span>
+			<span className="w-1 h-1 rounded-full bg-borderDark" />
+			<span className="text-xs text-fgMuted">{weather.city}</span>
+			<span className="w-1 h-1 rounded-full bg-borderDark" />
+			<span className="text-xs text-fgSubtle">
+				{weekdayFa(now)} {num(jalali.day, faDigits)}{" "}
+				{JALALI_MONTHS[jalali.month - 1]} {num(jalali.year, faDigits)}
+			</span>
+		</div>
+	);
+}
+
 /* ------------------------------------------------------------- hero card -- */
 
-function HeroCard({ onGoTools, onGoBookmarks }) {
+function HeroCard() {
 	const { state } = useStore();
 	const [now, setNow] = useState(() => new Date());
 
@@ -74,22 +136,7 @@ function HeroCard({ onGoTools, onGoBookmarks }) {
 				</p>
 			</div>
 
-			<div className="flex items-center flex-wrap gap-2.5 pt-4 border-t border-borderDark/50 mt-4 relative z-10">
-				<Button
-					variant="amber"
-					className="px-4 py-2 rounded-full text-xs"
-					onClick={onGoTools}
-				>
-					<span>ورود به ابزارهای فوری</span>
-					<Icons.arrow className="w-4 h-4 " />
-				</Button>
-				<Button
-					className="px-3.5 py-2 rounded-full text-xs"
-					onClick={onGoBookmarks}
-				>
-					مشاهده تب‌ها و بوکمارک‌ها
-				</Button>
-			</div>
+			<HeroWeather now={now} />
 		</Card>
 	);
 }
@@ -570,10 +617,7 @@ export default function Dashboard({ onNavigate }) {
 			<div className="grid grid-cols-1 lg:grid-cols-4 gap-4 fade-in items-stretch">
 				<TodayCard onGoFocus={() => onNavigate("focus")} />
 				<div className="lg:col-span-2 flex">
-					<HeroCard
-						onGoTools={() => onNavigate("tools")}
-						onGoBookmarks={() => onNavigate("bookmarks")}
-					/>
+					<HeroCard />
 				</div>
 				<DueCard onGoSchedules={() => onNavigate("schedules")} />
 			</div>
