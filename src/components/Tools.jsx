@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toFa } from "../lib/datetime";
 import {
 	copyToClipboard,
@@ -21,6 +21,91 @@ const num = (v, fa) => (fa ? toFa(v) : String(v));
 
 /* ------------------------------------------------------------ JSON tool -- */
 
+const parseJson = (src) => {
+	if (!src.trim()) return { ok: null };
+	try {
+		return { ok: true, value: JSON.parse(src) };
+	} catch (err) {
+		return { ok: false, error: err.message };
+	}
+};
+
+/** Scroll-synced gutter + textarea. Line numbers sit in a fixed-width column. */
+function JsonEditor({
+	value,
+	onChange,
+	showLines,
+	fa,
+	placeholder,
+	className = "",
+}) {
+	const gutterRef = useRef(null);
+	const lineCount = useMemo(() => value.split("\n").length, [value]);
+	const digits = String(lineCount).length;
+
+	const syncScroll = (e) => {
+		if (gutterRef.current) gutterRef.current.scrollTop = e.target.scrollTop;
+	};
+
+	return (
+		<div
+			className={`relative flex min-h-0 bg-canvas border border-borderDark rounded-2xl overflow-hidden focus-within:border-emerald-500/70 transition ${className}`}
+			dir="ltr"
+		>
+			{showLines && (
+				<div
+					ref={gutterRef}
+					aria-hidden="true"
+					className="shrink-0 overflow-hidden select-none bg-elevated/60 border-e border-borderDark text-fgMuted code-font text-xs py-4 text-end"
+					style={{
+						width: `calc(${digits}ch + 1.5rem)`,
+						paddingInlineEnd: "0.5rem",
+						paddingInlineStart: "0.5rem",
+						lineHeight: "1.625",
+					}}
+				>
+					{Array.from({ length: lineCount }, (_, i) => i + 1).map((n) => (
+						<div key={n}>{num(n, fa)}</div>
+					))}
+				</div>
+			)}
+			<textarea
+				value={value}
+				onChange={(e) => onChange(e.target.value)}
+				onScroll={syncScroll}
+				spellCheck={false}
+				dir="ltr"
+				placeholder={placeholder}
+				className="flex-1 min-w-0 h-full bg-transparent text-fgBody code-font text-xs p-4 focus:outline-none border-0 resize-none leading-relaxed"
+			/>
+		</div>
+	);
+}
+
+function JsonStatusBar({ feedback, parsed, label }) {
+	return (
+		<div
+			className={`text-xs px-3.5 py-2 rounded-xl flex items-center justify-between gap-3 border shrink-0 ${
+				feedback?.ok === false || parsed.ok === false
+					? "text-danger bg-rose-500/10 border-rose-500/20"
+					: "text-brand bg-emerald-500/10 border-emerald-500/20"
+			}`}
+		>
+			<span className="min-w-0 truncate">
+				{label ? `${label}: ` : ""}
+				{feedback
+					? `${feedback.ok ? "✓" : "✕"} ${feedback.message}`
+					: parsed.ok === false
+						? `✕ ${parsed.error}`
+						: "✓ آماده — ورودی را بچسبانید یا ویرایش کنید."}
+			</span>
+			<span className="text-[10px] text-fgMuted  shrink-0">
+				{feedback ? `${feedback.ms}ms` : ""}
+			</span>
+		</div>
+	);
+}
+
 function JsonTool() {
 	const { state, update } = useStore();
 	const toast = useToast();
@@ -28,31 +113,30 @@ function JsonTool() {
 	const text = state.scratch.json;
 	const [feedback, setFeedback] = useState(null);
 	const [indent, setIndent] = useState(2);
+	const [beautified, setBeautified] = useState(false);
+	const [fullscreen, setFullscreen] = useState(false);
+	const [split, setSplit] = useState("off"); // off | vertical | horizontal
+	const [textB, setTextB] = useState("");
+	const [feedbackB, setFeedbackB] = useState(null);
 
 	const setText = (value) =>
 		update((prev) => ({ ...prev, scratch: { ...prev.scratch, json: value } }));
 
-	const parsed = useMemo(() => {
-		if (!text.trim()) return { ok: null };
-		try {
-			return { ok: true, value: JSON.parse(text) };
-		} catch (err) {
-			return { ok: false, error: err.message };
-		}
-	}, [text]);
+	const parsed = useMemo(() => parseJson(text), [text]);
+	const parsedB = useMemo(() => parseJson(textB), [textB]);
 
-	const run = (fn, successMsg) => {
+	const runOn = (src, write, setFb) => (fn, successMsg) => {
 		const started = performance.now();
 		try {
-			setText(fn(text));
-			const stats = jsonStats(JSON.parse(text));
-			setFeedback({
+			write(fn(src));
+			const stats = jsonStats(JSON.parse(src));
+			setFb({
 				ok: true,
 				message: `${successMsg} — ${num(stats.keys, fa)} کلید، عمق ${num(stats.depth, fa)}`,
 				ms: Math.round(performance.now() - started),
 			});
 		} catch (err) {
-			setFeedback({
+			setFb({
 				ok: false,
 				message: err.message,
 				ms: Math.round(performance.now() - started),
@@ -60,8 +144,240 @@ function JsonTool() {
 		}
 	};
 
+	const run = runOn(text, setText, setFeedback);
+	const runB = runOn(textB, setTextB, setFeedbackB);
+
+	const beautify = () => {
+		run((t) => formatJson(t, indent), "زیباسازی شد");
+		setBeautified(true);
+	};
+
+	const clearAll = () => {
+		setText("");
+		setFeedback(null);
+	};
+
+	// Escape leaves fullscreen.
+	useEffect(() => {
+		if (!fullscreen) return undefined;
+		const onKey = (e) => {
+			if (e.key === "Escape") setFullscreen(false);
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [fullscreen]);
+
 	const status =
 		parsed.ok === null ? "خالی" : parsed.ok ? "معتبر" : "خطای سینتکس";
+
+	const statusChip = (
+		<div className="flex items-center gap-2 shrink-0">
+			<span
+				className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+					parsed.ok === false
+						? "bg-rose-500/20 text-danger"
+						: "bg-emerald-500/20 text-brand"
+				}`}
+			>
+				{status}
+			</span>
+			<span className="text-[11px] text-fgMuted  hidden sm:inline">
+				{num(text.length, fa)} کاراکتر
+			</span>
+		</div>
+	);
+
+	const toolbar = (
+		<div className="flex items-center justify-between gap-2 bg-canvas p-2 rounded-2xl border border-borderDark flex-wrap shrink-0">
+			<div className="flex items-center gap-1.5 flex-wrap">
+				<Button variant="primary" className="px-3 py-1.5" onClick={beautify}>
+					زیباسازی
+				</Button>
+				<Button
+					className="px-3 py-1.5"
+					onClick={() => run(minifyJson, "فشرده شد")}
+				>
+					فشرده‌سازی
+				</Button>
+				<Button
+					className="px-3 py-1.5"
+					onClick={() =>
+						run((t) => {
+							JSON.parse(t);
+							return t;
+						}, "سینتکس درست است")
+					}
+				>
+					بررسی سینتکس
+				</Button>
+				<Select
+					value={indent}
+					onChange={(e) => setIndent(Number(e.target.value))}
+					className="w-auto shrink-0 text-[11px] px-2 py-1.5"
+					title="اندازه ایندنت"
+				>
+					<option value={2}>۲ فاصله</option>
+					<option value={4}>۴ فاصله</option>
+				</Select>
+			</div>
+			<div className="flex items-center gap-1.5">
+				{beautified && (
+					<>
+						<Button
+							className="px-3 py-1.5"
+							onClick={() => setFullscreen((v) => !v)}
+							title={fullscreen ? "خروج از تمام‌صفحه" : "تمام‌صفحه"}
+						>
+							{fullscreen ? (
+								<Icons.collapse className="w-3.5 h-3.5" />
+							) : (
+								<Icons.expand className="w-3.5 h-3.5" />
+							)}
+							{fullscreen ? "خروج" : "تمام‌صفحه"}
+						</Button>
+						<Button
+							className="px-3 py-1.5"
+							onClick={() =>
+								setSplit((v) =>
+									v === "off"
+										? "vertical"
+										: v === "vertical"
+											? "horizontal"
+											: "off",
+								)
+							}
+							title="مقایسه با یک JSON دیگر (عمودی / افقی / خاموش)"
+						>
+							{split === "horizontal" ? (
+								<Icons.splitHorizontal className="w-3.5 h-3.5" />
+							) : (
+								<Icons.splitVertical className="w-3.5 h-3.5" />
+							)}
+							{split === "off"
+								? "اسپلیت"
+								: split === "vertical"
+									? "عمودی"
+									: "افقی"}
+						</Button>
+					</>
+				)}
+				<Button
+					className="px-3 py-1.5"
+					onClick={async () => {
+						await copyToClipboard(text);
+						toast("متن JSON کپی شد");
+					}}
+				>
+					<Icons.copy className="w-3.5 h-3.5" />
+					کپی
+				</Button>
+				{beautified && (
+					<button
+						type="button"
+						onClick={clearAll}
+						className="text-fgMuted hover:text-danger p-1.5 rounded-lg transition"
+						title="پاک کردن متن"
+					>
+						<Icons.trash className="w-4 h-4" />
+					</button>
+				)}
+			</div>
+		</div>
+	);
+
+	const paneB = (
+		<div className="flex flex-col min-h-0 min-w-0 flex-1 gap-2">
+			<div className="flex items-center gap-1.5 flex-wrap shrink-0">
+				<span className="text-[11px] text-fgMuted">JSON دوم</span>
+				<Button
+					className="px-2.5 py-1"
+					onClick={() => runB((t) => formatJson(t, indent), "زیباسازی شد")}
+				>
+					زیباسازی
+				</Button>
+				<Button
+					className="px-2.5 py-1"
+					onClick={() => runB(minifyJson, "فشرده شد")}
+				>
+					فشرده‌سازی
+				</Button>
+				<button
+					type="button"
+					onClick={() => {
+						setTextB("");
+						setFeedbackB(null);
+					}}
+					className="text-fgMuted hover:text-danger p-1.5 rounded-lg transition"
+					title="پاک کردن متن"
+				>
+					<Icons.trash className="w-4 h-4" />
+				</button>
+				<button
+					type="button"
+					onClick={() => setSplit("off")}
+					className="text-fgMuted hover:text-fgBody p-1.5 rounded-lg transition ms-auto"
+					title="بستن اسپلیت"
+				>
+					<Icons.close className="w-4 h-4" />
+				</button>
+			</div>
+			<JsonEditor
+				value={textB}
+				onChange={setTextB}
+				showLines={beautified}
+				fa={fa}
+				placeholder="JSON دوم را برای مقایسه بچسبانید"
+				className={fullscreen ? "flex-1" : "h-64"}
+			/>
+			<JsonStatusBar feedback={feedbackB} parsed={parsedB} label="دوم" />
+		</div>
+	);
+
+	const paneA = (
+		<div className="flex flex-col min-h-0 min-w-0 flex-1 gap-2">
+			{split !== "off" && (
+				<span className="text-[11px] text-fgMuted shrink-0">JSON اول</span>
+			)}
+			<JsonEditor
+				value={text}
+				onChange={setText}
+				showLines={beautified}
+				fa={fa}
+				className={fullscreen ? "flex-1" : "h-64"}
+			/>
+			<JsonStatusBar
+				feedback={feedback}
+				parsed={parsed}
+				label={split !== "off" ? "اول" : ""}
+			/>
+		</div>
+	);
+
+	const editors = (
+		<div
+			className={`flex gap-3 min-h-0 ${
+				fullscreen ? "flex-1" : ""
+			} ${split === "vertical" ? "flex-row" : "flex-col"}`}
+		>
+			{paneA}
+			{split !== "off" && paneB}
+		</div>
+	);
+
+	if (fullscreen) {
+		return (
+			<div className="fixed inset-0 z-50 bg-surface p-4 sm:p-6 flex flex-col gap-3">
+				<div className="flex items-center justify-between gap-2 shrink-0">
+					<h2 className="text-sm font-bold text-fgBody">
+						فرمتور و اعتبارسنجی JSON
+					</h2>
+					{statusChip}
+				</div>
+				{toolbar}
+				{editors}
+			</div>
+		);
+	}
 
 	return (
 		<Card className="p-5 sm:p-6 space-y-4">
@@ -69,113 +385,10 @@ function JsonTool() {
 				icon="{ }"
 				title="فرمتور و اعتبارسنجی JSON"
 				subtitle="زیباسازی ایندنت، فشرده‌سازی و بررسی سینتکس"
-				aside={
-					<div className="flex items-center gap-2 shrink-0">
-						<span
-							className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-								parsed.ok === false
-									? "bg-rose-500/20 text-danger"
-									: "bg-emerald-500/20 text-brand"
-							}`}
-						>
-							{status}
-						</span>
-						<span className="text-[11px] text-fgMuted  hidden sm:inline">
-							{num(text.length, fa)} کاراکتر
-						</span>
-					</div>
-				}
+				aside={statusChip}
 			/>
-
-			<div className="flex items-center justify-between gap-2 bg-canvas p-2 rounded-2xl border border-borderDark flex-wrap">
-				<div className="flex items-center gap-1.5 flex-wrap">
-					<Button
-						variant="primary"
-						className="px-3 py-1.5"
-						onClick={() => run((t) => formatJson(t, indent), "زیباسازی شد")}
-					>
-						زیباسازی
-					</Button>
-					<Button
-						className="px-3 py-1.5"
-						onClick={() => run(minifyJson, "فشرده شد")}
-					>
-						فشرده‌سازی
-					</Button>
-					<Button
-						className="px-3 py-1.5"
-						onClick={() =>
-							run((t) => {
-								JSON.parse(t);
-								return t;
-							}, "سینتکس درست است")
-						}
-					>
-						بررسی سینتکس
-					</Button>
-					<Select
-						value={indent}
-						onChange={(e) => setIndent(Number(e.target.value))}
-						className="w-auto shrink-0 text-[11px] px-2 py-1.5"
-						title="اندازه ایندنت"
-					>
-						<option value={2}>۲ فاصله</option>
-						<option value={4}>۴ فاصله</option>
-					</Select>
-				</div>
-				<div className="flex items-center gap-1.5">
-					<Button
-						className="px-3 py-1.5"
-						onClick={async () => {
-							await copyToClipboard(text);
-							toast("متن JSON کپی شد");
-						}}
-					>
-						<Icons.copy className="w-3.5 h-3.5" />
-						کپی
-					</Button>
-					<button
-						type="button"
-						onClick={() => {
-							setText("");
-							setFeedback(null);
-						}}
-						className="text-fgMuted hover:text-danger p-1.5 rounded-lg transition"
-						title="پاک‌سازی"
-					>
-						<Icons.trash className="w-4 h-4" />
-					</button>
-				</div>
-			</div>
-
-			<div className="relative bg-canvas border border-borderDark rounded-2xl overflow-hidden focus-within:border-emerald-500/70 transition">
-				<textarea
-					value={text}
-					onChange={(e) => setText(e.target.value)}
-					spellCheck={false}
-					dir="ltr"
-					className="w-full h-64 bg-transparent text-fgBody code-font text-xs p-4 focus:outline-none border-0 resize-y leading-relaxed"
-				/>
-			</div>
-
-			<div
-				className={`text-xs px-3.5 py-2 rounded-xl flex items-center justify-between gap-3 border ${
-					feedback?.ok === false || parsed.ok === false
-						? "text-danger bg-rose-500/10 border-rose-500/20"
-						: "text-brand bg-emerald-500/10 border-emerald-500/20"
-				}`}
-			>
-				<span className="min-w-0 truncate">
-					{feedback
-						? `${feedback.ok ? "✓" : "✕"} ${feedback.message}`
-						: parsed.ok === false
-							? `✕ ${parsed.error}`
-							: "✓ آماده — ورودی را بچسبانید یا ویرایش کنید."}
-				</span>
-				<span className="text-[10px] text-fgMuted  shrink-0">
-					{feedback ? `${feedback.ms}ms` : ""}
-				</span>
-			</div>
+			{toolbar}
+			{editors}
 		</Card>
 	);
 }

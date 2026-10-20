@@ -117,6 +117,28 @@ export const Icons = {
 			<path d="M15 19l-7-7 7-7" />
 		</I>
 	),
+	expand: (p) => (
+		<I strokeWidth={2} {...p}>
+			<path d="M4 9V5a1 1 0 011-1h4M20 9V5a1 1 0 00-1-1h-4M4 15v4a1 1 0 001 1h4M20 15v4a1 1 0 01-1 1h-4" />
+		</I>
+	),
+	collapse: (p) => (
+		<I strokeWidth={2} {...p}>
+			<path d="M9 4v4a1 1 0 01-1 1H4M15 4v4a1 1 0 001 1h4M9 20v-4a1 1 0 00-1-1H4M15 20v-4a1 1 0 011-1h4" />
+		</I>
+	),
+	splitVertical: (p) => (
+		<I strokeWidth={2} {...p}>
+			<rect x="3" y="4" width="18" height="16" rx="2" />
+			<path d="M12 4v16" />
+		</I>
+	),
+	splitHorizontal: (p) => (
+		<I strokeWidth={2} {...p}>
+			<rect x="3" y="4" width="18" height="16" rx="2" />
+			<path d="M3 12h18" />
+		</I>
+	),
 	copy: (p) => (
 		<I strokeWidth={1.9} {...p}>
 			<path d="M8 7V5a2 2 0 012-2h9a2 2 0 012 2v9a2 2 0 01-2 2h-2" />
