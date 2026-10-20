@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toFa } from "../lib/datetime";
 import {
 	copyToClipboard,
@@ -21,6 +22,10 @@ const num = (v, fa) => (fa ? toFa(v) : String(v));
 
 /* ------------------------------------------------------------ JSON tool -- */
 
+/** `text-xs` (12px) at `leading-relaxed` (1.625), pinned so the gutter, the
+    textarea and the caret-line band share one row height. */
+const LINE_PX = 19.5;
+
 const parseJson = (src) => {
 	if (!src.trim()) return { ok: null };
 	try {
@@ -30,21 +35,65 @@ const parseJson = (src) => {
 	}
 };
 
-/** Scroll-synced gutter + textarea. Line numbers sit in a fixed-width column. */
+/** Square icon button used by the JSON panes and their header. */
+const JsonIconBtn = ({
+	title,
+	onClick,
+	tone = "default",
+	active,
+	children,
+}) => (
+	<button
+		type="button"
+		onClick={onClick}
+		title={title}
+		aria-label={title}
+		aria-pressed={active === undefined ? undefined : active}
+		className={`w-7 h-7 grid place-items-center rounded-lg border transition shrink-0 ${
+			active
+				? "bg-emerald-500 border-emerald-500 text-white"
+				: tone === "danger"
+					? "bg-surface/90 border-borderDark text-fgMuted hover:text-danger hover:border-rose-500/40"
+					: tone === "brand"
+						? "bg-surface/90 border-borderDark text-brand hover:border-emerald-500/50"
+						: "bg-surface/90 border-borderDark text-fgMuted hover:text-fgBody"
+		}`}
+	>
+		{children}
+	</button>
+);
+
+/**
+ * Scroll-synced gutter + textarea. Line numbers sit in a fixed-width column;
+ * the per-pane actions float over the text as a sticky overlay.
+ */
 function JsonEditor({
 	value,
 	onChange,
 	showLines,
-	fa,
 	placeholder,
+	actions,
 	className = "",
 }) {
 	const gutterRef = useRef(null);
 	const lineCount = useMemo(() => value.split("\n").length, [value]);
 	const digits = String(lineCount).length;
+	// The caret line is tracked by hand: a textarea cannot style one of its own
+	// lines, so the highlight is a band painted behind the text.
+	const [caretLine, setCaretLine] = useState(0);
+	const [focused, setFocused] = useState(false);
+	const [scrollTop, setScrollTop] = useState(0);
 
 	const syncScroll = (e) => {
 		if (gutterRef.current) gutterRef.current.scrollTop = e.target.scrollTop;
+		setScrollTop(e.target.scrollTop);
+	};
+
+	// `wrap="off"` keeps one visual row per logical line, so the band and the
+	// gutter stay aligned with `value.split("\n")`.
+	const trackCaret = (e) => {
+		const upto = e.target.value.slice(0, e.target.selectionStart);
+		setCaretLine(upto.split("\n").length - 1);
 	};
 
 	return (
@@ -59,30 +108,74 @@ function JsonEditor({
 					className="shrink-0 overflow-hidden select-none bg-elevated/60 border-e border-borderDark text-fgMuted code-font text-xs py-4 text-end"
 					style={{
 						width: `calc(${digits}ch + 1.5rem)`,
-						paddingInlineEnd: "0.5rem",
-						paddingInlineStart: "0.5rem",
-						lineHeight: "1.625",
+						lineHeight: `${LINE_PX}px`,
 					}}
 				>
-					{Array.from({ length: lineCount }, (_, i) => i + 1).map((n) => (
-						<div key={n}>{num(n, fa)}</div>
+					{/* The horizontal padding sits on each row, not on the column, so a
+					    highlighted row's background spans the full gutter width. */}
+					{Array.from({ length: lineCount }, (_, i) => i).map((i) => (
+						<div
+							key={i}
+							className={`px-2 ${
+								focused && i === caretLine
+									? "bg-emerald-500/15 text-brand"
+									: ""
+							}`}
+						>
+							{i + 1}
+						</div>
 					))}
 				</div>
 			)}
-			<textarea
-				value={value}
-				onChange={(e) => onChange(e.target.value)}
-				onScroll={syncScroll}
-				spellCheck={false}
-				dir="ltr"
-				placeholder={placeholder}
-				className="flex-1 min-w-0 h-full bg-transparent text-fgBody code-font text-xs p-4 focus:outline-none border-0 resize-none leading-relaxed"
-			/>
+			<div className="relative flex-1 min-w-0 h-full">
+				{/* The caret line's band. It lives behind the transparent textarea and
+				    shifts with the scroll instead of scrolling itself. */}
+				{focused && (
+					<div
+						aria-hidden="true"
+						className="absolute inset-x-0 bg-emerald-500/10 pointer-events-none"
+						style={{
+							height: `${LINE_PX}px`,
+							top: `calc(1rem + ${caretLine * LINE_PX}px - ${scrollTop}px)`,
+						}}
+					/>
+				)}
+				<textarea
+					value={value}
+					onChange={(e) => {
+						onChange(e.target.value);
+						trackCaret(e);
+					}}
+					onScroll={syncScroll}
+					onSelect={trackCaret}
+					onKeyUp={trackCaret}
+					onClick={trackCaret}
+					onFocus={(e) => {
+						setFocused(true);
+						trackCaret(e);
+					}}
+					onBlur={() => setFocused(false)}
+					wrap="off"
+					spellCheck={false}
+					dir="ltr"
+					placeholder={placeholder}
+					style={{ lineHeight: `${LINE_PX}px` }}
+					className="relative w-full h-full bg-transparent text-fgBody code-font text-xs p-4 pe-12 focus:outline-none border-0 resize-none overflow-auto"
+				/>
+			</div>
+			{actions && (
+				<div
+					dir="rtl"
+					className="absolute top-2 start-4 z-10 flex flex-col gap-1 p-1 rounded-xl bg-surface/80 border border-borderDark backdrop-blur-sm"
+				>
+					{actions}
+				</div>
+			)}
 		</div>
 	);
 }
 
-function JsonStatusBar({ feedback, parsed, label }) {
+function JsonStatusBar({ feedback, parsed, meta }) {
 	return (
 		<div
 			className={`text-xs px-3.5 py-2 rounded-xl flex items-center justify-between gap-3 border shrink-0 ${
@@ -92,15 +185,15 @@ function JsonStatusBar({ feedback, parsed, label }) {
 			}`}
 		>
 			<span className="min-w-0 truncate">
-				{label ? `${label}: ` : ""}
 				{feedback
 					? `${feedback.ok ? "✓" : "✕"} ${feedback.message}`
 					: parsed.ok === false
 						? `✕ ${parsed.error}`
 						: "✓ آماده — ورودی را بچسبانید یا ویرایش کنید."}
 			</span>
-			<span className="text-[10px] text-fgMuted  shrink-0">
+			<span className="text-[10px] text-fgMuted  shrink-0 flex items-center gap-2">
 				{feedback ? `${feedback.ms}ms` : ""}
+				{meta}
 			</span>
 		</div>
 	);
@@ -147,16 +240,6 @@ function JsonTool() {
 	const run = runOn(text, setText, setFeedback);
 	const runB = runOn(textB, setTextB, setFeedbackB);
 
-	const beautify = () => {
-		run((t) => formatJson(t, indent), "زیباسازی شد");
-		setBeautified(true);
-	};
-
-	const clearAll = () => {
-		setText("");
-		setFeedback(null);
-	};
-
 	// Escape leaves fullscreen.
 	useEffect(() => {
 		if (!fullscreen) return undefined;
@@ -165,6 +248,18 @@ function JsonTool() {
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
+	}, [fullscreen]);
+
+	// The page shell animates with `fade-in`, whose `both` fill-mode leaves a
+	// transform on an ancestor — that would make it the containing block for a
+	// `fixed` overlay, so the fullscreen layer is portalled to <body> instead.
+	useEffect(() => {
+		if (!fullscreen) return undefined;
+		const prev = document.body.style.overflow;
+		document.body.style.overflow = "hidden";
+		return () => {
+			document.body.style.overflow = prev;
+		};
 	}, [fullscreen]);
 
 	const status =
@@ -187,209 +282,186 @@ function JsonTool() {
 		</div>
 	);
 
+	/** Per-pane overlay: beautify, minify, syntax check, clear, and — while the
+	    split is open — a close-split button on both panes. Beautifying the first
+	    pane is what unlocks the line numbers. */
+	const paneActions = (runner, onClear) => (
+		<>
+			<JsonIconBtn
+				tone="brand"
+				title="زیباسازی"
+				onClick={() => {
+					runner((t) => formatJson(t, indent), "زیباسازی شد");
+					setBeautified(true);
+				}}
+			>
+				<Icons.check className="w-3.5 h-3.5" />
+			</JsonIconBtn>
+			<JsonIconBtn
+				title="فشرده‌سازی"
+				onClick={() => runner(minifyJson, "فشرده شد")}
+			>
+				<Icons.zip className="w-3.5 h-3.5" />
+			</JsonIconBtn>
+			<JsonIconBtn
+				title="بررسی سینتکس"
+				onClick={() =>
+					runner((t) => {
+						JSON.parse(t);
+						return t;
+					}, "سینتکس درست است")
+				}
+			>
+				<Icons.braces className="w-3.5 h-3.5" />
+			</JsonIconBtn>
+			<JsonIconBtn tone="danger" title="پاک کردن متن" onClick={onClear}>
+				<Icons.eraser className="w-3.5 h-3.5" />
+			</JsonIconBtn>
+			{split !== "off" && (
+				<JsonIconBtn title="بستن اسپلیت" onClick={() => setSplit("off")}>
+					<Icons.mergePanes className="w-3.5 h-3.5" />
+				</JsonIconBtn>
+			)}
+		</>
+	);
+
 	const toolbar = (
 		<div className="flex items-center justify-between gap-2 bg-canvas p-2 rounded-2xl border border-borderDark flex-wrap shrink-0">
-			<div className="flex items-center gap-1.5 flex-wrap">
-				<Button variant="primary" className="px-3 py-1.5" onClick={beautify}>
-					زیباسازی
-				</Button>
-				<Button
-					className="px-3 py-1.5"
-					onClick={() => run(minifyJson, "فشرده شد")}
-				>
-					فشرده‌سازی
-				</Button>
-				<Button
-					className="px-3 py-1.5"
+			<Select
+				value={indent}
+				onChange={(e) => setIndent(Number(e.target.value))}
+				className="w-auto shrink-0 text-[11px] px-2 py-1.5"
+				title="اندازه ایندنت"
+			>
+				<option value={2}>۲ فاصله</option>
+				<option value={4}>۴ فاصله</option>
+			</Select>
+			<div className="flex items-center gap-1.5">
+				{/* Vertical and horizontal are a two-button switch: picking one
+				    turns the other off, pressing the active one closes the split. */}
+				<JsonIconBtn
+					title="اسپلیت عمودی"
+					active={split === "vertical"}
 					onClick={() =>
-						run((t) => {
-							JSON.parse(t);
-							return t;
-						}, "سینتکس درست است")
+						setSplit((v) => (v === "vertical" ? "off" : "vertical"))
 					}
 				>
-					بررسی سینتکس
-				</Button>
-				<Select
-					value={indent}
-					onChange={(e) => setIndent(Number(e.target.value))}
-					className="w-auto shrink-0 text-[11px] px-2 py-1.5"
-					title="اندازه ایندنت"
+					<Icons.splitVertical className="w-3.5 h-3.5" />
+				</JsonIconBtn>
+				<JsonIconBtn
+					title="اسپلیت افقی"
+					active={split === "horizontal"}
+					onClick={() =>
+						setSplit((v) => (v === "horizontal" ? "off" : "horizontal"))
+					}
 				>
-					<option value={2}>۲ فاصله</option>
-					<option value={4}>۴ فاصله</option>
-				</Select>
-			</div>
-			<div className="flex items-center gap-1.5">
-				{beautified && (
-					<>
-						<Button
-							className="px-3 py-1.5"
-							onClick={() => setFullscreen((v) => !v)}
-							title={fullscreen ? "خروج از تمام‌صفحه" : "تمام‌صفحه"}
-						>
-							{fullscreen ? (
-								<Icons.collapse className="w-3.5 h-3.5" />
-							) : (
-								<Icons.expand className="w-3.5 h-3.5" />
-							)}
-							{fullscreen ? "خروج" : "تمام‌صفحه"}
-						</Button>
-						<Button
-							className="px-3 py-1.5"
-							onClick={() =>
-								setSplit((v) =>
-									v === "off"
-										? "vertical"
-										: v === "vertical"
-											? "horizontal"
-											: "off",
-								)
-							}
-							title="مقایسه با یک JSON دیگر (عمودی / افقی / خاموش)"
-						>
-							{split === "horizontal" ? (
-								<Icons.splitHorizontal className="w-3.5 h-3.5" />
-							) : (
-								<Icons.splitVertical className="w-3.5 h-3.5" />
-							)}
-							{split === "off"
-								? "اسپلیت"
-								: split === "vertical"
-									? "عمودی"
-									: "افقی"}
-						</Button>
-					</>
-				)}
-				<Button
-					className="px-3 py-1.5"
+					<Icons.splitHorizontal className="w-3.5 h-3.5" />
+				</JsonIconBtn>
+				<JsonIconBtn
+					title={fullscreen ? "خروج از تمام‌صفحه" : "تمام‌صفحه"}
+					active={fullscreen}
+					onClick={() => setFullscreen((v) => !v)}
+				>
+					{fullscreen ? (
+						<Icons.collapse className="w-3.5 h-3.5" />
+					) : (
+						<Icons.expand className="w-3.5 h-3.5" />
+					)}
+				</JsonIconBtn>
+				<JsonIconBtn
+					title="کپی JSON"
 					onClick={async () => {
 						await copyToClipboard(text);
 						toast("متن JSON کپی شد");
 					}}
 				>
 					<Icons.copy className="w-3.5 h-3.5" />
-					کپی
-				</Button>
-				{beautified && (
-					<button
-						type="button"
-						onClick={clearAll}
-						className="text-fgMuted hover:text-danger p-1.5 rounded-lg transition"
-						title="پاک کردن متن"
-					>
-						<Icons.trash className="w-4 h-4" />
-					</button>
-				)}
+				</JsonIconBtn>
 			</div>
-		</div>
-	);
-
-	const paneB = (
-		<div className="flex flex-col min-h-0 min-w-0 flex-1 gap-2">
-			<div className="flex items-center gap-1.5 flex-wrap shrink-0">
-				<span className="text-[11px] text-fgMuted">JSON دوم</span>
-				<Button
-					className="px-2.5 py-1"
-					onClick={() => runB((t) => formatJson(t, indent), "زیباسازی شد")}
-				>
-					زیباسازی
-				</Button>
-				<Button
-					className="px-2.5 py-1"
-					onClick={() => runB(minifyJson, "فشرده شد")}
-				>
-					فشرده‌سازی
-				</Button>
-				<button
-					type="button"
-					onClick={() => {
-						setTextB("");
-						setFeedbackB(null);
-					}}
-					className="text-fgMuted hover:text-danger p-1.5 rounded-lg transition"
-					title="پاک کردن متن"
-				>
-					<Icons.trash className="w-4 h-4" />
-				</button>
-				<button
-					type="button"
-					onClick={() => setSplit("off")}
-					className="text-fgMuted hover:text-fgBody p-1.5 rounded-lg transition ms-auto"
-					title="بستن اسپلیت"
-				>
-					<Icons.close className="w-4 h-4" />
-				</button>
-			</div>
-			<JsonEditor
-				value={textB}
-				onChange={setTextB}
-				showLines={beautified}
-				fa={fa}
-				placeholder="JSON دوم را برای مقایسه بچسبانید"
-				className={fullscreen ? "flex-1" : "h-64"}
-			/>
-			<JsonStatusBar feedback={feedbackB} parsed={parsedB} label="دوم" />
 		</div>
 	);
 
 	const paneA = (
 		<div className="flex flex-col min-h-0 min-w-0 flex-1 gap-2">
-			{split !== "off" && (
-				<span className="text-[11px] text-fgMuted shrink-0">JSON اول</span>
-			)}
 			<JsonEditor
 				value={text}
 				onChange={setText}
 				showLines={beautified}
-				fa={fa}
+				actions={paneActions(run, () => {
+					setText("");
+					setFeedback(null);
+				})}
 				className={fullscreen ? "flex-1" : "h-64"}
 			/>
 			<JsonStatusBar
 				feedback={feedback}
 				parsed={parsed}
-				label={split !== "off" ? "اول" : ""}
+				meta={`${num(text.length, fa)} کاراکتر`}
+			/>
+		</div>
+	);
+
+	const paneB = (
+		<div className="flex flex-col min-h-0 min-w-0 flex-1 gap-2">
+			<JsonEditor
+				value={textB}
+				onChange={setTextB}
+				showLines={beautified}
+				placeholder="JSON دوم را برای مقایسه بچسبانید"
+				actions={paneActions(runB, () => {
+					setTextB("");
+					setFeedbackB(null);
+				})}
+				className={fullscreen ? "flex-1" : "h-64"}
+			/>
+			<JsonStatusBar
+				feedback={feedbackB}
+				parsed={parsedB}
+				meta={`${num(textB.length, fa)} کاراکتر`}
 			/>
 		</div>
 	);
 
 	const editors = (
 		<div
-			className={`flex gap-3 min-h-0 ${
-				fullscreen ? "flex-1" : ""
-			} ${split === "vertical" ? "flex-row" : "flex-col"}`}
+			className={`flex gap-3 min-h-0 ${fullscreen ? "flex-1" : ""} ${
+				/* The page is RTL, so reversing the row keeps the original pane on
+				   the left and lands the added one on the right. */
+				split === "vertical" ? "flex-row-reverse" : "flex-col"
+			}`}
 		>
 			{paneA}
+			{/* Never more than these two panes. */}
 			{split !== "off" && paneB}
 		</div>
 	);
 
-	if (fullscreen) {
-		return (
-			<div className="fixed inset-0 z-50 bg-surface p-4 sm:p-6 flex flex-col gap-3">
-				<div className="flex items-center justify-between gap-2 shrink-0">
-					<h2 className="text-sm font-bold text-fgBody">
-						فرمتور و اعتبارسنجی JSON
-					</h2>
-					{statusChip}
-				</div>
-				{toolbar}
-				{editors}
-			</div>
-		);
-	}
-
-	return (
+	const card = (
 		<Card className="p-5 sm:p-6 space-y-4">
-			<CardHead
-				icon="{ }"
-				title="فرمتور و اعتبارسنجی JSON"
-				subtitle="زیباسازی ایندنت، فشرده‌سازی و بررسی سینتکس"
-				aside={statusChip}
-			/>
 			{toolbar}
 			{editors}
 		</Card>
+	);
+
+	if (!fullscreen) return card;
+
+	return (
+		<>
+			{card}
+			{createPortal(
+				<div className="fixed inset-0 z-[60] bg-surface p-4 sm:p-6 flex flex-col gap-3">
+					<div className="flex items-center justify-between gap-2 shrink-0">
+						<h2 className="text-sm font-bold text-fgBody">
+							فرمتور و اعتبارسنجی JSON
+						</h2>
+						{statusChip}
+					</div>
+					{toolbar}
+					{editors}
+				</div>,
+				document.body,
+			)}
+		</>
 	);
 }
 

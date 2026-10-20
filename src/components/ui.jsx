@@ -117,6 +117,22 @@ export const Icons = {
 			<path d="M15 19l-7-7 7-7" />
 		</I>
 	),
+	mergePanes: (p) => (
+		<I strokeWidth={2} {...p}>
+			<rect x="3" y="4" width="18" height="16" rx="2" />
+			<path d="M12 4v16M6 9l2.5 3L6 15M18 9l-2.5 3L18 15" />
+		</I>
+	),
+	zip: (p) => (
+		<I strokeWidth={2} {...p}>
+			<path d="M20 9l-4 3 4 3M4 9l4 3-4 3M14 4l-4 16" />
+		</I>
+	),
+	braces: (p) => (
+		<I strokeWidth={2} {...p}>
+			<path d="M9 4H8a2 2 0 00-2 2v4a2 2 0 01-2 2 2 2 0 012 2v4a2 2 0 002 2h1M15 4h1a2 2 0 012 2v4a2 2 0 002 2 2 2 0 00-2 2v4a2 2 0 01-2 2h-1" />
+		</I>
+	),
 	expand: (p) => (
 		<I strokeWidth={2} {...p}>
 			<path d="M4 9V5a1 1 0 011-1h4M20 9V5a1 1 0 00-1-1h-4M4 15v4a1 1 0 001 1h4M20 15v4a1 1 0 01-1 1h-4" />
