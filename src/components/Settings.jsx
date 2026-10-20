@@ -1259,7 +1259,11 @@ function SectionCard({ dot, title, children }) {
 function AppearanceSection({ s, setSettings }) {
 	return (
 		<SectionCard dot="bg-emerald-400" title="پوسته و ظاهر">
-			<Field label="تم رنگی">
+			{/* A plain <div>, not <Field>: that renders a <label>, and a label with
+			    no `for` targets its first labelable child — so hovering any theme
+			    button also hovered (and clicking could activate) the first one. */}
+			<fieldset className="block space-y-1.5">
+				<legend className="block text-xs text-fgMuted">تم رنگی</legend>
 				<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
 					{THEMES.map((t) => {
 						const on = s.theme === t.key;
@@ -1305,7 +1309,7 @@ function AppearanceSection({ s, setSettings }) {
 						);
 					})}
 				</div>
-			</Field>
+			</fieldset>
 
 			<Field
 				label="نام نمایشی"
