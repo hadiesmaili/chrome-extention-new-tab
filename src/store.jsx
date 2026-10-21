@@ -7,6 +7,7 @@ import {
 	useState,
 } from "react";
 import { DEFAULT_APP_FONT, isAppFont } from "./lib/fonts";
+import { migrateClockWidget, normalizeWidgets } from "./lib/lockwidgets";
 import { emptyBoard, migrateLegacyNote, normalizeBoard } from "./lib/noteboard";
 import { DEFAULT_ENDPOINT, DEFAULT_SYSTEM_PROMPT } from "./lib/ollama";
 import { loadState, saveState } from "./lib/storage";
@@ -55,6 +56,15 @@ export const defaultState = () => ({
 			wallpaperBlur: 0,
 			glassOpacity: 18,
 			glassBlur: 24,
+			// Widgets laid out on the lock screen's grid; shape, placement rules
+			// and repair live in lib/lockwidgets.js. Empty here because the clock
+			// widget every screen starts with is added by `migrateClockWidget`,
+			// which is also what gives one to an install from before the clock
+			// became a widget.
+			widgets: [],
+			// Set once the clock widget has been handed out, so a user who
+			// deletes the clock does not get it back on the next reload.
+			clockMigrated: false,
 		},
 	},
 	// Tasks live in IndexedDB (see lib/tasksdb.js). This field is kept only so
@@ -156,7 +166,10 @@ const normalizeLockScreenSettings = (value, defaults) => {
 	const { lat, lon } = settings.weatherCoords ?? {};
 	settings.weatherCoords =
 		Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
-	return settings;
+	settings.widgets = normalizeWidgets(settings.widgets);
+	// The clock became a widget; an install from before that has none in its
+	// list and is given one here, once.
+	return migrateClockWidget(settings);
 };
 
 /** Fills in anything a backup or an older install is missing. */

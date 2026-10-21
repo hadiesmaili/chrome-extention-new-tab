@@ -35,15 +35,34 @@ import {
 	loadLockWallpaper,
 	saveLockWallpaper,
 } from "../lib/lockscreen";
+import {
+	CLOCK_COLORS,
+	createWidget,
+	fits,
+	GRID_COLS,
+	GRID_ROWS,
+	hostLabel,
+	nearestFreeSlot,
+	placeWidget,
+	resizeWidget,
+	safeUrl,
+	sizeOf,
+	TASK_SCOPE_LABELS,
+	TASK_SCOPES,
+	WIDGET_TYPES,
+} from "../lib/lockwidgets";
+import { noteTitle } from "../lib/noteboard";
 import { CURRENCIES } from "../lib/schedules";
 import { storageBytes } from "../lib/storage";
 import { SYNC_QUOTA_BYTES } from "../lib/synccodec";
 import { fromLegacyTasks } from "../lib/tasks";
+import { nanoId } from "../lib/tools";
 import { WALLPAPER_PRESETS, wallpaperCss } from "../lib/wallpapers";
 import { CITIES, DEFAULT_CITY, locateCity } from "../lib/weather";
 import { useSchedules } from "../schedules";
 import { defaultState, useStore } from "../store";
 import { useTasks } from "../tasks";
+import { cellStyle, WidgetBody, WidgetGrid, widgetLabel } from "./LockWidgets";
 import {
 	Button,
 	Card,
@@ -1119,6 +1138,691 @@ function LockScreenSettings({ settings, setSettings }) {
 	);
 }
 
+/* ------------------------------------------------------- lock widgets -- */
+
+/* The layout editor.
+ *
+ * Placement is edited here and nowhere else: the lock screen itself stays a
+ * display surface, so a stray drag there can never move a widget while the
+ * screen is locked. The preview is the real grid at a smaller scale, which is
+ * why a drop position means the same thing in both places.
+ *
+ * Dragging is done with pointer events rather than HTML5 drag-and-drop: the
+ * grid needs the live pointer position to know which cell is under the
+ * cursor, and the drag image would otherwise be an opaque screenshot over a
+ * glass widget. */
+/* The empty-cell overlay, built once: the grid's shape is a constant, so
+   there is nothing per-render to recompute and nothing index-keyed. */
+const GRID_CELLS = Array.from(
+	{ length: GRID_COLS * GRID_ROWS },
+	(_, index) => ({
+		key: `cell-${index}`,
+		x: index % GRID_COLS,
+		y: Math.floor(index / GRID_COLS),
+	}),
+);
+
+function WidgetsSection({ s, setSettings }) {
+	const toast = useToast();
+	const settings = s.lockScreen ?? {};
+	const widgets = settings.widgets ?? [];
+	const gridRef = useRef(null);
+	// `{ id, w, h, x, y }` while a drag is in flight: `x`/`y` are the cell the
+	// pointer is over, so the ghost follows whole cells rather than pixels.
+	const [drag, setDrag] = useState(null);
+	const [editing, setEditing] = useState(null);
+
+	/* The preview shows the real stores, so what is arranged here is what the
+	   lock screen will show. `now` is taken once per render rather than ticked:
+	   this is a layout preview, not a running clock. */
+	const { state } = useStore();
+	const { tasks } = useTasks();
+	const { plans, instalments } = useSchedules();
+	const widgetData = {
+		now: Date.now(),
+		tasks,
+		plans,
+		instalments,
+		noteBoard: state.noteBoard,
+		timer: state.timer,
+		pomodoro: state.settings.pomodoro,
+	};
+	const widgetSettings = { ...settings, faDigits: s.faDigits };
+	// The widget whose panel is open. Read from the live list rather than held
+	// in state, so an edit shows up in the panel it was made in.
+	const selected = widgets.find((widget) => widget.id === editing) ?? null;
+
+	const writeWidgets = (next) =>
+		setSettings({ lockScreen: { ...settings, widgets: next } });
+
+	const addWidget = (type) => {
+		const widget = createWidget(type);
+		const placed = widget && placeWidget(widget, widgets);
+		if (!placed) return toast("جایی برای ویجت جدید نمانده است", "error");
+		writeWidgets([...widgets, placed]);
+		setEditing(placed.id);
+	};
+
+	const removeWidget = (id) => {
+		writeWidgets(widgets.filter((widget) => widget.id !== id));
+		setEditing((current) => (current === id ? null : current));
+	};
+
+	const patchWidget = (id, patch) =>
+		writeWidgets(
+			widgets.map((widget) =>
+				widget.id === id ? { ...widget, ...patch } : widget,
+			),
+		);
+
+	const changeSize = (widget, sizeKey) => {
+		const next = resizeWidget(widget, sizeKey, widgets);
+		if (next === widget) return toast("این اندازه در شبکه جا نمی‌شود", "error");
+		patchWidget(widget.id, next);
+	};
+
+	/* The cell under the pointer. The grid is read from the DOM rather than
+	   assumed, so it stays correct at every preview width, and the maths is
+	   done left-to-right even though the page is RTL — `getBoundingClientRect`
+	   is always physical, while `grid-column` counts from the right here. */
+	const cellAt = (event, box) => {
+		const rect = gridRef.current?.getBoundingClientRect();
+		if (!rect) return null;
+		const colWidth = rect.width / GRID_COLS;
+		const rowHeight = rect.height / GRID_ROWS;
+		// RTL: column 1 is the rightmost one.
+		const fromRight = rect.right - event.clientX;
+		const col = Math.floor(fromRight / colWidth - (box.w - 1) / 2);
+		const row = Math.floor(
+			(event.clientY - rect.top) / rowHeight - (box.h - 1) / 2,
+		);
+		return {
+			x: Math.min(GRID_COLS - box.w, Math.max(0, col)),
+			y: Math.min(GRID_ROWS - box.h, Math.max(0, row)),
+		};
+	};
+
+	const startDrag = (event, widget) => {
+		// Only the primary button drags; a right-click should not pick a widget up.
+		if (event.button !== 0) return;
+		event.currentTarget.setPointerCapture?.(event.pointerId);
+		setDrag({
+			id: widget.id,
+			w: widget.w,
+			h: widget.h,
+			x: widget.x,
+			y: widget.y,
+			// Until the pointer reaches another cell this is still a click, which
+			// opens the widget's panel rather than moving it.
+			moved: false,
+		});
+	};
+
+	const moveDrag = (event) => {
+		if (!drag) return;
+		const cell = cellAt(event, drag);
+		if (cell && (cell.x !== drag.x || cell.y !== drag.y))
+			setDrag({ ...drag, ...cell, moved: true });
+	};
+
+	const endDrag = () => {
+		if (!drag) return;
+		const widget = widgets.find((item) => item.id === drag.id);
+		setDrag(null);
+		if (!widget) return;
+		// A press that never left its cell is a click: select the widget so its
+		// panel opens, and move nothing.
+		if (!drag.moved) {
+			setEditing((current) => (current === widget.id ? null : widget.id));
+			return;
+		}
+		const peers = widgets.filter((item) => item.id !== drag.id);
+		// A drop onto an occupied cell is nudged to the nearest free one rather
+		// than rejected, so a near-miss still lands.
+		const slot = nearestFreeSlot({ ...widget, x: drag.x, y: drag.y }, peers);
+		if (!slot) return toast("این جا پر است", "error");
+		patchWidget(widget.id, slot);
+	};
+
+	// Only a press that has actually left its cell draws the grid lines and the
+	// drop ghost; a plain click just opens a panel and should not flash them.
+	const dragging =
+		drag?.moved === true
+			? (widgets.find((item) => item.id === drag.id) ?? null)
+			: null;
+	const ghostTaken = dragging
+		? !fits(
+				{ ...dragging, x: drag.x, y: drag.y },
+				widgets.filter((item) => item.id !== drag.id),
+			)
+		: false;
+	return (
+		<div className="bg-canvas border border-borderDark rounded-2xl p-5 space-y-4">
+			<h3 className="text-sm font-bold text-fg flex items-center gap-2">
+				<span className="w-2 h-2 rounded-full bg-cyan-400" />
+				ویجت‌های صفحهٔ قفل
+			</h3>
+			<p className="text-[11px] text-fgMuted leading-relaxed">
+				روی هر ویجت در پیش‌نمایش کلیک کنید تا اندازه و تنظیماتش باز شود، یا آن را
+				بکشید تا روی شبکهٔ {toFa(GRID_COLS)}×{toFa(GRID_ROWS)} خانه‌ای جابه‌جا شود.
+				خودِ صفحهٔ قفل فقط نمایشی است و تنها لینک‌ها و دکمهٔ قفل‌گشایی در آن
+				کلیک‌شدنی‌اند.
+			</p>
+
+			{/* The preview: the lock screen's own grid and glass, at 9/16 of the
+			    screen's shape so a full-width widget reads the same here. Capped in
+			    height and centred, or on a wide settings pane it would push the
+			    panel of whichever widget is selected off the bottom of the screen. */}
+			<div
+				className="relative mx-auto w-full rounded-2xl border border-borderDark bg-slate-950 overflow-hidden text-white"
+				// The cap is on width, not height: capping the height of an
+				// aspect-ratio box leaves the width alone and stretches the shape,
+				// which would stop the preview matching the real screen.
+				style={{ aspectRatio: "16 / 9", maxWidth: "39rem" }}
+			>
+				<div
+					className="absolute inset-0 bg-cover bg-center"
+					style={{
+						background: wallpaperCss(settings.wallpaper),
+						opacity: (settings.wallpaperOpacity ?? 100) / 100,
+						filter: `blur(${settings.wallpaperBlur ?? 0}px)`,
+					}}
+				/>
+				<span
+					className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-white/30 px-3 py-1.5 text-lg font-light"
+					style={{
+						backgroundColor: `rgba(255,255,255,${(settings.glassOpacity ?? 18) / 100})`,
+						backdropFilter: `blur(${settings.glassBlur ?? 24}px)`,
+						WebkitBackdropFilter: `blur(${settings.glassBlur ?? 24}px)`,
+					}}
+				>
+					۱۲:۳۰
+				</span>
+
+				<WidgetGrid
+					innerRef={gridRef}
+					/* Tighter than the lock screen's own gap: the finer grid puts 12
+					   rows in a 16/9 box here, where a 6px gap would be most of a cell. */
+					className="absolute inset-0 z-10 gap-1 p-1.5"
+				>
+					{/* The empty cells, drawn only while a drag is in flight so the
+					    preview is not a permanent chequerboard. */}
+					{dragging &&
+						GRID_CELLS.map((cell) => (
+							<span
+								key={cell.key}
+								className="rounded-sm border border-dashed border-white/15"
+								style={{
+									gridColumn: `${cell.x + 1} / span 1`,
+									gridRow: `${cell.y + 1} / span 1`,
+								}}
+								aria-hidden="true"
+							/>
+						))}
+					{dragging && (
+						<span
+							className={`rounded-xl border-2 border-dashed ${
+								ghostTaken ? "border-rose-400/80" : "border-emerald-300/80"
+							}`}
+							style={cellStyle({ ...dragging, x: drag.x, y: drag.y })}
+							aria-hidden="true"
+						/>
+					)}
+					{widgets.map((widget) => (
+						<button
+							key={widget.id}
+							type="button"
+							onPointerDown={(event) => startDrag(event, widget)}
+							onPointerMove={moveDrag}
+							onPointerUp={endDrag}
+							onPointerCancel={() => setDrag(null)}
+							// A press whose release never arrives — the capture is taken
+							// away, the window loses focus — would otherwise leave the grid
+							// lines and the drop ghost on screen for good.
+							onLostPointerCapture={() => setDrag(null)}
+							title={`${widgetLabel(widget.type)} — کلیک برای تنظیمات، کشیدن برای جابه‌جایی`}
+							className={`min-w-0 cursor-grab rounded-xl text-start transition ${
+								dragging?.id === widget.id
+									? "opacity-40"
+									: "hover:ring-2 hover:ring-emerald-400/60"
+							} ${editing === widget.id ? "ring-2 ring-emerald-400 ring-offset-2 ring-offset-slate-950" : ""}`}
+							style={{ ...cellStyle(widget), touchAction: "none" }}
+						>
+							<WidgetBody
+								widget={widget}
+								settings={widgetSettings}
+								interactive={false}
+								data={widgetData}
+							/>
+						</button>
+					))}
+				</WidgetGrid>
+			</div>
+
+			{/* The panel for whichever widget is selected in the preview. It sits
+			    directly under the preview so the widget being edited and its
+			    settings are in view together, and there is one panel rather than a
+			    row per widget: the preview is the list. */}
+			{selected ? (
+				<WidgetPanel
+					widget={selected}
+					onClose={() => setEditing(null)}
+					onRemove={() => removeWidget(selected.id)}
+					onSize={(key) => changeSize(selected, key)}
+					onChange={(props) => patchWidget(selected.id, { props })}
+				/>
+			) : (
+				<p className="rounded-xl border border-dashed border-borderDark bg-elevated/40 px-4 py-3 text-center text-[11px] text-fgSubtle">
+					{widgets.length === 0
+						? "هنوز ویجتی اضافه نشده است. از دکمه‌های زیر یکی اضافه کنید."
+						: "برای تغییر اندازه و تنظیمات، روی یک ویجت در پیش‌نمایش بالا کلیک کنید."}
+				</p>
+			)}
+
+			<div className="space-y-2">
+				<span className="block text-[11px] font-semibold text-fgMuted">
+					افزودن ویجت
+				</span>
+				<div className="flex flex-wrap gap-2">
+					{Object.entries(WIDGET_TYPES).map(([type, spec]) => (
+						<button
+							key={type}
+							type="button"
+							onClick={() => addWidget(type)}
+							title={spec.hint}
+							className="group flex items-center gap-1.5 rounded-xl border border-borderDark bg-elevated/60 px-3 py-2 text-xs font-medium text-fg transition hover:border-emerald-500/60 hover:bg-emerald-500/10 hover:text-emerald-300"
+						>
+							<Icons.plus className="w-3.5 h-3.5 text-fgSubtle transition group-hover:text-emerald-400" />
+							{spec.label}
+						</button>
+					))}
+				</div>
+			</div>
+		</div>
+	);
+}
+
+/* One widget's settings, opened by clicking it in the preview: what it is, how
+   big it is, its own options, and the one button that removes it. */
+function WidgetPanel({ widget, onClose, onRemove, onSize, onChange }) {
+	const spec = WIDGET_TYPES[widget.type];
+	return (
+		<div className="rounded-xl border border-emerald-500/40 bg-elevated/60 p-4 space-y-3">
+			<div className="flex flex-wrap items-center gap-2">
+				<span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+				<span className="min-w-0 flex-1">
+					<span className="block text-xs font-bold text-fg truncate">
+						{spec.label}
+					</span>
+					<span className="block text-[10px] text-fgSubtle truncate">
+						{spec.hint}
+					</span>
+				</span>
+				<Button variant="danger" onClick={onRemove} title="حذف ویجت">
+					<Icons.trash className="w-3.5 h-3.5" />
+				</Button>
+				<Button onClick={onClose} title="بستن">
+					<Icons.close className="w-3.5 h-3.5" />
+				</Button>
+			</div>
+
+			{/* Size as a row of chips rather than a dropdown: the shape of a widget
+			    is the thing being chosen, so every option is visible at once and
+			    each chip is drawn in the proportion it stands for. */}
+			<Field label="اندازه">
+				<div className="flex flex-wrap gap-1.5">
+					{spec.sizes.map((key) => {
+						const [w, h] = key.split("x").map(Number);
+						const active = sizeOf(widget.w, widget.h) === key;
+						return (
+							<button
+								key={key}
+								type="button"
+								onClick={() => onSize(key)}
+								aria-pressed={active}
+								title={`${w} ستون در ${h} ردیف`}
+								className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 transition ${
+									active
+										? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
+										: "border-borderDark bg-canvas text-fgMuted hover:border-emerald-500/50 hover:text-fg"
+								}`}
+							>
+								{/* A thumbnail of the shape, so «۸×۱» and «۲×۳» are told
+								    apart by their outline and not only by their digits. */}
+								<span
+									className={`block rounded-sm ${active ? "bg-emerald-400" : "bg-fgSubtle/60"}`}
+									style={{ width: w * 2.5, height: h * 2.5 }}
+									aria-hidden="true"
+								/>
+								<span className="text-[10px] font-medium" dir="ltr">
+									{key.replace("x", "×")}
+								</span>
+							</button>
+						);
+					})}
+				</div>
+			</Field>
+
+			<WidgetEditor widget={widget} onChange={onChange} />
+		</div>
+	);
+}
+
+/* The options of one widget, below the size chips. Most types get a heading
+   field, since most show one; the clock does not, so it is left out there
+   rather than offered and ignored. */
+function WidgetEditor({ widget, onChange }) {
+	const { props, type } = widget;
+	const patch = (next) => onChange({ ...props, ...next });
+
+	if (type === "links")
+		return <LinksWidgetEditor widget={widget} onChange={onChange} />;
+
+	return (
+		<div className="space-y-3 border-t border-borderDark/70 pt-3">
+			{type !== "clock" && (
+				<Field
+					label="عنوان ویجت"
+					hint="در ویجت‌های یک‌ردیفی جا نمی‌شود و نمایش داده نمی‌شود"
+				>
+					<Input
+						value={props.title}
+						maxLength={40}
+						onChange={(event) => patch({ title: event.target.value })}
+					/>
+				</Field>
+			)}
+
+			{type === "clock" && (
+				<>
+					<Field label="رنگ عدد ساعت">
+						<div className="flex flex-wrap gap-1.5">
+							{Object.entries(CLOCK_COLORS).map(([key, tone]) => (
+								<button
+									key={key}
+									type="button"
+									onClick={() => patch({ color: key })}
+									aria-pressed={props.color === key}
+									title={tone.label}
+									className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] transition ${
+										props.color === key
+											? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
+											: "border-borderDark bg-canvas text-fgMuted hover:border-emerald-500/50 hover:text-fg"
+									}`}
+								>
+									<span
+										className="block h-3 w-3 rounded-full outline outline-1 -outline-offset-1 outline-black/20"
+										style={{ backgroundColor: tone.css }}
+										aria-hidden="true"
+									/>
+									{tone.label}
+								</button>
+							))}
+						</div>
+					</Field>
+					<Switch
+						checked={props.showSeconds}
+						onChange={(value) => patch({ showSeconds: value })}
+						label="نمایش ثانیه"
+						hint="مثل ۱۲:۳۰:۴۵ به جای ۱۲:۳۰"
+					/>
+					<Switch
+						checked={props.showDate}
+						onChange={(value) => patch({ showDate: value })}
+						label="نمایش تاریخ و فصل"
+						hint="روز هفته، تاریخ خورشیدی و برچسب فصل"
+					/>
+					<Switch
+						checked={props.showWeather}
+						onChange={(value) => patch({ showWeather: value })}
+						label="نمایش آب‌وهوا"
+						hint="اگر آب‌وهوا در بخش «پس‌زمینه و شیشه» خاموش باشد، اینجا هم چیزی نمی‌آید"
+					/>
+					<p className="text-[10px] text-fgSubtle leading-relaxed">
+						در ویجت‌های کوچک، تاریخ و آب‌وهوا جا نمی‌شوند و تنها خودِ ساعت دیده
+						می‌شود.
+					</p>
+				</>
+			)}
+
+			{type === "focus" && (
+				<>
+					<Switch
+						checked={props.showLabel}
+						onChange={(value) => patch({ showLabel: value })}
+						label="نمایش نام مرحله"
+						hint="«تمرکز» یا «استراحت» زیر عدد؛ در ویجت‌های یک‌ردیفی دیده نمی‌شود"
+					/>
+					<p className="text-[10px] text-fgSubtle leading-relaxed">
+						این ویجت همان تایمر تب «تمرکز» را نشان می‌دهد و اندازهٔ عدد از ابعاد
+						خودِ ویجت می‌آید. در صفحهٔ قفل قابل شروع یا توقف نیست.
+					</p>
+				</>
+			)}
+
+			{(type === "schedules" ||
+				type === "tasks" ||
+				type === "overdueTasks") && (
+				<Field label="تعداد سطرها" hint="بیشتر از این، درون ویجت اسکرول می‌شود">
+					<Select
+						className="w-24"
+						value={String(props.count)}
+						onChange={(event) => patch({ count: Number(event.target.value) })}
+					>
+						{[1, 2, 3, 4, 5, 6, 8, 10, 12].map((value) => (
+							<option key={value} value={value}>
+								{toFa(value)}
+							</option>
+						))}
+					</Select>
+				</Field>
+			)}
+
+			{type === "schedules" && (
+				<Switch
+					checked={props.onlyDue}
+					onChange={(value) => patch({ onlyDue: value })}
+					label="تنها سررسیدهای نزدیک"
+					hint="عقب‌افتاده و تا یک هفتهٔ آینده؛ در غیر این صورت همهٔ اقساط پرداخت‌نشده"
+				/>
+			)}
+
+			{type === "tasks" && (
+				<Field label="بازهٔ کارها">
+					<Select
+						className="w-44"
+						value={props.scope}
+						onChange={(event) => patch({ scope: event.target.value })}
+					>
+						{TASK_SCOPES.map((key) => (
+							<option key={key} value={key}>
+								{TASK_SCOPE_LABELS[key]}
+							</option>
+						))}
+					</Select>
+				</Field>
+			)}
+
+			{type === "overdueTasks" && (
+				<p className="text-[10px] text-fgSubtle leading-relaxed">
+					اگر کار عقب‌افتاده‌ای نباشد، این ویجت در صفحهٔ قفل دیده نمی‌شود.
+				</p>
+			)}
+
+			{type === "notes" && <NotesWidgetPicker props={props} patch={patch} />}
+
+			{type !== "focus" && (
+				<p className="text-[10px] text-fgSubtle leading-relaxed">
+					این ویجت فقط نمایشی است: در صفحهٔ قفل هیچ بخشی از آن کلیک‌شدنی نیست و
+					چیزی را تغییر نمی‌دهد.
+				</p>
+			)}
+		</div>
+	);
+}
+
+/* Which notes one «یادداشت‌ها» widget shows. Only ids are stored, so the text
+   is always read fresh from the board and an edited note is never shown stale.
+   Archived notes are not offered: the widget drops them anyway. */
+function NotesWidgetPicker({ props, patch }) {
+	const { state } = useStore();
+	const notes = (state.noteBoard?.notes ?? []).filter((note) => !note.archived);
+	const chosen = new Set(props.noteIds);
+
+	const toggle = (id) =>
+		patch({
+			noteIds: chosen.has(id)
+				? props.noteIds.filter((item) => item !== id)
+				: [...props.noteIds, id].slice(0, 12),
+		});
+
+	return (
+		<>
+			<Field label="تعداد خطوط متن" hint="صفر یعنی تنها عنوان یادداشت دیده شود">
+				<Select
+					className="w-24"
+					value={String(props.lines)}
+					onChange={(event) => patch({ lines: Number(event.target.value) })}
+				>
+					{[0, 1, 2, 3, 4, 6, 8].map((value) => (
+						<option key={value} value={value}>
+							{toFa(value)}
+						</option>
+					))}
+				</Select>
+			</Field>
+
+			{notes.length === 0 ? (
+				<p className="text-[11px] text-fgSubtle">
+					هنوز یادداشتی در تب «یادداشت‌ها» ساخته نشده است.
+				</p>
+			) : (
+				<Field
+					label="یادداشت‌های انتخابی"
+					hint={`${toFa(chosen.size)} از حداکثر ${toFa(12)} انتخاب شده`}
+				>
+					<ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-borderDark bg-canvas p-1.5">
+						{notes.map((note) => (
+							<li key={note.id}>
+								<label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-elevated/70">
+									<input
+										type="checkbox"
+										className="accent-emerald-500"
+										checked={chosen.has(note.id)}
+										onChange={() => toggle(note.id)}
+									/>
+									<span className="min-w-0 flex-1 truncate text-xs text-fg">
+										{noteTitle(note) || "بدون عنوان"}
+									</span>
+								</label>
+							</li>
+						))}
+					</ul>
+				</Field>
+			)}
+		</>
+	);
+}
+
+/* The link list of one «لینک‌های مورد علاقه» widget. A row is only written
+   once its URL passes `safeUrl`, so a half-typed address never reaches the
+   lock screen, and `javascript:` never reaches it at all. */
+function LinksWidgetEditor({ widget, onChange }) {
+	const toast = useToast();
+	const { title, links } = widget.props;
+	const [label, setLabel] = useState("");
+	const [url, setUrl] = useState("");
+
+	const addLink = () => {
+		const safe = safeUrl(url);
+		if (!safe) return toast("نشانی باید با http یا https باشد", "error");
+		if (links.length >= 24) return toast("حداکثر ۲۴ لینک", "error");
+		onChange({
+			title,
+			links: [
+				...links,
+				{ id: nanoId(), label: label.trim() || hostLabel(safe), url: safe },
+			],
+		});
+		setLabel("");
+		setUrl("");
+	};
+
+	return (
+		<div className="space-y-3 border-t border-borderDark/70 pt-3">
+			<Field label="عنوان ویجت" hint="تنها در اندازه‌های دو ردیفی دیده می‌شود">
+				<Input
+					value={title}
+					maxLength={40}
+					onChange={(event) => onChange({ title: event.target.value, links })}
+				/>
+			</Field>
+
+			{links.length > 0 && (
+				<ul className="space-y-1.5">
+					{links.map((link) => (
+						<li
+							key={link.id}
+							className="flex items-center gap-2 rounded-lg bg-canvas border border-borderDark px-2.5 py-1.5"
+						>
+							<span className="flex-1 min-w-0">
+								<span className="block text-xs text-fg font-bold truncate">
+									{link.label}
+								</span>
+								<span className="block text-[10px] text-fgSubtle truncate">
+									{link.url}
+								</span>
+							</span>
+							<Button
+								variant="danger"
+								onClick={() =>
+									onChange({
+										title,
+										links: links.filter((item) => item.id !== link.id),
+									})
+								}
+								title="حذف لینک"
+							>
+								<Icons.trash className="w-3.5 h-3.5" />
+							</Button>
+						</li>
+					))}
+				</ul>
+			)}
+
+			<div className="flex flex-wrap items-end gap-2">
+				<Field label="نام">
+					<Input
+						className="w-32"
+						value={label}
+						maxLength={24}
+						placeholder="گیت‌هاب"
+						onChange={(event) => setLabel(event.target.value)}
+					/>
+				</Field>
+				<Field label="نشانی">
+					<Input
+						className="w-56"
+						value={url}
+						dir="ltr"
+						placeholder="https://github.com"
+						onChange={(event) => setUrl(event.target.value)}
+						onKeyDown={(event) => event.key === "Enter" && addLink()}
+					/>
+				</Field>
+				<Button variant="primary" onClick={addLink}>
+					<Icons.plus className="w-4 h-4" />
+					افزودن
+				</Button>
+			</div>
+			<p className="text-[10px] text-fgSubtle leading-relaxed">
+				آیکون هر سایت از سرویس فاوآیکون گوگل گرفته می‌شود؛ یعنی دامنهٔ هر لینک به
+				گوگل فرستاده می‌شود. اگر دریافت نشود، حرف اول نام نمایش داده می‌شود.
+			</p>
+		</div>
+	);
+}
+
 /* ----------------------------------------------------------- font picker -- */
 
 /* Only fonts installed on this machine are offered, so a preview always shows
@@ -1591,6 +2295,14 @@ const SECTIONS = [
 		Panel: ({ s, setSettings }) => (
 			<LockScreenSettings settings={s.lockScreen} setSettings={setSettings} />
 		),
+	},
+	{
+		id: "widgets",
+		label: "ویجت‌ها",
+		hint: "ویجت‌های صفحهٔ قفل و جای آن‌ها",
+		// The rail shows icons only, so this cannot repeat `grid` («ظاهر»).
+		icon: Icons.bookmark,
+		Panel: WidgetsSection,
 	},
 	{
 		id: "pomodoro",

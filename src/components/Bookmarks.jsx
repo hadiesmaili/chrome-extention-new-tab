@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-	closeTab,
 	closeTabs,
 	faviconUrl,
 	focusTab,
@@ -37,9 +36,9 @@ const matches = (query, title, url) => {
 /* --------------------------------------------------- live browser panels -- */
 
 /**
- * One permission-gated panel. `load` fetches the rows and `toolbar` renders
- * them, receiving `{ items, refresh }` so a bulk action can reload the panel.
- * Each panel owns its permission state, so a denied one never blocks the rest.
+ * One permission-gated panel. `load` fetches the rows; `render` draws one.
+ * The panel owns its own permission state, so a denied panel never blocks
+ * the others. `toolbar` is given the loaded rows for bulk actions.
  */
 function LivePanel({
 	title,
@@ -77,8 +76,10 @@ function LivePanel({
 		if (ok) refresh();
 	};
 
+	// A fixed height keeps the three panels aligned whatever their toolbars
+	// and row counts are; the list inside scrolls instead of growing.
 	return (
-		<div className="bg-canvas border border-borderDark rounded-2xl p-4 flex flex-col gap-3 min-h-0">
+		<div className="bg-canvas border border-borderDark rounded-2xl p-4 flex flex-col gap-3 min-h-0 h-[32rem]">
 			<div className="flex items-center justify-between gap-2 pb-2 border-b border-borderDark/70">
 				<span
 					className={`text-xs font-bold flex items-center gap-1.5 min-w-0 ${a.text}`}
@@ -178,13 +179,15 @@ const PillBtn = ({ onClick, title, tone = "default", disabled, children }) => (
 );
 
 const ScrollArea = ({ children }) => (
-	<div className="space-y-2 overflow-y-auto flex-1 min-h-0 max-h-[26rem] pl-1">
+	<div className="space-y-2 overflow-y-auto flex-1 min-h-0 pl-1">
 		{children}
 	</div>
 );
 
 const EmptyNote = ({ children }) => (
-	<p className="text-[11px] text-fgSubtle text-center py-6">{children}</p>
+	<p className="flex-1 min-h-0 grid place-items-center text-[11px] text-fgSubtle text-center py-6">
+		{children}
+	</p>
 );
 
 const LinkRow = ({ url, title, subtitle, onCopy }) => (
@@ -286,12 +289,6 @@ function OpenTabsBody({ items, refresh, fa, toast }) {
 		toast(`${num(n, fa)} تب تکراری بسته شد`);
 	};
 
-	const copyVisible = async () => {
-		if (visible.length === 0) return;
-		await copyToClipboard(visible.map((t) => t.url).join("\n"));
-		toast(`${num(visible.length, fa)} آدرس کپی شد`);
-	};
-
 	return (
 		<>
 			<PanelToolbar
@@ -325,14 +322,6 @@ function OpenTabsBody({ items, refresh, fa, toast }) {
 					<Icons.trash className="w-3 h-3" />
 					تکراری‌ها ({num(duplicates.length, fa)})
 				</PillBtn>
-				<PillBtn
-					onClick={copyVisible}
-					disabled={visible.length === 0}
-					title="کپی آدرس تب‌های نمایش‌داده‌شده"
-				>
-					<Icons.copy className="w-3 h-3" />
-					کپی لینک‌ها
-				</PillBtn>
 			</PanelToolbar>
 
 			{visible.length === 0 ? (
@@ -344,17 +333,35 @@ function OpenTabsBody({ items, refresh, fa, toast }) {
 					{visible.map((t) => {
 						const isSelected = liveSelected.includes(t.id);
 						return (
-							<div key={t.id} className="group relative">
+							<div
+								key={t.id}
+								className={`group flex items-center gap-2.5 p-2.5 rounded-xl border transition ${
+									isSelected
+										? "bg-emerald-500/10 border-emerald-500/50"
+										: t.active
+											? "bg-emerald-500/5 border-emerald-500/30"
+											: "bg-surface hover:bg-elevated border-borderDark"
+								}`}
+							>
+								{/* The checkbox leads the row so a selection stays readable
+								    without overlapping the title. */}
+								<button
+									type="button"
+									onClick={() => toggle(t.id)}
+									title={isSelected ? "لغو انتخاب" : "انتخاب تب"}
+									aria-pressed={isSelected}
+									className={`w-4 h-4 shrink-0 grid place-items-center rounded border transition ${
+										isSelected
+											? "bg-emerald-500 border-emerald-500 text-white"
+											: "border-borderDark text-transparent hover:border-emerald-500/50"
+									}`}
+								>
+									<Icons.check className="w-2.5 h-2.5" />
+								</button>
 								<button
 									type="button"
 									onClick={() => focusTab(t.id)}
-									className={`w-full text-right p-2.5 pe-2.5 ps-16 rounded-xl border transition flex items-center gap-2.5 ${
-										isSelected
-											? "bg-emerald-500/10 border-emerald-500/50"
-											: t.active
-												? "bg-emerald-500/5 border-emerald-500/30"
-												: "bg-surface hover:bg-elevated border-borderDark"
-									}`}
+									className="min-w-0 flex-1 text-right flex items-center gap-2.5"
 								>
 									<img
 										src={t.favIconUrl || faviconUrl(t.url, 32)}
@@ -376,31 +383,6 @@ function OpenTabsBody({ items, refresh, fa, toast }) {
 										</span>
 									</span>
 								</button>
-								{/* The checkbox is always visible so a selection stays readable;
-								    the destructive per-row close only appears on hover. */}
-								<div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
-									<button
-										type="button"
-										onClick={() => closeTab(t.id).then(refresh)}
-										title="بستن تب"
-										className="text-fgSubtle hover:text-danger opacity-0 group-hover:opacity-100 transition"
-									>
-										<Icons.close className="w-3.5 h-3.5" />
-									</button>
-									<button
-										type="button"
-										onClick={() => toggle(t.id)}
-										title={isSelected ? "لغو انتخاب" : "انتخاب تب"}
-										aria-pressed={isSelected}
-										className={`w-4 h-4 grid place-items-center rounded border transition ${
-											isSelected
-												? "bg-emerald-500 border-emerald-500 text-white"
-												: "border-borderDark text-transparent hover:border-emerald-500/50"
-										}`}
-									>
-										<Icons.check className="w-2.5 h-2.5" />
-									</button>
-								</div>
 							</div>
 						);
 					})}
@@ -412,20 +394,14 @@ function OpenTabsBody({ items, refresh, fa, toast }) {
 
 /* ------------------------------------------------------- link list panel -- */
 
-/** Shared body for the bookmarks and top-sites panels: search plus copy-all. */
-function LinkListBody({ items, fa, toast, placeholder, emptyText }) {
+/** Shared body for the bookmarks and top-sites panels: search plus per-row copy. */
+function LinkListBody({ items, toast, placeholder, emptyText }) {
 	const [query, setQuery] = useState("");
 
 	const visible = useMemo(
 		() => items.filter((i) => matches(query, i.title, i.url)),
 		[items, query],
 	);
-
-	const copyVisible = async () => {
-		if (visible.length === 0) return;
-		await copyToClipboard(visible.map((i) => i.url).join("\n"));
-		toast(`${num(visible.length, fa)} آدرس کپی شد`);
-	};
 
 	const copyOne = async (url) => {
 		await copyToClipboard(url);
@@ -434,16 +410,11 @@ function LinkListBody({ items, fa, toast, placeholder, emptyText }) {
 
 	return (
 		<>
-			<PanelToolbar query={query} onQuery={setQuery} placeholder={placeholder}>
-				<PillBtn
-					onClick={copyVisible}
-					disabled={visible.length === 0}
-					title="کپی همه آدرس‌های نمایش‌داده‌شده"
-				>
-					<Icons.copy className="w-3 h-3" />
-					کپی لینک‌ها
-				</PillBtn>
-			</PanelToolbar>
+			<PanelToolbar
+				query={query}
+				onQuery={setQuery}
+				placeholder={placeholder}
+			/>
 
 			{visible.length === 0 ? (
 				<EmptyNote>
@@ -485,7 +456,9 @@ export default function Bookmarks() {
 					subtitle="تب‌های باز مرورگر، نشانک‌ها و پربازدیدها — با جست‌وجو و عملیات گروهی"
 				/>
 
-				<div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+				{/* `items-stretch` keeps the three panels the same height even though
+				    their toolbars and row counts differ. */}
+				<div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
 					<LivePanel
 						title="تب‌های باز مرورگر"
 						accentName="emerald"
@@ -513,7 +486,6 @@ export default function Bookmarks() {
 						toolbar={({ items }) => (
 							<LinkListBody
 								items={items}
-								fa={fa}
 								toast={toast}
 								placeholder="جست‌وجو در نشانک‌ها…"
 								emptyText="نشانکی یافت نشد."
@@ -531,7 +503,6 @@ export default function Bookmarks() {
 						toolbar={({ items }) => (
 							<LinkListBody
 								items={items}
-								fa={fa}
 								toast={toast}
 								placeholder="جست‌وجو در پربازدیدها…"
 								emptyText="موردی یافت نشد."

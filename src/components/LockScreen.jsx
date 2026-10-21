@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
-import { clockParts, jalaliSeason, toFa, weekdayFa } from "../lib/datetime";
-import { JALALI_MONTHS, toJalali } from "../lib/jalali";
+import { useEffect, useMemo, useState } from "react";
 import { loadLockWallpaper } from "../lib/lockscreen";
 import { wallpaperCss } from "../lib/wallpapers";
 import { fetchWeather } from "../lib/weather";
+import { useSchedules } from "../schedules";
+import { useStore } from "../store";
+import { useTasks } from "../tasks";
+import { cellStyle, WidgetBody, WidgetGrid } from "./LockWidgets";
 import { Icons } from "./ui";
-import WeatherGlyph from "./WeatherGlyph";
 
 export default function LockScreen({ settings, onUnlock }) {
 	const [wallpaperUrl, setWallpaperUrl] = useState("");
@@ -52,12 +53,27 @@ export default function LockScreen({ settings, onUnlock }) {
 		wallpaper,
 		wallpaperOpacity = 100,
 		wallpaperBlur = 0,
-		glassOpacity = 18,
-		glassBlur = 24,
 		showWeather = true,
 		weatherCity = "",
 		weatherCoords = null,
+		widgets = [],
 	} = settings.lockScreen ?? {};
+	/* The glass settings a widget reads, plus the one app-level setting it needs:
+	   `faDigits` decides whether the countdown and the date labels are shown in
+	   Persian digits, and it is not a lock-screen setting of its own. */
+	const widgetSettings = {
+		...(settings.lockScreen ?? {}),
+		faDigits: settings.faDigits,
+	};
+
+	/* Everything the read-only widgets display, gathered here so a widget never
+	   reads a store itself. All of it is already loaded for the app behind the
+	   lock, so none of this costs a fetch; the widgets only ever read it.
+	   `now` is the clock's own tick, which is what makes the focus countdown
+	   move without a second timer. */
+	const { state } = useStore();
+	const { tasks } = useTasks();
+	const { plans, instalments } = useSchedules();
 
 	/* Weather is decoration: a failed lookup leaves the chip out rather than
 	   showing an error over the clock. lib/weather.js caches, so remounting on
@@ -81,11 +97,30 @@ export default function LockScreen({ settings, onUnlock }) {
 		return () => controller.abort();
 	}, [showWeather, weatherCity, lat, lon]);
 
-	const jalali = toJalali(now);
-	const season = jalali ? jalaliSeason(jalali.month) : "";
-	const dateLine = jalali
-		? toFa(`${jalali.day} ${JALALI_MONTHS[jalali.month - 1]} ${jalali.year}`)
-		: "";
+	const widgetData = useMemo(
+		() => ({
+			// A Date, not an epoch: the clock widget formats it, and every other
+			// widget only ever compares it.
+			now,
+			tasks,
+			plans,
+			instalments,
+			noteBoard: state.noteBoard,
+			timer: state.timer,
+			pomodoro: state.settings.pomodoro,
+			weather,
+		}),
+		[
+			now,
+			tasks,
+			plans,
+			instalments,
+			state.noteBoard,
+			state.timer,
+			state.settings.pomodoro,
+			weather,
+		],
+	);
 
 	return (
 		<section
@@ -131,61 +166,31 @@ export default function LockScreen({ settings, onUnlock }) {
 				</button>
 			</header>
 
-			<div
-				className="relative z-10 w-[min(92vw,32rem)] rounded-[2rem] border border-white/25 px-8 py-10 text-center shadow-2xl backdrop-saturate-150 sm:px-14 sm:py-12"
-				style={{
-					backgroundColor: `rgba(255,255,255,${glassOpacity / 100})`,
-					backdropFilter: `blur(${glassBlur}px)`,
-					WebkitBackdropFilter: `blur(${glassBlur}px)`,
-				}}
-			>
-				<span className="inline-flex items-center gap-2 rounded-full bg-white/25 px-3.5 py-1 outline outline-1 -outline-offset-1 outline-white/40">
-					<span className="text-xs font-semibold leading-4 text-white/90">
-						تقویم خورشیدی
-					</span>
-					<Icons.calendar className="h-3.5 w-3.5 text-white/75" />
-				</span>
-
-				<time className="mt-4 block text-8xl font-black leading-[0.95] text-white [text-shadow:0_4px_20px_rgba(0,0,0,0.25)]">
-					{toFa(clockParts(now).slice(0, 5))}
-				</time>
-
-				{/* Weekday, date and season read right-to-left as one line; the season
-            sits in its own pill at the end, as in the design. */}
-				<p className="mt-4 flex flex-wrap items-center justify-center gap-2">
-					<span className="text-lg font-bold leading-7 text-white">
-						{weekdayFa(now)}،
-					</span>
-					<span className="text-lg font-medium leading-7 text-white/90">
-						{dateLine}
-					</span>
-					<span className="rounded-md bg-white/25 px-2 py-0.5 text-xs font-medium leading-4 text-white/80 outline outline-1 -outline-offset-1 outline-white/20">
-						{season}
-					</span>
-				</p>
-				<span
-					className="mx-auto mt-3 block h-px w-48 --bg-white/30"
-					aria-hidden="true"
-				/>
-				{weather && (
-					<p className="mt-4 inline-flex items-center gap-2.5 rounded-full bg-white/20 px-4 py-1.5 shadow-sm outline outline-1 -outline-offset-1 outline-white/30 backdrop-blur-[6px]">
-						<WeatherGlyph
-							icon={weather.icon}
-							className="h-5 w-5 text-amber-200"
-						/>
-						<span className="text-sm font-bold leading-5 text-white">
-							{toFa(weather.temperature)}°
-						</span>
-						<span className="text-xs font-medium leading-4 text-white/85">
-							{weather.label}
-						</span>
-						<span className="h-1 w-1 rounded-full bg-white/50" />
-						<span className="text-xs leading-4 text-white/70">
-							{weather.city}
-						</span>
-					</p>
-				)}
-			</div>
+			{/* Everything on this screen is a widget now, the clock included, so
+			    there is one layer rather than a card with a grid over it. The
+			    layer ignores the pointer, which keeps the unlock button underneath
+			    reachable; each widget takes the pointer back for itself. The top
+			    row is kept clear of that button by the padding. */}
+			{widgets.length > 0 && (
+				<WidgetGrid
+					className="pointer-events-none absolute inset-0 z-20 gap-2 px-4 pb-4 pt-[4.5rem] sm:px-8 sm:pb-8"
+					style={{ gridAutoRows: "minmax(0, 1fr)" }}
+				>
+					{widgets.map((widget) => (
+						<div
+							key={widget.id}
+							className="pointer-events-auto min-w-0"
+							style={cellStyle(widget)}
+						>
+							<WidgetBody
+								widget={widget}
+								settings={widgetSettings}
+								data={widgetData}
+							/>
+						</div>
+					))}
+				</WidgetGrid>
+			)}
 		</section>
 	);
 }
