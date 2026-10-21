@@ -60,6 +60,12 @@ export async function closeTab(tabId) {
 	await api.tabs.remove(tabId);
 }
 
+/** Close several tabs in one call; ignores an already-gone id. */
+export async function closeTabs(tabIds) {
+	if (!api?.tabs || tabIds.length === 0) return;
+	await api.tabs.remove(tabIds);
+}
+
 /** Flattened browser bookmarks, most recently added first. */
 export async function listBookmarks(limit = 24) {
 	if (!api?.bookmarks) return [];

@@ -282,10 +282,10 @@ function JsonTool() {
 		</div>
 	);
 
-	/** Per-pane overlay: beautify, minify, syntax check, clear, and — while the
-	    split is open — a close-split button on both panes. Beautifying the first
-	    pane is what unlocks the line numbers. */
-	const paneActions = (runner, onClear) => (
+	/** Per-pane overlay: beautify, minify, syntax check, copy, clear, and — while
+	    the split is open — a close-split button on both panes. Copy takes only
+	    that pane's own text. Beautifying the first pane unlocks the line numbers. */
+	const paneActions = (runner, onClear, paneText) => (
 		<>
 			<JsonIconBtn
 				tone="brand"
@@ -313,6 +313,15 @@ function JsonTool() {
 				}
 			>
 				<Icons.braces className="w-3.5 h-3.5" />
+			</JsonIconBtn>
+			<JsonIconBtn
+				title="کپی این پنل"
+				onClick={async () => {
+					await copyToClipboard(paneText);
+					toast("متن JSON کپی شد");
+				}}
+			>
+				<Icons.copy className="w-3.5 h-3.5" />
 			</JsonIconBtn>
 			<JsonIconBtn tone="danger" title="پاک کردن متن" onClick={onClear}>
 				<Icons.eraser className="w-3.5 h-3.5" />
@@ -368,15 +377,6 @@ function JsonTool() {
 						<Icons.expand className="w-3.5 h-3.5" />
 					)}
 				</JsonIconBtn>
-				<JsonIconBtn
-					title="کپی JSON"
-					onClick={async () => {
-						await copyToClipboard(text);
-						toast("متن JSON کپی شد");
-					}}
-				>
-					<Icons.copy className="w-3.5 h-3.5" />
-				</JsonIconBtn>
 			</div>
 		</div>
 	);
@@ -387,10 +387,14 @@ function JsonTool() {
 				value={text}
 				onChange={setText}
 				showLines={beautified}
-				actions={paneActions(run, () => {
-					setText("");
-					setFeedback(null);
-				})}
+				actions={paneActions(
+					run,
+					() => {
+						setText("");
+						setFeedback(null);
+					},
+					text,
+				)}
 				className={fullscreen ? "flex-1" : "h-64"}
 			/>
 			<JsonStatusBar
@@ -408,10 +412,14 @@ function JsonTool() {
 				onChange={setTextB}
 				showLines={beautified}
 				placeholder="JSON دوم را برای مقایسه بچسبانید"
-				actions={paneActions(runB, () => {
-					setTextB("");
-					setFeedbackB(null);
-				})}
+				actions={paneActions(
+					runB,
+					() => {
+						setTextB("");
+						setFeedbackB(null);
+					},
+					textB,
+				)}
 				className={fullscreen ? "flex-1" : "h-64"}
 			/>
 			<JsonStatusBar

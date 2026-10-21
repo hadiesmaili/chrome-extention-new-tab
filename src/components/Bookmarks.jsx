@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
 	closeTab,
+	closeTabs,
 	faviconUrl,
 	focusTab,
 	hasPermission,
@@ -12,28 +13,11 @@ import {
 	requestPermission,
 } from "../lib/browser";
 import { toFa } from "../lib/datetime";
-import { nanoId } from "../lib/tools";
+import { copyToClipboard } from "../lib/tools";
 import { useStore } from "../store";
-import {
-	accent,
-	Button,
-	Card,
-	CardHead,
-	Field,
-	Icons,
-	Input,
-	Modal,
-	Select,
-	useToast,
-} from "./ui";
+import { accent, Button, Card, CardHead, Icons, useToast } from "./ui";
 
 const num = (v, fa) => (fa ? toFa(v) : String(v));
-
-const normalizeUrl = (url) => {
-	const value = url.trim();
-	if (!value) return "";
-	return /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`;
-};
 
 const hostOf = (url) => {
 	try {
@@ -43,9 +27,29 @@ const hostOf = (url) => {
 	}
 };
 
+/** Case-insensitive match over the two strings a row actually shows. */
+const matches = (query, title, url) => {
+	const q = query.trim().toLowerCase();
+	if (!q) return true;
+	return `${title} ${url}`.toLowerCase().includes(q);
+};
+
 /* --------------------------------------------------- live browser panels -- */
 
-function LivePanel({ title, accentName, permission, emptyHint, load, render }) {
+/**
+ * One permission-gated panel. `load` fetches the rows and `toolbar` renders
+ * them, receiving `{ items, refresh }` so a bulk action can reload the panel.
+ * Each panel owns its permission state, so a denied one never blocks the rest.
+ */
+function LivePanel({
+	title,
+	accentName,
+	permission,
+	emptyHint,
+	load,
+	count,
+	toolbar,
+}) {
 	const [granted, setGranted] = useState(false);
 	const [items, setItems] = useState([]);
 	const [loading, setLoading] = useState(false);
@@ -74,28 +78,33 @@ function LivePanel({ title, accentName, permission, emptyHint, load, render }) {
 	};
 
 	return (
-		<div className="bg-canvas border border-borderDark rounded-2xl p-4 space-y-3 flex flex-col">
-			<div className="flex items-center justify-between pb-2 border-b border-borderDark/70">
+		<div className="bg-canvas border border-borderDark rounded-2xl p-4 flex flex-col gap-3 min-h-0">
+			<div className="flex items-center justify-between gap-2 pb-2 border-b border-borderDark/70">
 				<span
-					className={`text-xs font-bold flex items-center gap-1.5 ${a.text}`}
+					className={`text-xs font-bold flex items-center gap-1.5 min-w-0 ${a.text}`}
 				>
-					<span className={`w-2 h-2 rounded-full ${a.dot}`} />
-					{title}
+					<span className={`w-2 h-2 rounded-full shrink-0 ${a.dot}`} />
+					<span className="truncate">{title}</span>
 				</span>
-				{granted ? (
-					<button
-						type="button"
-						onClick={refresh}
-						className="text-fgSubtle hover:text-fg transition"
-						title="بازخوانی"
-					>
-						<Icons.refresh
-							className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
-						/>
-					</button>
-				) : (
-					<span className="text-[10px] text-fgSubtle ">قفل</span>
-				)}
+				<div className="flex items-center gap-2 shrink-0">
+					{granted && items.length > 0 && (
+						<span className="text-[10px] text-fgSubtle">{count(items)}</span>
+					)}
+					{granted ? (
+						<button
+							type="button"
+							onClick={refresh}
+							className="text-fgSubtle hover:text-fg transition"
+							title="بازخوانی"
+						>
+							<Icons.refresh
+								className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+							/>
+						</button>
+					) : (
+						<span className="text-[10px] text-fgSubtle">قفل</span>
+					)}
+				</div>
 			</div>
 
 			{!granted ? (
@@ -112,24 +121,77 @@ function LivePanel({ title, accentName, permission, emptyHint, load, render }) {
 						اجازه دسترسی
 					</Button>
 				</div>
-			) : items.length === 0 ? (
-				<p className="text-[11px] text-fgSubtle text-center py-6">
-					موردی یافت نشد.
-				</p>
 			) : (
-				<div className="space-y-2 overflow-y-auto max-h-80 pl-1">
-					{items.map(render)}
-				</div>
+				// The toolbar stays mounted on an empty list so its search box can be
+				// cleared — an empty result is usually the filter's doing.
+				toolbar({ items, refresh })
 			)}
 		</div>
 	);
 }
 
-const LinkRow = ({ url, title, subtitle, onClick, onRemove, removeTitle }) => (
+/** Search box plus any bulk buttons, shown above a panel's scroll area. */
+function PanelToolbar({ query, onQuery, placeholder, children }) {
+	return (
+		<div className="flex flex-col gap-2 shrink-0">
+			<div className="relative">
+				<input
+					value={query}
+					onChange={(e) => onQuery(e.target.value)}
+					placeholder={placeholder}
+					className="w-full bg-surface border border-borderDark rounded-xl ps-7 pe-7 py-1.5 text-[11px] text-fgBody placeholder:text-fgSubtle focus:outline-none focus:border-emerald-500/60 transition"
+				/>
+				<Icons.filter className="w-3 h-3 text-fgSubtle absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+				{query && (
+					<button
+						type="button"
+						onClick={() => onQuery("")}
+						title="پاک کردن جست‌وجو"
+						className="absolute end-2 top-1/2 -translate-y-1/2 text-fgSubtle hover:text-fg transition"
+					>
+						<Icons.close className="w-3 h-3" />
+					</button>
+				)}
+			</div>
+			{children && (
+				<div className="flex items-center gap-1 flex-wrap">{children}</div>
+			)}
+		</div>
+	);
+}
+
+/** Small pill button used by the panel toolbars. */
+const PillBtn = ({ onClick, title, tone = "default", disabled, children }) => (
+	<button
+		type="button"
+		onClick={onClick}
+		title={title}
+		disabled={disabled}
+		className={`px-2 py-1 rounded-lg border text-[10px] font-semibold transition flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed ${
+			tone === "danger"
+				? "bg-surface border-borderDark text-fgMuted hover:text-danger hover:border-rose-500/40"
+				: "bg-surface border-borderDark text-fgMuted hover:text-brand hover:border-emerald-500/40"
+		}`}
+	>
+		{children}
+	</button>
+);
+
+const ScrollArea = ({ children }) => (
+	<div className="space-y-2 overflow-y-auto flex-1 min-h-0 max-h-[26rem] pl-1">
+		{children}
+	</div>
+);
+
+const EmptyNote = ({ children }) => (
+	<p className="text-[11px] text-fgSubtle text-center py-6">{children}</p>
+);
+
+const LinkRow = ({ url, title, subtitle, onCopy }) => (
 	<div className="group relative">
 		<button
 			type="button"
-			onClick={onClick ?? (() => openUrl(url))}
+			onClick={() => openUrl(url)}
 			className="w-full text-right p-2.5 rounded-xl bg-surface hover:bg-elevated border border-borderDark transition flex items-center gap-2.5"
 		>
 			<img
@@ -146,215 +208,152 @@ const LinkRow = ({ url, title, subtitle, onClick, onRemove, removeTitle }) => (
 				<span className="block text-xs font-semibold text-fg truncate">
 					{title}
 				</span>
-				<span className="block text-[10px] text-fgMuted  truncate" dir="ltr">
+				<span className="block text-[10px] text-fgMuted truncate" dir="ltr">
 					{subtitle ?? hostOf(url)}
 				</span>
 			</span>
 		</button>
-		{onRemove && (
-			<button
-				type="button"
-				onClick={onRemove}
-				title={removeTitle}
-				className="absolute left-2 top-1/2 -translate-y-1/2 text-fgSubtle hover:text-danger opacity-0 group-hover:opacity-100 transition"
-			>
-				<Icons.close className="w-3.5 h-3.5" />
-			</button>
-		)}
+		<button
+			type="button"
+			onClick={onCopy}
+			title="کپی آدرس"
+			className="absolute left-2 top-1/2 -translate-y-1/2 text-fgSubtle hover:text-brand opacity-0 group-hover:opacity-100 transition"
+		>
+			<Icons.copy className="w-3.5 h-3.5" />
+		</button>
 	</div>
 );
 
-/* ------------------------------------------------------- custom columns -- */
+/* ------------------------------------------------------------ tabs panel -- */
 
-// The custom-columns card is commented out in the tab below for now; this
-// column and its two handlers are kept so re-enabling it needs no rework.
-// biome-ignore lint/correctness/noUnusedVariables: see above
-function CustomColumn({ column, onAddItem, onRemoveItem, onEdit, onRemove }) {
-	const { state } = useStore();
-	const a = accent(column.accent);
-	const fa = state.settings.faDigits;
+/**
+ * Open tabs with multi-select, bulk close, duplicate cleanup and copy.
+ * Clicking a row focuses its tab; the checkbox on the right selects it, so
+ * selecting never navigates away from the page.
+ */
+function OpenTabsBody({ items, refresh, fa, toast }) {
+	const [query, setQuery] = useState("");
+	const [selected, setSelected] = useState([]);
 
-	return (
-		<div className="bg-canvas border border-borderDark rounded-2xl p-4 space-y-3 flex flex-col">
-			<div className="flex items-center justify-between pb-2 border-b border-borderDark/70">
-				<span
-					className={`text-xs font-bold flex items-center gap-1.5 min-w-0 ${a.text}`}
-				>
-					<span className={`w-2 h-2 rounded-full shrink-0 ${a.dot}`} />
-					<span className="truncate">{column.title}</span>
-				</span>
-				<div className="flex items-center gap-1.5 shrink-0">
-					<span className="text-[10px] text-fgSubtle ">
-						{num(column.items.length, fa)}
-					</span>
-					<button
-						type="button"
-						onClick={onEdit}
-						className="text-fgSubtle hover:text-fg transition"
-						title="ویرایش ستون"
-					>
-						<Icons.gear className="w-3.5 h-3.5" />
-					</button>
-					<button
-						type="button"
-						onClick={onRemove}
-						className="text-fgSubtle hover:text-danger transition"
-						title="حذف ستون"
-					>
-						<Icons.trash className="w-3.5 h-3.5" />
-					</button>
-				</div>
-			</div>
-
-			<div className="space-y-2 overflow-y-auto max-h-80 pl-1 flex-1">
-				{column.items.map((item) => (
-					<LinkRow
-						key={item.id}
-						url={item.url}
-						title={item.title}
-						onRemove={() => onRemoveItem(item.id)}
-						removeTitle="حذف نشانک"
-					/>
-				))}
-				{column.items.length === 0 && (
-					<p className="text-[11px] text-fgSubtle text-center py-4">
-						خالی است.
-					</p>
-				)}
-			</div>
-
-			<button
-				type="button"
-				onClick={onAddItem}
-				className="w-full py-1.5 rounded-xl border border-dashed border-borderDark text-[11px] text-fgMuted hover:text-brand hover:border-emerald-500/40 transition flex items-center justify-center gap-1"
-			>
-				<Icons.plus className="w-3 h-3" />
-				افزودن نشانک
-			</button>
-		</div>
+	const visible = useMemo(
+		() => items.filter((t) => matches(query, t.title, t.url)),
+		[items, query],
 	);
-}
 
-/* ------------------------------------------------------------------ tab -- */
+	// A tab closed elsewhere must not stay selected, so the selection is pruned
+	// against the rows that actually came back.
+	const liveSelected = useMemo(
+		() => selected.filter((id) => items.some((t) => t.id === id)),
+		[selected, items],
+	);
 
-export default function Bookmarks() {
-	const { state, update } = useStore();
-	const toast = useToast();
-	const [itemDraft, setItemDraft] = useState(null);
-	const [columnDraft, setColumnDraft] = useState(null);
+	// Keep the first tab of each URL; every later one is a duplicate.
+	const duplicates = useMemo(() => {
+		const seen = new Set();
+		return items.filter((t) => {
+			if (seen.has(t.url)) return true;
+			seen.add(t.url);
+			return false;
+		});
+	}, [items]);
 
-	const loadTabs = useCallback(() => listOpenTabs(), []);
-	const loadBm = useCallback(() => listBookmarks(20), []);
-	const loadTop = useCallback(() => listTopSites(10), []);
+	const toggle = (id) =>
+		setSelected((prev) =>
+			prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+		);
 
-	const saveItem = () => {
-		const url = normalizeUrl(itemDraft.url);
-		const title = itemDraft.title.trim() || hostOf(url);
-		if (!url) return toast("آدرس الزامی است", "error");
-		update((prev) => ({
-			...prev,
-			columns: prev.columns.map((c) =>
-				c.id === itemDraft.columnId
-					? { ...c, items: [...c.items, { id: nanoId(), title, url }] }
-					: c,
-			),
-		}));
-		setItemDraft(null);
-		toast(`نشانک «${title}» افزوده شد`);
+	const allVisibleSelected =
+		visible.length > 0 && visible.every((t) => liveSelected.includes(t.id));
+
+	const toggleAllVisible = () =>
+		setSelected(allVisibleSelected ? [] : visible.map((t) => t.id));
+
+	const closeSelected = async () => {
+		if (liveSelected.length === 0) return;
+		const n = liveSelected.length;
+		await closeTabs(liveSelected);
+		setSelected([]);
+		await refresh();
+		toast(`${num(n, fa)} تب بسته شد`);
 	};
 
-	const saveColumn = () => {
-		if (!columnDraft.title.trim()) return toast("نام ستون الزامی است", "error");
-		update((prev) => ({
-			...prev,
-			columns: prev.columns.some((c) => c.id === columnDraft.id)
-				? prev.columns.map((c) =>
-						c.id === columnDraft.id ? { ...c, ...columnDraft } : c,
-					)
-				: [...prev.columns, { ...columnDraft, items: [] }],
-		}));
-		setColumnDraft(null);
-		toast("ستون ذخیره شد");
+	const closeDuplicates = async () => {
+		if (duplicates.length === 0) return toast("تب تکراری نیست");
+		const n = duplicates.length;
+		await closeTabs(duplicates.map((t) => t.id));
+		setSelected([]);
+		await refresh();
+		toast(`${num(n, fa)} تب تکراری بسته شد`);
 	};
 
-	// biome-ignore lint/correctness/noUnusedVariables: used by the commented-out CustomColumn card
-	const removeColumn = (id) => {
-		update((prev) => ({
-			...prev,
-			columns: prev.columns.filter((c) => c.id !== id),
-		}));
-		toast("ستون حذف شد");
-	};
-
-	// biome-ignore lint/correctness/noUnusedVariables: used by the commented-out CustomColumn card
-	const removeItem = (columnId, itemId) =>
-		update((prev) => ({
-			...prev,
-			columns: prev.columns.map((c) =>
-				c.id === columnId
-					? { ...c, items: c.items.filter((i) => i.id !== itemId) }
-					: c,
-			),
-		}));
-
-	const saveTabToColumn = (tab) => {
-		const target = state.columns[0];
-		if (!target) return toast("ابتدا یک ستون بسازید", "error");
-		update((prev) => ({
-			...prev,
-			columns: prev.columns.map((c, idx) =>
-				idx === 0
-					? {
-							...c,
-							items: [
-								...c.items,
-								{ id: nanoId(), title: tab.title, url: tab.url },
-							],
-						}
-					: c,
-			),
-		}));
-		toast(`در «${target.title}» ذخیره شد`);
+	const copyVisible = async () => {
+		if (visible.length === 0) return;
+		await copyToClipboard(visible.map((t) => t.url).join("\n"));
+		toast(`${num(visible.length, fa)} آدرس کپی شد`);
 	};
 
 	return (
-		<div className="space-y-6 fade-in">
-			<Card className="p-6 sm:p-8 space-y-6">
-				<CardHead
-					icon="🔖"
-					title="مدیریت تب‌ها و بوکمارک‌های توسعه"
-					subtitle="تب‌های باز مرورگر، پربازدیدها و ستون‌های دلخواه شما"
-					aside={
-						<div className="flex items-center gap-2 shrink-0">
-							<Button
-								className="px-3 py-2"
-								onClick={() =>
-									setColumnDraft({ id: nanoId(), title: "", accent: "emerald" })
-								}
-							>
-								<Icons.plus className="w-3.5 h-3.5" />
-								<span className="hidden sm:inline">ستون جدید</span>
-							</Button>
-						</div>
-					}
-				/>
+		<>
+			<PanelToolbar
+				query={query}
+				onQuery={setQuery}
+				placeholder="جست‌وجو در تب‌های باز…"
+			>
+				<PillBtn
+					onClick={toggleAllVisible}
+					disabled={visible.length === 0}
+					title={allVisibleSelected ? "لغو انتخاب همه" : "انتخاب همه"}
+				>
+					<Icons.check className="w-3 h-3" />
+					{allVisibleSelected ? "لغو انتخاب" : "انتخاب همه"}
+				</PillBtn>
+				<PillBtn
+					tone="danger"
+					onClick={closeSelected}
+					disabled={liveSelected.length === 0}
+					title="بستن تب‌های انتخاب‌شده"
+				>
+					<Icons.close className="w-3 h-3" />
+					بستن ({num(liveSelected.length, fa)})
+				</PillBtn>
+				<PillBtn
+					tone="danger"
+					onClick={closeDuplicates}
+					disabled={duplicates.length === 0}
+					title="بستن تب‌های تکراری"
+				>
+					<Icons.trash className="w-3 h-3" />
+					تکراری‌ها ({num(duplicates.length, fa)})
+				</PillBtn>
+				<PillBtn
+					onClick={copyVisible}
+					disabled={visible.length === 0}
+					title="کپی آدرس تب‌های نمایش‌داده‌شده"
+				>
+					<Icons.copy className="w-3 h-3" />
+					کپی لینک‌ها
+				</PillBtn>
+			</PanelToolbar>
 
-				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-					<LivePanel
-						title="تب‌های باز مرورگر"
-						accentName="emerald"
-						permission="tabs"
-						emptyHint="برای نمایش تب‌های باز، اجازه دسترسی به تب‌ها لازم است."
-						load={loadTabs}
-						render={(t) => (
+			{visible.length === 0 ? (
+				<EmptyNote>
+					{items.length === 0 ? "تب بازی نیست." : "با این جست‌وجو چیزی نبود."}
+				</EmptyNote>
+			) : (
+				<ScrollArea>
+					{visible.map((t) => {
+						const isSelected = liveSelected.includes(t.id);
+						return (
 							<div key={t.id} className="group relative">
 								<button
 									type="button"
 									onClick={() => focusTab(t.id)}
-									className={`w-full text-right p-2.5 rounded-xl border transition flex items-center gap-2.5 ${
-										t.active
-											? "bg-emerald-500/10 border-emerald-500/40"
-											: "bg-surface hover:bg-elevated border-borderDark"
+									className={`w-full text-right p-2.5 pe-2.5 ps-16 rounded-xl border transition flex items-center gap-2.5 ${
+										isSelected
+											? "bg-emerald-500/10 border-emerald-500/50"
+											: t.active
+												? "bg-emerald-500/5 border-emerald-500/30"
+												: "bg-surface hover:bg-elevated border-borderDark"
 									}`}
 								>
 									<img
@@ -370,32 +369,137 @@ export default function Bookmarks() {
 											{t.title}
 										</span>
 										<span
-											className="block text-[10px] text-fgMuted  truncate"
+											className="block text-[10px] text-fgMuted truncate"
 											dir="ltr"
 										>
 											{hostOf(t.url)}
 										</span>
 									</span>
 								</button>
-								<div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">
+								{/* The checkbox is always visible so a selection stays readable;
+								    the destructive per-row close only appears on hover. */}
+								<div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
 									<button
 										type="button"
-										onClick={() => saveTabToColumn(t)}
-										title="ذخیره به‌عنوان نشانک"
-										className="text-fgSubtle hover:text-brand"
-									>
-										<Icons.bookmark className="w-3.5 h-3.5" />
-									</button>
-									<button
-										type="button"
-										onClick={() => closeTab(t.id)}
+										onClick={() => closeTab(t.id).then(refresh)}
 										title="بستن تب"
-										className="text-fgSubtle hover:text-danger"
+										className="text-fgSubtle hover:text-danger opacity-0 group-hover:opacity-100 transition"
 									>
 										<Icons.close className="w-3.5 h-3.5" />
 									</button>
+									<button
+										type="button"
+										onClick={() => toggle(t.id)}
+										title={isSelected ? "لغو انتخاب" : "انتخاب تب"}
+										aria-pressed={isSelected}
+										className={`w-4 h-4 grid place-items-center rounded border transition ${
+											isSelected
+												? "bg-emerald-500 border-emerald-500 text-white"
+												: "border-borderDark text-transparent hover:border-emerald-500/50"
+										}`}
+									>
+										<Icons.check className="w-2.5 h-2.5" />
+									</button>
 								</div>
 							</div>
+						);
+					})}
+				</ScrollArea>
+			)}
+		</>
+	);
+}
+
+/* ------------------------------------------------------- link list panel -- */
+
+/** Shared body for the bookmarks and top-sites panels: search plus copy-all. */
+function LinkListBody({ items, fa, toast, placeholder, emptyText }) {
+	const [query, setQuery] = useState("");
+
+	const visible = useMemo(
+		() => items.filter((i) => matches(query, i.title, i.url)),
+		[items, query],
+	);
+
+	const copyVisible = async () => {
+		if (visible.length === 0) return;
+		await copyToClipboard(visible.map((i) => i.url).join("\n"));
+		toast(`${num(visible.length, fa)} آدرس کپی شد`);
+	};
+
+	const copyOne = async (url) => {
+		await copyToClipboard(url);
+		toast("آدرس کپی شد");
+	};
+
+	return (
+		<>
+			<PanelToolbar query={query} onQuery={setQuery} placeholder={placeholder}>
+				<PillBtn
+					onClick={copyVisible}
+					disabled={visible.length === 0}
+					title="کپی همه آدرس‌های نمایش‌داده‌شده"
+				>
+					<Icons.copy className="w-3 h-3" />
+					کپی لینک‌ها
+				</PillBtn>
+			</PanelToolbar>
+
+			{visible.length === 0 ? (
+				<EmptyNote>
+					{items.length === 0 ? emptyText : "با این جست‌وجو چیزی نبود."}
+				</EmptyNote>
+			) : (
+				<ScrollArea>
+					{visible.map((i) => (
+						<LinkRow
+							key={i.id ?? i.url}
+							url={i.url}
+							title={i.title}
+							onCopy={() => copyOne(i.url)}
+						/>
+					))}
+				</ScrollArea>
+			)}
+		</>
+	);
+}
+
+/* ------------------------------------------------------------------ tab -- */
+
+export default function Bookmarks() {
+	const { state } = useStore();
+	const toast = useToast();
+	const fa = state.settings.faDigits;
+
+	const loadTabs = useCallback(() => listOpenTabs(), []);
+	const loadBm = useCallback(() => listBookmarks(60), []);
+	const loadTop = useCallback(() => listTopSites(30), []);
+
+	return (
+		<div className="space-y-6 fade-in">
+			<Card className="p-6 sm:p-8 space-y-6">
+				<CardHead
+					icon="🔖"
+					title="مدیریت تب‌ها و بوکمارک‌ها"
+					subtitle="تب‌های باز مرورگر، نشانک‌ها و پربازدیدها — با جست‌وجو و عملیات گروهی"
+				/>
+
+				<div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+					<LivePanel
+						title="تب‌های باز مرورگر"
+						accentName="emerald"
+						permission="tabs"
+						emptyHint="برای نمایش تب‌های باز، اجازه دسترسی به تب‌ها لازم است."
+						load={loadTabs}
+						count={(items) => `${num(items.length, fa)} تب`}
+						toolbar={({ items, refresh }) => (
+							<OpenTabsBody
+								items={items}
+								refresh={refresh}
+								fa={fa}
+								toast={toast}
+							/>
 						)}
 					/>
 
@@ -405,7 +509,16 @@ export default function Bookmarks() {
 						permission="bookmarks"
 						emptyHint="برای خواندن نشانک‌های کروم، اجازه دسترسی لازم است."
 						load={loadBm}
-						render={(b) => <LinkRow key={b.id} url={b.url} title={b.title} />}
+						count={(items) => `${num(items.length, fa)} نشانک`}
+						toolbar={({ items }) => (
+							<LinkListBody
+								items={items}
+								fa={fa}
+								toast={toast}
+								placeholder="جست‌وجو در نشانک‌ها…"
+								emptyText="نشانکی یافت نشد."
+							/>
+						)}
 					/>
 
 					<LivePanel
@@ -414,124 +527,19 @@ export default function Bookmarks() {
 						permission="topSites"
 						emptyHint="برای نمایش سایت‌های پربازدید، اجازه دسترسی لازم است."
 						load={loadTop}
-						render={(s) => <LinkRow key={s.url} url={s.url} title={s.title} />}
+						count={(items) => `${num(items.length, fa)} سایت`}
+						toolbar={({ items }) => (
+							<LinkListBody
+								items={items}
+								fa={fa}
+								toast={toast}
+								placeholder="جست‌وجو در پربازدیدها…"
+								emptyText="موردی یافت نشد."
+							/>
+						)}
 					/>
 				</div>
 			</Card>
-
-			{/* <Card className="p-6 sm:p-8 space-y-4">
-        <CardHead
-          title="ستون‌های دلخواه"
-          subtitle="نشانک‌های شخصی، ذخیره‌شده به صورت محلی"
-        />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {state.columns.map((c) => (
-            <CustomColumn
-              key={c.id}
-              column={c}
-              onAddItem={() =>
-                setItemDraft({ columnId: c.id, title: "", url: "" })
-              }
-              onRemoveItem={(itemId) => removeItem(c.id, itemId)}
-              onEdit={() =>
-                setColumnDraft({ id: c.id, title: c.title, accent: c.accent })
-              }
-              onRemove={() => removeColumn(c.id)}
-            />
-          ))}
-          {state.columns.length === 0 && (
-            <p className="text-xs text-fgSubtle col-span-full text-center py-8">
-              هیچ ستونی وجود ندارد — یکی بسازید.
-            </p>
-          )}
-        </div>
-      </Card> */}
-
-			<Modal
-				open={Boolean(itemDraft)}
-				title="افزودن نشانک"
-				onClose={() => setItemDraft(null)}
-				footer={
-					<>
-						<Button onClick={() => setItemDraft(null)}>انصراف</Button>
-						<Button variant="primary" onClick={saveItem}>
-							افزودن
-						</Button>
-					</>
-				}
-			>
-				{itemDraft && (
-					<>
-						<Field label="عنوان" hint="خالی بگذارید تا از دامنه ساخته شود.">
-							<Input
-								autoFocus
-								value={itemDraft.title}
-								onChange={(e) =>
-									setItemDraft({ ...itemDraft, title: e.target.value })
-								}
-								placeholder="MDN Web Docs"
-							/>
-						</Field>
-						<Field label="آدرس">
-							<Input
-								dir="ltr"
-								className="code-font"
-								value={itemDraft.url}
-								onChange={(e) =>
-									setItemDraft({ ...itemDraft, url: e.target.value })
-								}
-								onKeyDown={(e) => e.key === "Enter" && saveItem()}
-								placeholder="https://developer.mozilla.org"
-							/>
-						</Field>
-					</>
-				)}
-			</Modal>
-
-			<Modal
-				open={Boolean(columnDraft)}
-				title="ستون نشانک"
-				onClose={() => setColumnDraft(null)}
-				footer={
-					<>
-						<Button onClick={() => setColumnDraft(null)}>انصراف</Button>
-						<Button variant="primary" onClick={saveColumn}>
-							ذخیره
-						</Button>
-					</>
-				}
-			>
-				{columnDraft && (
-					<>
-						<Field label="نام ستون">
-							<Input
-								autoFocus
-								value={columnDraft.title}
-								onChange={(e) =>
-									setColumnDraft({ ...columnDraft, title: e.target.value })
-								}
-								onKeyDown={(e) => e.key === "Enter" && saveColumn()}
-								placeholder="منابع طراحی"
-							/>
-						</Field>
-						<Field label="رنگ">
-							<Select
-								value={columnDraft.accent}
-								onChange={(e) =>
-									setColumnDraft({ ...columnDraft, accent: e.target.value })
-								}
-							>
-								<option value="emerald">سبز</option>
-								<option value="cyan">فیروزه‌ای</option>
-								<option value="blue">آبی</option>
-								<option value="amber">کهربایی</option>
-								<option value="purple">بنفش</option>
-								<option value="rose">سرخ</option>
-							</Select>
-						</Field>
-					</>
-				)}
-			</Modal>
 		</div>
 	);
 }

@@ -61,7 +61,7 @@ const TABS = [
 	},
 	{
 		id: "bookmarks",
-		label: "تب‌ها و نشانک‌ها",
+		label: "مدیریت تب‌ها",
 		key: "6",
 		icon: Icons.bookmark,
 		Panel: Bookmarks,

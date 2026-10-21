@@ -87,61 +87,6 @@ export const defaultState = () => ({
 			accent: "emerald",
 		},
 	],
-	columns: [
-		{
-			id: nanoId(),
-			title: "علاقه‌مندی‌های روزانه",
-			accent: "amber",
-			items: [
-				{
-					id: nanoId(),
-					title: "Stack Overflow",
-					url: "https://stackoverflow.com",
-				},
-				{
-					id: nanoId(),
-					title: "MDN Web Docs",
-					url: "https://developer.mozilla.org",
-				},
-				{
-					id: nanoId(),
-					title: "Bundlephobia",
-					url: "https://bundlephobia.com",
-				},
-			],
-		},
-		{
-			id: nanoId(),
-			title: "سرویس‌های ابری",
-			accent: "cyan",
-			items: [
-				{
-					id: nanoId(),
-					title: "Vercel Deployments",
-					url: "https://vercel.com/dashboard",
-				},
-				{
-					id: nanoId(),
-					title: "Supabase Cloud",
-					url: "https://supabase.com/dashboard",
-				},
-				{ id: nanoId(), title: "Linear Tasks", url: "https://linear.app" },
-			],
-		},
-		{
-			id: nanoId(),
-			title: "مستندات و مراجع",
-			accent: "purple",
-			items: [
-				{ id: nanoId(), title: "React Docs", url: "https://react.dev" },
-				{
-					id: nanoId(),
-					title: "Tailwind CSS",
-					url: "https://tailwindcss.com/docs",
-				},
-			],
-		},
-	],
 	// The rich-text scratchpad under the pomodoro timer. `html` is sanitized on
 	// the way in and out (lib/richtext.js); font, size and dir are
 	// document-level settings the toolbar writes.
@@ -261,7 +206,6 @@ export function mergeState(incoming) {
 		},
 		tasks: Array.isArray(incoming.tasks) ? incoming.tasks : base.tasks,
 		ports: Array.isArray(incoming.ports) ? incoming.ports : base.ports,
-		columns: Array.isArray(incoming.columns) ? incoming.columns : base.columns,
 	};
 }
 
