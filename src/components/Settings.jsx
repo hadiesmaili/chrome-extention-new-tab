@@ -47,11 +47,8 @@ import {
 	resizeWidget,
 	safeUrl,
 	sizeOf,
-	TASK_SCOPE_LABELS,
-	TASK_SCOPES,
 	WIDGET_TYPES,
 } from "../lib/lockwidgets";
-import { noteTitle } from "../lib/noteboard";
 import { CURRENCIES } from "../lib/schedules";
 import { storageBytes } from "../lib/storage";
 import { SYNC_QUOTA_BYTES } from "../lib/synccodec";
@@ -1172,21 +1169,9 @@ function WidgetsSection({ s, setSettings }) {
 	const [drag, setDrag] = useState(null);
 	const [editing, setEditing] = useState(null);
 
-	/* The preview shows the real stores, so what is arranged here is what the
-	   lock screen will show. `now` is taken once per render rather than ticked:
-	   this is a layout preview, not a running clock. */
-	const { state } = useStore();
-	const { tasks } = useTasks();
-	const { plans, instalments } = useSchedules();
-	const widgetData = {
-		now: Date.now(),
-		tasks,
-		plans,
-		instalments,
-		noteBoard: state.noteBoard,
-		timer: state.timer,
-		pomodoro: state.settings.pomodoro,
-	};
+	/* `now` is taken once per render rather than ticked: this is a layout
+	   preview, not a running clock. */
+	const widgetData = { now: Date.now() };
 	const widgetSettings = { ...settings, faDigits: s.faDigits };
 	// The widget whose panel is open. Read from the live list rather than held
 	// in state, so an edit shows up in the panel it was made in.
@@ -1512,9 +1497,10 @@ function WidgetPanel({ widget, onClose, onRemove, onSize, onChange }) {
 	);
 }
 
-/* The options of one widget, below the size chips. Most types get a heading
-   field, since most show one; the clock does not, so it is left out there
-   rather than offered and ignored. */
+/* The options of one widget, below the size chips. Only the two types the
+   registry offers are handled: the links strip has an editor of its own, and
+   everything else here is the clock's. The clock shows no heading, so it is
+   not offered one. */
 function WidgetEditor({ widget, onChange }) {
 	const { props, type } = widget;
 	const patch = (next) => onChange({ ...props, ...next });
@@ -1524,218 +1510,87 @@ function WidgetEditor({ widget, onChange }) {
 
 	return (
 		<div className="space-y-3 border-t border-borderDark/70 pt-3">
-			{type !== "clock" && (
-				<Field
-					label="عنوان ویجت"
-					hint="در ویجت‌های یک‌ردیفی جا نمی‌شود و نمایش داده نمی‌شود"
-				>
-					<Input
-						value={props.title}
-						maxLength={40}
-						onChange={(event) => patch({ title: event.target.value })}
-					/>
-				</Field>
-			)}
-
-			{type === "clock" && (
-				<>
-					<Field label="رنگ عدد ساعت">
-						<div className="flex flex-wrap gap-1.5">
-							{Object.entries(CLOCK_COLORS).map(([key, tone]) => (
-								<button
-									key={key}
-									type="button"
-									onClick={() => patch({ color: key })}
-									aria-pressed={props.color === key}
-									title={tone.label}
-									className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] transition ${
-										props.color === key
-											? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
-											: "border-borderDark bg-canvas text-fgMuted hover:border-emerald-500/50 hover:text-fg"
-									}`}
-								>
-									<span
-										className="block h-3 w-3 rounded-full outline outline-1 -outline-offset-1 outline-black/20"
-										style={{ backgroundColor: tone.css }}
-										aria-hidden="true"
-									/>
-									{tone.label}
-								</button>
-							))}
-						</div>
-					</Field>
-					<Switch
-						checked={props.showSeconds}
-						onChange={(value) => patch({ showSeconds: value })}
-						label="نمایش ثانیه"
-						hint="مثل ۱۲:۳۰:۴۵ به جای ۱۲:۳۰"
-					/>
-					<Switch
-						checked={props.showDate}
-						onChange={(value) => patch({ showDate: value })}
-						label="نمایش تاریخ و فصل"
-						hint="روز هفته، تاریخ خورشیدی و برچسب فصل"
-					/>
-					<Switch
-						checked={props.showWeather}
-						onChange={(value) => patch({ showWeather: value })}
-						label="نمایش آب‌وهوا"
-						hint="اگر آب‌وهوا در بخش «پس‌زمینه و شیشه» خاموش باشد، اینجا هم چیزی نمی‌آید"
-					/>
-					<p className="text-[10px] text-fgSubtle leading-relaxed">
-						در ویجت‌های کوچک، تاریخ و آب‌وهوا جا نمی‌شوند و تنها خودِ ساعت دیده
-						می‌شود.
-					</p>
-				</>
-			)}
-
-			{type === "focus" && (
-				<>
-					<Switch
-						checked={props.showLabel}
-						onChange={(value) => patch({ showLabel: value })}
-						label="نمایش نام مرحله"
-						hint="«تمرکز» یا «استراحت» زیر عدد؛ در ویجت‌های یک‌ردیفی دیده نمی‌شود"
-					/>
-					<p className="text-[10px] text-fgSubtle leading-relaxed">
-						این ویجت همان تایمر تب «تمرکز» را نشان می‌دهد و اندازهٔ عدد از ابعاد
-						خودِ ویجت می‌آید. در صفحهٔ قفل قابل شروع یا توقف نیست.
-					</p>
-				</>
-			)}
-
-			{(type === "schedules" ||
-				type === "tasks" ||
-				type === "overdueTasks") && (
-				<Field label="تعداد سطرها" hint="بیشتر از این، درون ویجت اسکرول می‌شود">
-					<Select
-						className="w-24"
-						value={String(props.count)}
-						onChange={(event) => patch({ count: Number(event.target.value) })}
-					>
-						{[1, 2, 3, 4, 5, 6, 8, 10, 12].map((value) => (
-							<option key={value} value={value}>
-								{toFa(value)}
-							</option>
-						))}
-					</Select>
-				</Field>
-			)}
-
-			{type === "schedules" && (
-				<Switch
-					checked={props.onlyDue}
-					onChange={(value) => patch({ onlyDue: value })}
-					label="تنها سررسیدهای نزدیک"
-					hint="عقب‌افتاده و تا یک هفتهٔ آینده؛ در غیر این صورت همهٔ اقساط پرداخت‌نشده"
-				/>
-			)}
-
-			{type === "tasks" && (
-				<Field label="بازهٔ کارها">
-					<Select
-						className="w-44"
-						value={props.scope}
-						onChange={(event) => patch({ scope: event.target.value })}
-					>
-						{TASK_SCOPES.map((key) => (
-							<option key={key} value={key}>
-								{TASK_SCOPE_LABELS[key]}
-							</option>
-						))}
-					</Select>
-				</Field>
-			)}
-
-			{type === "overdueTasks" && (
-				<p className="text-[10px] text-fgSubtle leading-relaxed">
-					اگر کار عقب‌افتاده‌ای نباشد، این ویجت در صفحهٔ قفل دیده نمی‌شود.
-				</p>
-			)}
-
-			{type === "notes" && <NotesWidgetPicker props={props} patch={patch} />}
-
-			{type !== "focus" && (
-				<p className="text-[10px] text-fgSubtle leading-relaxed">
-					این ویجت فقط نمایشی است: در صفحهٔ قفل هیچ بخشی از آن کلیک‌شدنی نیست و
-					چیزی را تغییر نمی‌دهد.
-				</p>
-			)}
-		</div>
-	);
-}
-
-/* Which notes one «یادداشت‌ها» widget shows. Only ids are stored, so the text
-   is always read fresh from the board and an edited note is never shown stale.
-   Archived notes are not offered: the widget drops them anyway. */
-function NotesWidgetPicker({ props, patch }) {
-	const { state } = useStore();
-	const notes = (state.noteBoard?.notes ?? []).filter((note) => !note.archived);
-	const chosen = new Set(props.noteIds);
-
-	const toggle = (id) =>
-		patch({
-			noteIds: chosen.has(id)
-				? props.noteIds.filter((item) => item !== id)
-				: [...props.noteIds, id].slice(0, 12),
-		});
-
-	return (
-		<>
-			<Field label="تعداد خطوط متن" hint="صفر یعنی تنها عنوان یادداشت دیده شود">
-				<Select
-					className="w-24"
-					value={String(props.lines)}
-					onChange={(event) => patch({ lines: Number(event.target.value) })}
-				>
-					{[0, 1, 2, 3, 4, 6, 8].map((value) => (
-						<option key={value} value={value}>
-							{toFa(value)}
-						</option>
+			<Field label="رنگ عدد ساعت">
+				<div className="flex flex-wrap gap-1.5">
+					{Object.entries(CLOCK_COLORS).map(([key, tone]) => (
+						<button
+							key={key}
+							type="button"
+							onClick={() => patch({ color: key })}
+							aria-pressed={props.color === key}
+							title={tone.label}
+							className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] transition ${
+								props.color === key
+									? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
+									: "border-borderDark bg-canvas text-fgMuted hover:border-emerald-500/50 hover:text-fg"
+							}`}
+						>
+							<span
+								className="block h-3 w-3 rounded-full outline outline-1 -outline-offset-1 outline-black/20"
+								style={{ backgroundColor: tone.css }}
+								aria-hidden="true"
+							/>
+							{tone.label}
+						</button>
 					))}
-				</Select>
+				</div>
 			</Field>
+			<Switch
+				checked={props.showSeconds}
+				onChange={(value) => patch({ showSeconds: value })}
+				label="نمایش ثانیه"
+				hint="مثل ۱۲:۳۰:۴۵ به جای ۱۲:۳۰"
+			/>
+			<Switch
+				checked={props.showDate}
+				onChange={(value) => patch({ showDate: value })}
+				label="نمایش تاریخ و فصل"
+				hint="روز هفته، تاریخ خورشیدی و برچسب فصل"
+			/>
+			<Switch
+				checked={props.showWeather}
+				onChange={(value) => patch({ showWeather: value })}
+				label="نمایش آب‌وهوا"
+				hint="اگر آب‌وهوا در بخش «پس‌زمینه و شیشه» خاموش باشد، اینجا هم چیزی نمی‌آید"
+			/>
+			<p className="text-[10px] text-fgSubtle leading-relaxed">
+				در ویجت‌های کوچک، تاریخ و آب‌وهوا جا نمی‌شوند و تنها خودِ ساعت دیده می‌شود.
+			</p>
 
-			{notes.length === 0 ? (
-				<p className="text-[11px] text-fgSubtle">
-					هنوز یادداشتی در تب «یادداشت‌ها» ساخته نشده است.
-				</p>
-			) : (
-				<Field
-					label="یادداشت‌های انتخابی"
-					hint={`${toFa(chosen.size)} از حداکثر ${toFa(12)} انتخاب شده`}
-				>
-					<ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-borderDark bg-canvas p-1.5">
-						{notes.map((note) => (
-							<li key={note.id}>
-								<label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-elevated/70">
-									<input
-										type="checkbox"
-										className="accent-emerald-500"
-										checked={chosen.has(note.id)}
-										onChange={() => toggle(note.id)}
-									/>
-									<span className="min-w-0 flex-1 truncate text-xs text-fg">
-										{noteTitle(note) || "بدون عنوان"}
-									</span>
-								</label>
-							</li>
-						))}
-					</ul>
-				</Field>
-			)}
-		</>
+			<p className="text-[10px] text-fgSubtle leading-relaxed">
+				این ویجت فقط نمایشی است: در صفحهٔ قفل هیچ بخشی از آن کلیک‌شدنی نیست و چیزی
+				را تغییر نمی‌دهد.
+			</p>
+		</div>
 	);
 }
 
 /* The link list of one «لینک‌های مورد علاقه» widget. A row is only written
    once its URL passes `safeUrl`, so a half-typed address never reaches the
-   lock screen, and `javascript:` never reaches it at all. */
+   lock screen, and `javascript:` never reaches it at all.
+
+   Rows are reordered by dragging; the order is the display order on the lock
+   screen, so the move is written to the widget props straight away. */
 function LinksWidgetEditor({ widget, onChange }) {
 	const toast = useToast();
 	const { title, links } = widget.props;
 	const [label, setLabel] = useState("");
 	const [url, setUrl] = useState("");
+	const dragId = useRef(null);
+	const [dragging, setDragging] = useState(null);
+
+	// Moves the dragged row to the hovered row's slot. Dropping on itself or
+	// on an unknown id is a no-op, so a stray dragover cannot drop a link.
+	const moveOver = (overId) => {
+		const from = dragId.current;
+		if (!from || from === overId) return;
+		const next = [...links];
+		const fromIndex = next.findIndex((item) => item.id === from);
+		const toIndex = next.findIndex((item) => item.id === overId);
+		if (fromIndex < 0 || toIndex < 0) return;
+		next.splice(toIndex, 0, next.splice(fromIndex, 1)[0]);
+		onChange({ title, links: next });
+	};
 
 	const addLink = () => {
 		const safe = safeUrl(url);
@@ -1762,13 +1617,36 @@ function LinksWidgetEditor({ widget, onChange }) {
 				/>
 			</Field>
 
+			{links.length > 1 && (
+				<p className="text-[10px] text-fgSubtle">
+					برای جابه‌جایی، هر لینک را بکشید و رها کنید.
+				</p>
+			)}
+
 			{links.length > 0 && (
 				<ul className="space-y-1.5">
 					{links.map((link) => (
 						<li
 							key={link.id}
-							className="flex items-center gap-2 rounded-lg bg-canvas border border-borderDark px-2.5 py-1.5"
+							draggable
+							onDragStart={(event) => {
+								dragId.current = link.id;
+								setDragging(link.id);
+								event.dataTransfer.effectAllowed = "move";
+							}}
+							onDragOver={(event) => {
+								event.preventDefault();
+								moveOver(link.id);
+							}}
+							onDragEnd={() => {
+								dragId.current = null;
+								setDragging(null);
+							}}
+							className={`flex items-center gap-2 rounded-lg bg-canvas border border-borderDark px-2.5 py-1.5 ${
+								dragging === link.id ? "opacity-40" : ""
+							}`}
 						>
+							<Icons.grip className="w-3.5 h-3.5 shrink-0 cursor-grab text-fgSubtle" />
 							<span className="flex-1 min-w-0">
 								<span className="block text-xs text-fg font-bold truncate">
 									{link.label}

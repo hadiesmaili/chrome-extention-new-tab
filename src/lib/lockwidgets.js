@@ -41,9 +41,6 @@ const SIZES = {
 export const sizeOf = (w, h) => `${w}x${h}`;
 export const sizeDims = (key) => SIZES[key] ?? null;
 
-/** Every size, for the read-only widgets that have no layout of their own. */
-const ALL_SIZES = Object.keys(SIZES);
-
 /* Where the clock widget goes when it is created, and where the migration
    puts it for an install that predates it: the middle of the grid, which is
    where the clock card used to be painted. */
@@ -62,33 +59,23 @@ export const CLOCK_COLORS = {
 export const isClockColor = (key) =>
 	Object.hasOwn(CLOCK_COLORS, String(key ?? ""));
 
-/** Which open tasks the «کارهای جاری» widget draws from. */
-export const TASK_SCOPES = ["today", "week", "all"];
-
-/** The label each scope is offered under in settings. */
-export const TASK_SCOPE_LABELS = {
-	today: "امروز و عقب‌افتاده",
-	week: "این هفته",
-	all: "همهٔ کارهای باز",
-};
-
 /** The widget's own heading. Shared by every type that shows one. */
 const normalizeTitle = (props, fallback) =>
 	typeof props?.title === "string" && props.title.trim()
 		? props.title.trim().slice(0, 40)
 		: fallback;
 
-/** How many rows a list widget shows before it stops. */
-const normalizeCount = (props, fallback) =>
-	clampInt(props?.count, 1, 12, fallback);
-
 /* The type registry. `sizes` is an allowlist — a widget can only ever be one
    of the shapes its type declares, so there is no free resize and no size the
    widget's own markup was never laid out for.
 
-   Every type but `links` is read-only: it renders what the app already holds
-   and offers no control, because the lock screen must not be a way around the
-   lock. `links` is the one exception, and only to navigate away. */
+   Only `clock` and `links` are offered. The list-style widgets that mirrored
+   tasks, instalments, notes and the pomodoro were taken out again, to be
+   rethought later; a stored widget of one of those types is dropped by
+   `normalizeWidgets`, since nothing here can render it any more.
+
+   The clock is read-only, and `links` offers no control beyond navigating
+   away: the lock screen must not become a way around the lock. */
 export const WIDGET_TYPES = {
 	/* The clock. It was a fixed card painted in the middle of the screen until
 	   it became a widget like any other, so it can be moved, resized, recoloured
@@ -162,113 +149,6 @@ export const WIDGET_TYPES = {
 						// cap also bounds what a restored backup can cost to render.
 						.slice(0, 24)
 				: [],
-		}),
-	},
-
-	/* «سررسید»: the next unpaid instalments, as one title line each. The widget
-	   shows no amounts — a glance at a locked screen should not publish what the
-	   user owes to whoever is standing nearby. */
-	schedules: {
-		label: "سررسید",
-		hint: "چند قسط نزدیک، تیتروار و بدون مبلغ",
-		sizes: ALL_SIZES,
-		create: () => ({
-			w: 4,
-			h: 3,
-			x: 0,
-			y: 0,
-			props: { title: "سررسید", count: 3, onlyDue: true },
-		}),
-		normalizeProps: (props, defaults) => ({
-			title: normalizeTitle(props, defaults.title),
-			count: normalizeCount(props, defaults.count),
-			// `true` keeps the widget to what is late or due within the week.
-			onlyDue: props?.onlyDue !== false,
-		}),
-	},
-
-	/* The pomodoro, mirrored. The widget never starts or stops it: it reads the
-	   timer the «تمرکز» tab is running, so the lock screen stays a display. */
-	focus: {
-		label: "تمرکز",
-		hint: "شمارش معکوس تایمر پومودورو، هم‌اندازهٔ ویجت",
-		sizes: ALL_SIZES,
-		create: () => ({
-			w: 2,
-			h: 3,
-			x: 4,
-			y: 0,
-			props: { title: "تمرکز", showLabel: true },
-		}),
-		normalizeProps: (props, defaults) => ({
-			title: normalizeTitle(props, defaults.title),
-			// The mode name under the digits. Off at the smallest sizes, where the
-			// digits are the whole widget.
-			showLabel: props?.showLabel !== false,
-		}),
-	},
-
-	tasks: {
-		label: "کارهای جاری",
-		hint: "عنوان چند کار باز، بدون جزئیات",
-		sizes: ALL_SIZES,
-		create: () => ({
-			w: 4,
-			h: 3,
-			x: 0,
-			y: GRID_ROWS - 4,
-			props: { title: "کارهای جاری", count: 4, scope: "today" },
-		}),
-		normalizeProps: (props, defaults) => ({
-			title: normalizeTitle(props, defaults.title),
-			count: normalizeCount(props, defaults.count),
-			scope: TASK_SCOPES.includes(props?.scope) ? props.scope : defaults.scope,
-		}),
-	},
-
-	/* Late tasks. The widget renders nothing at all when none are late, so an
-	   empty one does not sit on the wallpaper as a reminder of nothing. */
-	overdueTasks: {
-		label: "کارهای با تأخیر",
-		hint: "عنوان کارهای عقب‌افتاده؛ اگر نباشد، دیده نمی‌شود",
-		sizes: ALL_SIZES,
-		create: () => ({
-			w: 4,
-			h: 3,
-			x: 4,
-			y: GRID_ROWS - 4,
-			props: { title: "با تأخیر", count: 4 },
-		}),
-		normalizeProps: (props, defaults) => ({
-			title: normalizeTitle(props, defaults.title),
-			count: normalizeCount(props, defaults.count),
-		}),
-	},
-
-	/* Hand-picked notes, shown as text. Read-only by design: the lock screen
-	   gets no editor and no quick-add, so nothing here can change the board. */
-	notes: {
-		label: "یادداشت‌ها",
-		hint: "چند یادداشت انتخابی، فقط برای خواندن",
-		sizes: ALL_SIZES,
-		create: () => ({
-			w: 4,
-			h: 3,
-			x: 4,
-			y: 0,
-			props: { title: "یادداشت‌ها", noteIds: [], lines: 2 },
-		}),
-		normalizeProps: (props, defaults) => ({
-			title: normalizeTitle(props, defaults.title),
-			// Ids only: the text is read from the board at render time, so an edited
-			// note is never shown stale and a deleted one simply drops out.
-			noteIds: Array.isArray(props?.noteIds)
-				? props.noteIds
-						.filter((id) => typeof id === "string" && id)
-						.slice(0, 12)
-				: [],
-			// How many lines of each note's body to show before clamping.
-			lines: clampInt(props?.lines, 0, 8, defaults.lines),
 		}),
 	},
 };
@@ -446,123 +326,4 @@ export function resizeWidget(widget, sizeKey, others) {
 	const peers = others.filter((other) => other.id !== widget.id);
 	const slot = nearestFreeSlot(box, peers);
 	return slot ? { ...box, ...slot } : widget;
-}
-
-/* ------------------------------------------------------------ selectors -- */
-
-/* What each read-only widget shows, picked out of the app's own stores. These
-   live here rather than in the renderers so the rules are testable and so a
-   widget stays a presentation of existing data: nothing below writes. */
-
-const SOON_DAYS = 7;
-const DAY_MS = 86400000;
-
-const dayStart = (ts) => {
-	const date = new Date(ts);
-	date.setHours(0, 0, 0, 0);
-	return date.getTime();
-};
-
-/** Whole calendar days from `a` to `b`; rounding absorbs DST shifts. */
-const daysBetween = (a, b) => Math.round((dayStart(a) - dayStart(b)) / DAY_MS);
-
-/** True when a task's due date has passed. A date-only task is late once its day is over. */
-export const isTaskOverdue = (task, now = Date.now()) =>
-	task.status !== "done" &&
-	Boolean(task.dueAt) &&
-	(task.hasTime ? task.dueAt < now : daysBetween(task.dueAt, now) < 0);
-
-/* Due first and soonest first, then whatever has no date. A locked screen is
-   read at a glance, so the order has to be the same every time. */
-const byDueThenCreated = (a, b) => {
-	if (a.dueAt && b.dueAt) return a.dueAt - b.dueAt;
-	if (a.dueAt) return -1;
-	if (b.dueAt) return 1;
-	return (b.createdAt ?? 0) - (a.createdAt ?? 0);
-};
-
-/** The open tasks one «کارهای جاری» widget shows, already ordered and cut. */
-export function selectWidgetTasks(tasks, props, now = Date.now()) {
-	const open = (Array.isArray(tasks) ? tasks : []).filter(
-		(task) => task.status !== "done",
-	);
-	const scoped = open.filter((task) => {
-		if (props.scope === "all") return true;
-		// Without a due date a task belongs to no day, so it only shows under
-		// "all" rather than being counted as today's work.
-		if (!task.dueAt) return false;
-		const diff = daysBetween(task.dueAt, now);
-		// Late work stays in view in both windows: it is still today's problem.
-		return props.scope === "today" ? diff <= 0 : diff <= SOON_DAYS;
-	});
-	return scoped.sort(byDueThenCreated).slice(0, props.count);
-}
-
-/** The late tasks one «کارهای با تأخیر» widget shows. Empty when nothing is late. */
-export function selectOverdueTasks(tasks, props, now = Date.now()) {
-	return (Array.isArray(tasks) ? tasks : [])
-		.filter((task) => isTaskOverdue(task, now))
-		.sort((a, b) => a.dueAt - b.dueAt)
-		.slice(0, props.count);
-}
-
-/** The instalments one «سررسید» widget shows, each already paired with its plan. */
-export function selectWidgetInstalments(
-	instalments,
-	plans,
-	props,
-	now = Date.now(),
-) {
-	const planById = new Map(
-		(Array.isArray(plans) ? plans : []).map((plan) => [plan.id, plan]),
-	);
-	return (Array.isArray(instalments) ? instalments : [])
-		.filter((row) => {
-			if (row.paid || !row.dueAt) return false;
-			const plan = planById.get(row.planId);
-			// An archived plan is one the user has put away; its instalments are
-			// not news, and the plan name may well be gone from the UI entirely.
-			if (!plan || plan.archived) return false;
-			if (!props.onlyDue) return true;
-			return daysBetween(row.dueAt, now) <= SOON_DAYS;
-		})
-		.sort((a, b) => a.dueAt - b.dueAt)
-		.slice(0, props.count)
-		.map((row) => ({ row, plan: planById.get(row.planId) }));
-}
-
-/** The notes one «یادداشت‌ها» widget shows, in the order they were picked. */
-export function selectWidgetNotes(board, props) {
-	const byId = new Map(
-		(Array.isArray(board?.notes) ? board.notes : []).map((note) => [
-			note.id,
-			note,
-		]),
-	);
-	// A note that was deleted, or archived since it was picked, simply drops out
-	// rather than leaving a blank card on the wallpaper.
-	return props.noteIds
-		.map((id) => byId.get(id))
-		.filter((note) => note && !note.archived);
-}
-
-/* The pomodoro's remaining seconds, derived from the stored timer the «تمرکز»
-   tab drives. `endsAt` is an absolute epoch, so this stays right across a
-   throttled background tab; `left` is the paused remainder. */
-export function focusSecondsLeft(timer, pomodoro, now = Date.now()) {
-	const mode = timer?.mode ?? "focus";
-	const total = (pomodoro?.[mode] ?? 25) * 60;
-	if (timer?.endsAt != null)
-		return Math.max(0, Math.round((timer.endsAt - now) / 1000));
-	return timer?.left ?? total;
-}
-
-/** `m:ss`, or `h:mm:ss` once the remainder passes an hour. */
-export function formatCountdown(totalSeconds) {
-	const seconds = Math.max(0, Math.round(totalSeconds));
-	const pad = (value) => String(value).padStart(2, "0");
-	const hours = Math.floor(seconds / 3600);
-	const minutes = Math.floor((seconds % 3600) / 60);
-	if (hours > 0) return `${hours}:${pad(minutes)}:${pad(seconds % 60)}`;
-	return `${minutes}:${pad(seconds % 60)}`;
 }

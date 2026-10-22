@@ -2,9 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { loadLockWallpaper } from "../lib/lockscreen";
 import { wallpaperCss } from "../lib/wallpapers";
 import { fetchWeather } from "../lib/weather";
-import { useSchedules } from "../schedules";
-import { useStore } from "../store";
-import { useTasks } from "../tasks";
 import { cellStyle, WidgetBody, WidgetGrid } from "./LockWidgets";
 import { Icons } from "./ui";
 
@@ -66,15 +63,6 @@ export default function LockScreen({ settings, onUnlock }) {
 		faDigits: settings.faDigits,
 	};
 
-	/* Everything the read-only widgets display, gathered here so a widget never
-	   reads a store itself. All of it is already loaded for the app behind the
-	   lock, so none of this costs a fetch; the widgets only ever read it.
-	   `now` is the clock's own tick, which is what makes the focus countdown
-	   move without a second timer. */
-	const { state } = useStore();
-	const { tasks } = useTasks();
-	const { plans, instalments } = useSchedules();
-
 	/* Weather is decoration: a failed lookup leaves the chip out rather than
 	   showing an error over the clock. lib/weather.js caches, so remounting on
 	   every new tab does not mean a request every time. */
@@ -97,30 +85,10 @@ export default function LockScreen({ settings, onUnlock }) {
 		return () => controller.abort();
 	}, [showWeather, weatherCity, lat, lon]);
 
-	const widgetData = useMemo(
-		() => ({
-			// A Date, not an epoch: the clock widget formats it, and every other
-			// widget only ever compares it.
-			now,
-			tasks,
-			plans,
-			instalments,
-			noteBoard: state.noteBoard,
-			timer: state.timer,
-			pomodoro: state.settings.pomodoro,
-			weather,
-		}),
-		[
-			now,
-			tasks,
-			plans,
-			instalments,
-			state.noteBoard,
-			state.timer,
-			state.settings.pomodoro,
-			weather,
-		],
-	);
+	/* What the widgets read but do not own. `now` is a Date, not an epoch: the
+	   clock widget formats it, and it is the clock's own tick, so no widget
+	   needs a timer of its own. */
+	const widgetData = useMemo(() => ({ now, weather }), [now, weather]);
 
 	return (
 		<section
