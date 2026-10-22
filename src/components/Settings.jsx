@@ -1709,7 +1709,19 @@ function WidgetPanel({ widget, onClose, onRemove, onSize, onChange }) {
 	);
 }
 
-/* The options of one widget, below the size chips. Only the two types the
+/* What the clock card may show, as one group: the label is what the chip says,
+   the hint is its tooltip. `key` is the prop each chip writes. */
+const CLOCK_PARTS = [
+	{ key: "showSeconds", label: "ثانیه", hint: "مثل ۱۲:۳۰:۴۵ به جای ۱۲:۳۰" },
+	{
+		key: "showDate",
+		label: "تاریخ و فصل",
+		hint: "روز هفته، تاریخ خورشیدی و برچسب فصل",
+	},
+	{ key: "showWeather", label: "آب‌وهوا", hint: "دما و وضعیت شهر انتخابی" },
+];
+
+/* The options of one widget, beside the size matrix. Only the two types the
    registry offers are handled: the links strip has an editor of its own, and
    everything else here is the clock's. The clock shows no heading, so it is
    not offered one. */
@@ -1721,50 +1733,82 @@ function WidgetEditor({ widget, onChange }) {
 		return <LinksWidgetEditor widget={widget} onChange={onChange} />;
 
 	return (
-		<div className="space-y-3 border-t border-borderDark/70 pt-3">
+		<div className="space-y-3">
+			{/* Swatches alone, with the colour name in the tooltip: the colour is
+			    the thing being chosen, and six named chips cost a whole row of
+			    width to say what the circle already says. */}
 			<Field label="رنگ عدد ساعت">
 				<div className="flex flex-wrap gap-1.5">
-					{Object.entries(CLOCK_COLORS).map(([key, tone]) => (
-						<button
-							key={key}
-							type="button"
-							onClick={() => patch({ color: key })}
-							aria-pressed={props.color === key}
-							title={tone.label}
-							className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] transition ${
-								props.color === key
-									? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
-									: "border-borderDark bg-canvas text-fgMuted hover:border-emerald-500/50 hover:text-fg"
-							}`}
-						>
-							<span
-								className="block h-3 w-3 rounded-full outline outline-1 -outline-offset-1 outline-black/20"
-								style={{ backgroundColor: tone.css }}
-								aria-hidden="true"
-							/>
-							{tone.label}
-						</button>
-					))}
+					{Object.entries(CLOCK_COLORS).map(([key, tone]) => {
+						const on = props.color === key;
+						return (
+							<button
+								key={key}
+								type="button"
+								onClick={() => patch({ color: key })}
+								aria-pressed={on}
+								aria-label={tone.label}
+								title={tone.label}
+								className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
+									on
+										? "border-emerald-400 ring-2 ring-emerald-500/40"
+										: "border-borderDark hover:border-emerald-500/60"
+								}`}
+							>
+								<span
+									className="block h-4 w-4 rounded-full outline outline-1 -outline-offset-1 outline-black/20"
+									style={{ backgroundColor: tone.css }}
+									aria-hidden="true"
+								/>
+							</button>
+						);
+					})}
 				</div>
 			</Field>
-			<Switch
-				checked={props.showSeconds}
-				onChange={(value) => patch({ showSeconds: value })}
-				label="نمایش ثانیه"
-				hint="مثل ۱۲:۳۰:۴۵ به جای ۱۲:۳۰"
-			/>
-			<Switch
-				checked={props.showDate}
-				onChange={(value) => patch({ showDate: value })}
-				label="نمایش تاریخ و فصل"
-				hint="روز هفته، تاریخ خورشیدی و برچسب فصل"
-			/>
-			<Switch
-				checked={props.showWeather}
-				onChange={(value) => patch({ showWeather: value })}
-				label="نمایش آب‌وهوا"
-				hint="اگر آب‌وهوا در بخش «پس‌زمینه و شیشه» خاموش باشد، اینجا هم چیزی نمی‌آید"
-			/>
+
+			{/* The three parts of the card as toggle chips rather than switch rows:
+			    a switch row spends the panel's whole width on one boolean, and
+			    these three read as one group — what the clock shows. */}
+			<Field label="چه چیزی نمایش داده شود">
+				<div className="flex flex-wrap gap-1.5">
+					{CLOCK_PARTS.map((part) => {
+						const on = props[part.key] === true;
+						return (
+							<button
+								key={part.key}
+								type="button"
+								onClick={() => patch({ [part.key]: !on })}
+								aria-pressed={on}
+								title={part.hint}
+								className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
+									on
+										? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
+										: "border-borderDark bg-canvas text-fgMuted hover:border-emerald-500/50 hover:text-fg"
+								}`}
+							>
+								<span
+									className={`flex h-3.5 w-3.5 items-center justify-center rounded-[4px] border ${
+										on
+											? "border-emerald-400 bg-emerald-500 text-white"
+											: "border-borderDark bg-elevated"
+									}`}
+									aria-hidden="true"
+								>
+									{on && <Icons.check className="h-2.5 w-2.5" />}
+								</span>
+								{part.label}
+							</button>
+						);
+					})}
+				</div>
+			</Field>
+
+			{/* The one caveat that is not obvious from the chip itself. */}
+			{props.showWeather && (
+				<p className="text-[10px] text-fgSubtle leading-relaxed">
+					اگر آب‌وهوا در بخش «پس‌زمینه و شیشه» خاموش باشد، اینجا هم چیزی نمی‌آید.
+				</p>
+			)}
 		</div>
 	);
 }
