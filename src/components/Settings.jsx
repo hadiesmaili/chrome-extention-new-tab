@@ -1328,7 +1328,7 @@ function WidgetsSection({ s, setSettings }) {
 						filter: `blur(${settings.wallpaperBlur ?? 0}px)`,
 					}}
 				/>
-				<span
+				{/* <span
 					className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-white/30 px-3 py-1.5 text-lg font-light"
 					style={{
 						backgroundColor: `rgba(255,255,255,${(settings.glassOpacity ?? 18) / 100})`,
@@ -1337,7 +1337,7 @@ function WidgetsSection({ s, setSettings }) {
 					}}
 				>
 					۱۲:۳۰
-				</span>
+				</span> */}
 
 				<WidgetGrid
 					innerRef={gridRef}
@@ -1469,39 +1469,43 @@ function WidgetPanel({ widget, onClose, onRemove, onSize, onChange }) {
 			{/* Size as a row of chips rather than a dropdown: the shape of a widget
 			    is the thing being chosen, so every option is visible at once and
 			    each chip is drawn in the proportion it stands for. */}
-			<Field label="اندازه">
-				<div className="flex flex-wrap gap-1.5">
-					{spec.sizes.map((key) => {
-						const [w, h] = key.split("x").map(Number);
-						const active = sizeOf(widget.w, widget.h) === key;
-						return (
-							<button
-								key={key}
-								type="button"
-								onClick={() => onSize(key)}
-								aria-pressed={active}
-								title={`${w} ستون در ${h} ردیف`}
-								className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 transition ${
-									active
-										? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
-										: "border-borderDark bg-canvas text-fgMuted hover:border-emerald-500/50 hover:text-fg"
-								}`}
-							>
-								{/* A thumbnail of the shape, so «۸×۱» and «۲×۳» are told
+			{/* A type with one shape — the clock, which is a fixed card — gets no
+			    chips: a single option is a decision already made. */}
+			{spec.sizes.length > 1 && (
+				<Field label="اندازه">
+					<div className="flex flex-wrap gap-1.5">
+						{spec.sizes.map((key) => {
+							const [w, h] = key.split("x").map(Number);
+							const active = sizeOf(widget.w, widget.h) === key;
+							return (
+								<button
+									key={key}
+									type="button"
+									onClick={() => onSize(key)}
+									aria-pressed={active}
+									title={`${w} ستون در ${h} ردیف`}
+									className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 transition ${
+										active
+											? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
+											: "border-borderDark bg-canvas text-fgMuted hover:border-emerald-500/50 hover:text-fg"
+									}`}
+								>
+									{/* A thumbnail of the shape, so «۸×۱» and «۲×۳» are told
 								    apart by their outline and not only by their digits. */}
-								<span
-									className={`block rounded-sm ${active ? "bg-emerald-400" : "bg-fgSubtle/60"}`}
-									style={{ width: w * 2.5, height: h * 2.5 }}
-									aria-hidden="true"
-								/>
-								<span className="text-[10px] font-medium" dir="ltr">
-									{key.replace("x", "×")}
-								</span>
-							</button>
-						);
-					})}
-				</div>
-			</Field>
+									<span
+										className={`block rounded-sm ${active ? "bg-emerald-400" : "bg-fgSubtle/60"}`}
+										style={{ width: w * 2.5, height: h * 2.5 }}
+										aria-hidden="true"
+									/>
+									<span className="text-[10px] font-medium" dir="ltr">
+										{key.replace("x", "×")}
+									</span>
+								</button>
+							);
+						})}
+					</div>
+				</Field>
+			)}
 
 			<WidgetEditor widget={widget} onChange={onChange} />
 		</div>

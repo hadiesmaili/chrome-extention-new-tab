@@ -311,131 +311,112 @@ function Row({ title, meta, tone = "white", interactive }) {
 	);
 }
 
-/* The clock. It was a fixed card in the middle of the screen until it became a
-   widget, so the markup is the card's — the glass, the calendar pill, the big
-   digits, the date line and the weather chip — laid out to the widget's own
-   cells instead of to a fixed width.
+/* The clock. This is the card that used to be painted in the middle of the
+   screen, markup and type scale unchanged — the glass, the calendar pill, the
+   8xl digits, the date line, the divider and the weather chip.
 
-   Everything scales off the cell count rather than a breakpoint, so the same
-   widget is legible at 2×2 and at 8×4, and each part drops out once the box is
-   too small to hold it (or the user switches it off). */
+   It is not laid out to its cell count. Scaling that card to an arbitrary
+   number of cells is what broke the design, so the card keeps its own width
+   (`min(92vw,32rem)`) and its own padding, and the widget's 4×4 box is only the
+   anchor it is centred on — the card is free to reach past that box, which is
+   why the cell must not clip it. The only thing the user moves is where the
+   anchor sits; the only thing the user styles is the digit colour and which of
+   the three lines show.
+
+   `interactive` is false in the settings preview, which is roughly a quarter of
+   the real screen: the same card is drawn there and scaled down whole, so the
+   preview is the design rather than a second layout of it. */
 function ClockWidget({ widget, settings, interactive, data }) {
 	const { color, showSeconds, showDate, showWeather } = widget.props;
 	const now = data.now instanceof Date ? data.now : new Date(data.now);
 	const fa = settings.faDigits !== false;
 	const digits = clockParts(now).slice(0, showSeconds ? 8 : 5);
 
-	// The digits fit the narrower of the two axes: `ch` tracks how many there
-	// are, so `12:30:45` is not clipped where `12:30` fit.
-	const scale = interactive ? 1 : 0.28;
-	const fontSize = `min(${(widget.h * 2.1 * scale).toFixed(2)}rem, ${(
-		((widget.w * 3.3) / Math.max(5, digits.length)) * scale
-	).toFixed(2)}rem)`;
-
 	const jalali = toJalali(now);
 	const season = jalali ? jalaliSeason(jalali.month) : "";
 	const dateLine = jalali
 		? `${jalali.day} ${JALALI_MONTHS[jalali.month - 1]} ${jalali.year}`
 		: "";
-	// Each trimming is a question of room, not of taste: the pill and the date
-	// need rows the smallest boxes simply do not have.
-	const roomy = widget.h >= 3 && widget.w >= 3;
 	const weather = showWeather ? data.weather : null;
 
 	return (
-		<Glass
-			settings={settings}
-			className={`w-full h-full flex flex-col items-center justify-center overflow-hidden select-none text-center ${
-				interactive
-					? `gap-1 ${widget.w <= 2 || widget.h <= 2 ? "rounded-2xl px-2 py-2" : "rounded-[2rem] px-5 py-4"}`
-					: "rounded-xl px-1.5 py-1"
-			}`}
+		/* The anchor. It fills the cell, centres the card on it and lets the card
+		   overflow, so a card wider than four columns is still whole. */
+		<div
+			className="relative flex h-full w-full items-center justify-center overflow-visible"
 			aria-hidden="true"
 		>
-			{roomy && showDate && (
-				<span
-					className={`inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/25 outline outline-1 -outline-offset-1 outline-white/40 ${
-						interactive ? "px-3 py-0.5" : "px-1 py-px"
-					}`}
-				>
-					<span
-						className={`font-semibold text-white/90 ${interactive ? "text-[11px] leading-4" : "text-[6px] leading-[8px]"}`}
-					>
-						تقویم خورشیدی
-					</span>
-					<Icons.calendar
-						className={
-							interactive
-								? "h-3 w-3 text-white/75"
-								: "h-1.5 w-1.5 text-white/75"
-						}
-					/>
-				</span>
-			)}
-
-			<time
-				className="block font-black leading-[0.95] [text-shadow:0_4px_20px_rgba(0,0,0,0.25)]"
-				style={{ fontSize, color: CLOCK_COLORS[color]?.css ?? "#ffffff" }}
-				dir="ltr"
+			<Glass
+				settings={settings}
+				/* The card's own size, not the cell's. `scale` is the preview's only
+				   difference: one transform on the finished card, so nothing inside it
+				   is re-tuned per size. */
+				className="w-[min(92vw,32rem)] shrink-0 select-none rounded-[2rem] px-8 py-10 text-center sm:px-14 sm:py-12"
+				style={
+					interactive
+						? undefined
+						: { transform: "scale(0.26)", transformOrigin: "center" }
+				}
 			>
-				{fa ? toFa(digits) : digits}
-			</time>
-
-			{showDate && widget.h >= 2 && (
-				<p
-					className={`flex flex-wrap items-center justify-center ${interactive ? "gap-1.5" : "gap-0.5"}`}
-				>
-					<span
-						className={`font-bold text-white ${interactive ? "text-sm leading-5" : "text-[6px] leading-[8px]"}`}
-					>
-						{weekdayFa(now)}،
-					</span>
-					<span
-						className={`font-medium text-white/90 ${interactive ? "text-sm leading-5" : "text-[6px] leading-[8px]"}`}
-					>
-						{fa ? toFa(dateLine) : dateLine}
-					</span>
-					{roomy && (
-						<span
-							className={`rounded-md bg-white/25 font-medium text-white/80 outline outline-1 -outline-offset-1 outline-white/20 ${
-								interactive
-									? "px-1.5 py-0.5 text-[10px] leading-4"
-									: "px-0.5 text-[5px] leading-[7px]"
-							}`}
-						>
-							{season}
+				{showDate && (
+					<span className="inline-flex items-center gap-2 rounded-full bg-white/25 px-3.5 py-1 outline outline-1 -outline-offset-1 outline-white/40">
+						<span className="text-xs font-semibold leading-4 text-white/90">
+							تقویم خورشیدی
 						</span>
-					)}
-				</p>
-			)}
+						<Icons.calendar className="h-3.5 w-3.5 text-white/75" />
+					</span>
+				)}
 
-			{weather && roomy && (
-				<p
-					className={`inline-flex shrink-0 items-center rounded-full bg-white/20 shadow-sm outline outline-1 -outline-offset-1 outline-white/30 ${
-						interactive ? "mt-1 gap-2 px-3 py-1" : "gap-0.5 px-1"
-					}`}
+				<time
+					className="mt-4 block text-8xl font-black leading-[0.95] [text-shadow:0_4px_20px_rgba(0,0,0,0.25)]"
+					style={{ color: CLOCK_COLORS[color]?.css ?? "#ffffff" }}
+					dir="ltr"
 				>
-					<WeatherGlyph
-						icon={weather.icon}
-						className={
-							interactive
-								? "h-4 w-4 text-amber-200"
-								: "h-1.5 w-1.5 text-amber-200"
-						}
-					/>
-					<span
-						className={`font-bold text-white ${interactive ? "text-xs leading-4" : "text-[5px] leading-[7px]"}`}
-					>
-						{fa ? toFa(weather.temperature) : weather.temperature}°
-					</span>
-					<span
-						className={`font-medium text-white/85 ${interactive ? "text-[11px] leading-4" : "text-[5px] leading-[7px]"}`}
-					>
-						{weather.label}
-					</span>
-				</p>
-			)}
-		</Glass>
+					{fa ? toFa(digits) : digits}
+				</time>
+
+				{/* Weekday, date and season read right-to-left as one line; the season
+				    sits in its own pill at the end, as in the design. */}
+				{showDate && (
+					<>
+						<p className="mt-4 flex flex-wrap items-center justify-center gap-2">
+							<span className="text-lg font-bold leading-7 text-white">
+								{weekdayFa(now)}،
+							</span>
+							<span className="text-lg font-medium leading-7 text-white/90">
+								{fa ? toFa(dateLine) : dateLine}
+							</span>
+							<span className="rounded-md bg-white/25 px-2 py-0.5 text-xs font-medium leading-4 text-white/80 outline outline-1 -outline-offset-1 outline-white/20">
+								{season}
+							</span>
+						</p>
+						<span
+							className="mx-auto mt-3 block h-px w-48 bg-white/30"
+							aria-hidden="true"
+						/>
+					</>
+				)}
+
+				{weather && (
+					<p className="mt-4 inline-flex items-center gap-2.5 rounded-full bg-white/20 px-4 py-1.5 shadow-sm outline outline-1 -outline-offset-1 outline-white/30 backdrop-blur-[6px]">
+						<WeatherGlyph
+							icon={weather.icon}
+							className="h-5 w-5 text-amber-200"
+						/>
+						<span className="text-sm font-bold leading-5 text-white">
+							{fa ? toFa(weather.temperature) : weather.temperature}°
+						</span>
+						<span className="text-xs font-medium leading-4 text-white/85">
+							{weather.label}
+						</span>
+						<span className="h-1 w-1 rounded-full bg-white/50" />
+						<span className="text-xs leading-4 text-white/70">
+							{weather.city}
+						</span>
+					</p>
+				)}
+			</Glass>
+		</div>
 	);
 }
 

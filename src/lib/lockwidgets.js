@@ -96,8 +96,13 @@ export const WIDGET_TYPES = {
 	   predates the change. */
 	clock: {
 		label: "ساعت",
-		hint: "ساعت، تاریخ خورشیدی و آب‌وهوا — اندازه و رنگش قابل تغییر است",
-		sizes: ALL_SIZES,
+		hint: "ساعت، تاریخ خورشیدی و آب‌وهوا — جای آن قابل جابه‌جایی است",
+		/* One shape only. The clock is the card it always was, with the type and
+		   the spacing it was designed at; scaling that card to an arbitrary cell
+		   count is what made it look broken, so the box is fixed and only its
+		   position is the user's to choose. The 4×4 box is the anchor the card is
+		   centred on — the card keeps its own size and may reach past the box. */
+		sizes: ["4x4"],
 		create: () => ({
 			...CLOCK_BOX,
 			props: {
