@@ -561,6 +561,16 @@ body[data-focus="on"] .focus-dim {
 	width: 9px;
 	height: 9px;
 }
+/* A strip that is scrolled by dragging it, so the bar itself is noise: the
+   element still scrolls, it just paints no track or thumb. */
+.no-scrollbar {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+	width: 0;
+	height: 0;
+}
 ::-webkit-scrollbar-track {
 	background: transparent;
 }

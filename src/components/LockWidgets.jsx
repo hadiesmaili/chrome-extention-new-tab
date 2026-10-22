@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { clockParts, jalaliSeason, toFa, weekdayFa } from "../lib/datetime";
 import { JALALI_MONTHS, toJalali } from "../lib/jalali";
 import {
@@ -71,6 +71,75 @@ function Favicon({ url, label, size = 36 }) {
 	);
 }
 
+/* Scrolls an overflowing strip by dragging it, so the scrollbar can be hidden
+   and the strip still reaches its last tile.
+
+   The tiles are links, so a press is ambiguous until the pointer moves: under
+   the 4px threshold the press stays a click and opens the site, past it the
+   drag takes over and the click that ends the gesture is swallowed. Pointer
+   capture keeps the gesture alive when the cursor leaves the strip, and the
+   native image/link drag is suppressed so it cannot hijack the press. */
+function useDragScroll() {
+	const ref = useRef(null);
+	const state = useRef({ down: false, moved: false, startX: 0, startLeft: 0 });
+
+	const onPointerDown = useCallback((e) => {
+		// Left button only: a middle click opens a tab, a right click opens the
+		// context menu, and neither should start a scroll.
+		if (e.button !== 0 || !ref.current) return;
+		state.current = {
+			down: true,
+			moved: false,
+			startX: e.clientX,
+			startLeft: ref.current.scrollLeft,
+		};
+	}, []);
+
+	const onPointerMove = useCallback((e) => {
+		const s = state.current;
+		const el = ref.current;
+		if (!s.down || !el) return;
+		const dx = e.clientX - s.startX;
+		if (!s.moved) {
+			if (Math.abs(dx) < 4) return;
+			s.moved = true;
+			el.setPointerCapture?.(e.pointerId);
+		}
+		// The strip may be laid out RTL, where scrollLeft runs negative; the
+		// delta is applied as-is either way, so dragging follows the cursor.
+		el.scrollLeft = s.startLeft - dx;
+	}, []);
+
+	const endGesture = useCallback((e) => {
+		const s = state.current;
+		if (!s.down) return;
+		s.down = false;
+		if (s.moved && e?.pointerId != null)
+			ref.current?.releasePointerCapture?.(e.pointerId);
+	}, []);
+
+	// Fires after pointerup, so `moved` still reports the gesture that just
+	// ended and a drag never navigates.
+	const onClickCapture = useCallback((e) => {
+		if (!state.current.moved) return;
+		state.current.moved = false;
+		e.preventDefault();
+		e.stopPropagation();
+	}, []);
+
+	return {
+		ref,
+		handlers: {
+			onPointerDown,
+			onPointerMove,
+			onPointerUp: endGesture,
+			onPointerCancel: endGesture,
+			onClickCapture,
+			onDragStart: (e) => e.preventDefault(),
+		},
+	};
+}
+
 /* A horizontal strip of sites. `interactive` is false in the settings
    preview, where a click has to start a drag rather than leave the page. */
 function LinksWidget({ widget, settings, interactive }) {
@@ -89,6 +158,10 @@ function LinksWidget({ widget, settings, interactive }) {
 	// the label sit side by side in a pill instead, and the URL alone stays in
 	// the tooltip.
 	const compact = widget.h < 2;
+	// The strip hides its scrollbar, so the drag is the only way past the tiles
+	// that overflow. The wrapped layout grows downward instead and is left to
+	// the wheel, which needs no handle of its own.
+	const drag = useDragScroll();
 	return (
 		<Glass
 			settings={settings}
@@ -119,7 +192,9 @@ function LinksWidget({ widget, settings, interactive }) {
 				</span>
 			) : (
 				<div
-					className={`flex min-w-0 ${
+					ref={wide || !interactive ? undefined : drag.ref}
+					{...(wide || !interactive ? {} : drag.handlers)}
+					className={`flex min-w-0 no-scrollbar ${
 						wide
 							? "items-start flex-wrap content-start gap-4 overflow-y-auto"
 							: // One column holds a single tile, so the row is centred rather
@@ -127,8 +202,16 @@ function LinksWidget({ widget, settings, interactive }) {
 								// one-row strip centres its pills on the row's own height.
 								`overflow-x-auto overflow-y-hidden ${compact ? "items-center" : "items-start"} ${
 									narrow ? "justify-center gap-2" : "gap-4"
-								}`
+								} ${interactive ? "cursor-grab active:cursor-grabbing" : ""}`
 					}`}
+					style={
+						wide || !interactive
+							? undefined
+							: // Momentum scrolling would keep sliding after the pointer is
+								// released and fight the next drag, and text selection inside
+								// the labels would start instead of the drag.
+								{ scrollBehavior: "auto", userSelect: "none" }
+					}
 				>
 					{links.map((link) =>
 						interactive ? (
