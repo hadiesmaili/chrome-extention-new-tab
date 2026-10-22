@@ -833,10 +833,49 @@ const PREVIEW_CLOCK = {
 };
 const PREVIEW_CLOCK_DATA = { now: new Date(2026, 2, 21, 12, 30) };
 
+/* The user's photo is a Blob in IndexedDB, not a value in settings, so every
+   preview that wants to look like the real lock screen has to load it itself —
+   otherwise it falls back to the preset gradient and shows the wrong
+   background. `show` hands the hook a newly picked file so the object URL stays
+   owned in one place and the previous one is always revoked. */
+function useLockWallpaperUrl(onError) {
+	const urlRef = useRef("");
+	const [url, setUrl] = useState("");
+
+	const show = useCallback((blob) => {
+		if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+		urlRef.current = blob ? URL.createObjectURL(blob) : "";
+		setUrl(urlRef.current);
+	}, []);
+
+	useEffect(() => {
+		let active = true;
+		loadLockWallpaper()
+			.then((blob) => {
+				if (!active || !blob) return;
+				show(blob);
+			})
+			.catch((error) => {
+				console.error("Unable to load lock-screen wallpaper", error);
+				onError?.();
+			});
+		return () => {
+			active = false;
+			if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+			urlRef.current = "";
+		};
+	}, [show, onError]);
+
+	return [url, show];
+}
+
 function LockScreenSettings({ settings, setSettings }) {
 	const toast = useToast();
-	const wallpaperUrlRef = useRef("");
-	const [wallpaperUrl, setWallpaperUrl] = useState("");
+	const onWallpaperError = useCallback(
+		() => toast("تصویر قفل بارگذاری نشد", "error"),
+		[toast],
+	);
+	const [wallpaperUrl, showWallpaper] = useLockWallpaperUrl(onWallpaperError);
 	const [pickerOpen, setPickerOpen] = useState(false);
 	const folderRef = useRef(null);
 	const folderThumbsRef = useRef([]);
@@ -844,26 +883,6 @@ function LockScreenSettings({ settings, setSettings }) {
 	const [folderImages, setFolderImages] = useState([]);
 	const [folderState, setFolderState] = useState("idle");
 	const [activeFolderImage, setActiveFolderImage] = useState("");
-
-	useEffect(() => {
-		let active = true;
-		loadLockWallpaper()
-			.then((blob) => {
-				if (!active || !blob) return;
-				const objectUrl = URL.createObjectURL(blob);
-				wallpaperUrlRef.current = objectUrl;
-				setWallpaperUrl(objectUrl);
-			})
-			.catch((error) => {
-				console.error("Unable to load lock-screen wallpaper", error);
-				toast("تصویر قفل بارگذاری نشد", "error");
-			});
-		return () => {
-			active = false;
-			if (wallpaperUrlRef.current) URL.revokeObjectURL(wallpaperUrlRef.current);
-			wallpaperUrlRef.current = "";
-		};
-	}, [toast]);
 
 	/* Thumbnails are object URLs over real files on disk; each refresh of the
 	   list has to revoke the previous batch or the page leaks one URL per file. */
@@ -959,9 +978,7 @@ function LockScreenSettings({ settings, setSettings }) {
 	const choosePreset = async (id) => {
 		try {
 			await clearLockWallpaper();
-			if (wallpaperUrlRef.current) URL.revokeObjectURL(wallpaperUrlRef.current);
-			wallpaperUrlRef.current = "";
-			setWallpaperUrl("");
+			showWallpaper(null);
 			setActiveFolderImage("");
 			setSettings({ lockScreen: { ...settings, wallpaper: id } });
 			setPickerOpen(false);
@@ -979,9 +996,7 @@ function LockScreenSettings({ settings, setSettings }) {
 			return toast("حجم تصویر باید کمتر از ۸ مگابایت باشد", "error");
 		try {
 			await saveLockWallpaper(item.file);
-			if (wallpaperUrlRef.current) URL.revokeObjectURL(wallpaperUrlRef.current);
-			wallpaperUrlRef.current = URL.createObjectURL(item.file);
-			setWallpaperUrl(wallpaperUrlRef.current);
+			showWallpaper(item.file);
 			setActiveFolderImage(item.name);
 			toast("تصویر صفحهٔ قفل ذخیره شد");
 		} catch (error) {
@@ -1301,6 +1316,11 @@ const GRID_CELLS = Array.from(
 
 function WidgetsSection({ s, setSettings }) {
 	const toast = useToast();
+	const onWallpaperError = useCallback(
+		() => toast("تصویر قفل بارگذاری نشد", "error"),
+		[toast],
+	);
+	const [wallpaperUrl] = useLockWallpaperUrl(onWallpaperError);
 	const settings = s.lockScreen ?? {};
 	const widgets = settings.widgets ?? [];
 	const gridRef = useRef(null);
@@ -1448,7 +1468,12 @@ function WidgetsSection({ s, setSettings }) {
 				<div
 					className="absolute inset-0 bg-cover bg-center"
 					style={{
-						background: wallpaperCss(settings.wallpaper),
+						/* The photo wins over the preset, exactly as it does on the lock
+						   screen itself, so the widgets are laid out over the real
+						   background rather than a gradient the user replaced. */
+						background: wallpaperUrl
+							? `linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url("${wallpaperUrl}") center / cover`
+							: wallpaperCss(settings.wallpaper),
 						opacity: (settings.wallpaperOpacity ?? 100) / 100,
 						filter: `blur(${settings.wallpaperBlur ?? 0}px)`,
 					}}
@@ -1567,6 +1592,76 @@ function WidgetsSection({ s, setSettings }) {
 	);
 }
 
+/* The size picker. The matrix is as wide as the grid and three rows deep, and
+   every cell in it is a real size — the resizable types offer the whole
+   rectangle set, so nothing here is dimmed. The sweep is `hover`, held while
+   the pointer is inside. */
+const SIZE_MATRIX_COLS = GRID_COLS;
+const SIZE_MATRIX_ROWS = 3;
+
+function SizeMatrix({ sizes, widget, onSize }) {
+	const [hover, setHover] = useState(null);
+	const active = sizeOf(widget.w, widget.h);
+	// The rectangle the sweep is drawn for: the pointer while hovering, the
+	// current size otherwise, so the chosen shape stays filled in.
+	const shown = hover ?? { w: widget.w, h: widget.h };
+
+	return (
+		<div className="space-y-1.5">
+			<fieldset
+				aria-label="اندازهٔ ویجت"
+				/* `min-w-0` undoes the `min-inline-size: min-content` a fieldset
+				   carries by default, which would otherwise stretch the matrix. */
+				className="inline-grid min-w-0 gap-0.5 rounded-lg border border-borderDark bg-canvas p-1"
+				style={{
+					gridTemplateColumns: `repeat(${SIZE_MATRIX_COLS}, minmax(0, 1fr))`,
+				}}
+				onMouseLeave={() => setHover(null)}
+			>
+				{Array.from({ length: SIZE_MATRIX_COLS * SIZE_MATRIX_ROWS }, (_, i) => {
+					const w = (i % SIZE_MATRIX_COLS) + 1;
+					const h = Math.floor(i / SIZE_MATRIX_COLS) + 1;
+					const key = sizeOf(w, h);
+					const offered = sizes.includes(key);
+					// A cell is lit when it falls inside the swept rectangle, which
+					// always starts at the first cell — the same reading as a
+					// spreadsheet selection.
+					const lit = w <= shown.w && h <= shown.h;
+					const chosen = key === active;
+					return (
+						<button
+							key={key}
+							type="button"
+							disabled={!offered}
+							onClick={() => onSize(key)}
+							onMouseEnter={() => offered && setHover({ w, h })}
+							onFocus={() => offered && setHover({ w, h })}
+							aria-pressed={chosen}
+							aria-label={`${w} ستون در ${h} ردیف`}
+							title={
+								offered
+									? `${w} ستون در ${h} ردیف`
+									: "این اندازه برای این ویجت نیست"
+							}
+							className={`h-5 w-5 rounded-sm border transition ${
+								offered
+									? lit
+										? "border-emerald-400 bg-emerald-500/60"
+										: "border-borderDark bg-elevated/60 hover:border-emerald-500/60"
+									: "cursor-not-allowed border-borderDark/40 bg-elevated/20"
+							}`}
+						/>
+					);
+				})}
+			</fieldset>
+			{/* The live reading of the sweep, so the rectangle has a number too. */}
+			<p className="text-[10px] font-medium text-fgMuted" dir="ltr">
+				{shown.w} × {shown.h}
+			</p>
+		</div>
+	);
+}
+
 /* One widget's settings, opened by clicking it in the preview: what it is, how
    big it is, its own options, and the one button that removes it. */
 function WidgetPanel({ widget, onClose, onRemove, onSize, onChange }) {
@@ -1591,48 +1686,25 @@ function WidgetPanel({ widget, onClose, onRemove, onSize, onChange }) {
 				</Button>
 			</div>
 
-			{/* Size as a row of chips rather than a dropdown: the shape of a widget
-			    is the thing being chosen, so every option is visible at once and
-			    each chip is drawn in the proportion it stands for. */}
-			{/* A type with one shape — the clock, which is a fixed card — gets no
-			    chips: a single option is a decision already made. */}
-			{spec.sizes.length > 1 && (
-				<Field label="اندازه">
-					<div className="flex flex-wrap gap-1.5">
-						{spec.sizes.map((key) => {
-							const [w, h] = key.split("x").map(Number);
-							const active = sizeOf(widget.w, widget.h) === key;
-							return (
-								<button
-									key={key}
-									type="button"
-									onClick={() => onSize(key)}
-									aria-pressed={active}
-									title={`${w} ستون در ${h} ردیف`}
-									className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 transition ${
-										active
-											? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
-											: "border-borderDark bg-canvas text-fgMuted hover:border-emerald-500/50 hover:text-fg"
-									}`}
-								>
-									{/* A thumbnail of the shape, so «۸×۱» and «۲×۳» are told
-								    apart by their outline and not only by their digits. */}
-									<span
-										className={`block rounded-sm ${active ? "bg-emerald-400" : "bg-fgSubtle/60"}`}
-										style={{ width: w * 2.5, height: h * 2.5 }}
-										aria-hidden="true"
-									/>
-									<span className="text-[10px] font-medium" dir="ltr">
-										{key.replace("x", "×")}
-									</span>
-								</button>
-							);
-						})}
-					</div>
-				</Field>
-			)}
-
-			<WidgetEditor widget={widget} onChange={onChange} />
+			{/* Size and options share one row: the matrix is narrow and fixed, so
+			    the space beside it is where the type's own editor goes rather
+			    than empty panel. A type with one shape — the clock, which is a
+			    fixed card — gets no matrix, and its editor takes the whole row. */}
+			<div
+				className={`grid gap-3 lg:items-start ${
+					spec.sizes.length > 1 ? "lg:grid-cols-[auto,minmax(0,1fr)]" : ""
+				}`}
+			>
+				{spec.sizes.length > 1 && (
+					/* Hovering sweeps the rectangle from the first cell to the pointer,
+					   so the shape is chosen by drawing it rather than by reading a
+					   list of digits. */
+					<Field label="اندازه">
+						<SizeMatrix sizes={spec.sizes} widget={widget} onSize={onSize} />
+					</Field>
+				)}
+				<WidgetEditor widget={widget} onChange={onChange} />
+			</div>
 		</div>
 	);
 }
@@ -1693,14 +1765,6 @@ function WidgetEditor({ widget, onChange }) {
 				label="نمایش آب‌وهوا"
 				hint="اگر آب‌وهوا در بخش «پس‌زمینه و شیشه» خاموش باشد، اینجا هم چیزی نمی‌آید"
 			/>
-			<p className="text-[10px] text-fgSubtle leading-relaxed">
-				در ویجت‌های کوچک، تاریخ و آب‌وهوا جا نمی‌شوند و تنها خودِ ساعت دیده می‌شود.
-			</p>
-
-			<p className="text-[10px] text-fgSubtle leading-relaxed">
-				این ویجت فقط نمایشی است: در صفحهٔ قفل هیچ بخشی از آن کلیک‌شدنی نیست و چیزی
-				را تغییر نمی‌دهد.
-			</p>
 		</div>
 	);
 }
@@ -1748,99 +1812,98 @@ function LinksWidgetEditor({ widget, onChange }) {
 	};
 
 	return (
-		<div className="space-y-3 border-t border-borderDark/70 pt-3">
-			<Field label="عنوان ویجت" hint="تنها در اندازه‌های دو ردیفی دیده می‌شود">
-				<Input
-					value={title}
-					maxLength={40}
-					onChange={(event) => onChange({ title: event.target.value, links })}
-				/>
-			</Field>
-
-			{links.length > 1 && (
-				<p className="text-[10px] text-fgSubtle">
-					برای جابه‌جایی، هر لینک را بکشید و رها کنید.
-				</p>
-			)}
-
-			{links.length > 0 && (
-				<ul className="space-y-1.5">
-					{links.map((link) => (
-						<li
-							key={link.id}
-							draggable
-							onDragStart={(event) => {
-								dragId.current = link.id;
-								setDragging(link.id);
-								event.dataTransfer.effectAllowed = "move";
-							}}
-							onDragOver={(event) => {
-								event.preventDefault();
-								moveOver(link.id);
-							}}
-							onDragEnd={() => {
-								dragId.current = null;
-								setDragging(null);
-							}}
-							className={`flex items-center gap-2 rounded-lg bg-canvas border border-borderDark px-2.5 py-1.5 ${
-								dragging === link.id ? "opacity-40" : ""
-							}`}
-						>
-							<Icons.grip className="w-3.5 h-3.5 shrink-0 cursor-grab text-fgSubtle" />
-							<span className="flex-1 min-w-0">
-								<span className="block text-xs text-fg font-bold truncate">
-									{link.label}
-								</span>
-								<span className="block text-[10px] text-fgSubtle truncate">
-									{link.url}
-								</span>
-							</span>
-							<Button
-								variant="danger"
-								onClick={() =>
-									onChange({
-										title,
-										links: links.filter((item) => item.id !== link.id),
-									})
-								}
-								title="حذف لینک"
+		/* One column beside the size matrix: the list first, then the form that
+		   appends to it, so adding a link reads as the end of the list. */
+		<div className="space-y-2.5">
+			<div className="space-y-1.5">
+				{links.length > 1 && (
+					<p className="text-[10px] text-fgSubtle">
+						برای جابه‌جایی، هر لینک را بکشید و رها کنید.
+					</p>
+				)}
+				{links.length === 0 ? (
+					<p className="text-[10px] text-fgSubtle">
+						هنوز لینکی افزوده نشده است.
+					</p>
+				) : (
+					<ul className="space-y-1.5">
+						{links.map((link) => (
+							<li
+								key={link.id}
+								draggable
+								onDragStart={(event) => {
+									dragId.current = link.id;
+									setDragging(link.id);
+									event.dataTransfer.effectAllowed = "move";
+								}}
+								onDragOver={(event) => {
+									event.preventDefault();
+									moveOver(link.id);
+								}}
+								onDragEnd={() => {
+									dragId.current = null;
+									setDragging(null);
+								}}
+								className={`flex items-center gap-2 rounded-lg bg-canvas border border-borderDark px-2.5 py-1.5 ${
+									dragging === link.id ? "opacity-40" : ""
+								}`}
 							>
-								<Icons.trash className="w-3.5 h-3.5" />
-							</Button>
-						</li>
-					))}
-				</ul>
-			)}
-
-			<div className="flex flex-wrap items-end gap-2">
-				<Field label="نام">
-					<Input
-						className="w-32"
-						value={label}
-						maxLength={24}
-						placeholder="گیت‌هاب"
-						onChange={(event) => setLabel(event.target.value)}
-					/>
-				</Field>
-				<Field label="نشانی">
-					<Input
-						className="w-56"
-						value={url}
-						dir="ltr"
-						placeholder="https://github.com"
-						onChange={(event) => setUrl(event.target.value)}
-						onKeyDown={(event) => event.key === "Enter" && addLink()}
-					/>
-				</Field>
-				<Button variant="primary" onClick={addLink}>
-					<Icons.plus className="w-4 h-4" />
-					افزودن
-				</Button>
+								<Icons.grip className="w-3.5 h-3.5 shrink-0 cursor-grab text-fgSubtle" />
+								<span className="flex-1 min-w-0">
+									<span className="block text-xs text-fg font-bold truncate">
+										{link.label}
+									</span>
+									<span className="block text-[10px] text-fgSubtle truncate">
+										{link.url}
+									</span>
+								</span>
+								<Button
+									variant="danger"
+									onClick={() =>
+										onChange({
+											title,
+											links: links.filter((item) => item.id !== link.id),
+										})
+									}
+									title="حذف لینک"
+								>
+									<Icons.trash className="w-3.5 h-3.5" />
+								</Button>
+							</li>
+						))}
+					</ul>
+				)}
 			</div>
-			<p className="text-[10px] text-fgSubtle leading-relaxed">
-				آیکون هر سایت از سرویس فاوآیکون گوگل گرفته می‌شود؛ یعنی دامنهٔ هر لینک به
-				گوگل فرستاده می‌شود. اگر دریافت نشود، حرف اول نام نمایش داده می‌شود.
-			</p>
+
+			<div className="space-y-2.5 border-t border-borderDark/70 pt-2.5">
+				<div className="flex flex-wrap items-end gap-2">
+					<Field label="نام">
+						<Input
+							value={label}
+							maxLength={24}
+							placeholder="گیت‌هاب"
+							onChange={(event) => setLabel(event.target.value)}
+						/>
+					</Field>
+					<Field label="نشانی">
+						<Input
+							value={url}
+							dir="ltr"
+							placeholder="https://github.com"
+							onChange={(event) => setUrl(event.target.value)}
+							onKeyDown={(event) => event.key === "Enter" && addLink()}
+						/>
+					</Field>
+					<Button variant="primary" onClick={addLink}>
+						<Icons.plus className="w-4 h-4" />
+						افزودن
+					</Button>
+				</div>
+				<p className="text-[10px] text-fgSubtle leading-relaxed">
+					آیکون هر سایت از سرویس فاوآیکون گوگل گرفته می‌شود؛ یعنی دامنهٔ هر لینک
+					به گوگل فرستاده می‌شود. اگر دریافت نشود، حرف اول نام نمایش داده می‌شود.
+				</p>
+			</div>
 		</div>
 	);
 }

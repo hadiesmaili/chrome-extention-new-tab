@@ -20,22 +20,24 @@ import { nanoId } from "./tools";
 export const GRID_COLS = 8;
 export const GRID_ROWS = 12;
 
+/** How deep the resizable rectangles go; the clock's fixed box is taller. */
+const MAX_SIZE_ROWS = 3;
+
+/** Every rectangle up to the grid's width and `MAX_SIZE_ROWS` deep, in reading
+    order, so a size picker can lay them out as a matrix with no gaps. */
+export const LINK_SIZES = Array.from(
+	{ length: MAX_SIZE_ROWS * GRID_COLS },
+	(_, index) =>
+		`${(index % GRID_COLS) + 1}x${Math.floor(index / GRID_COLS) + 1}`,
+);
+
 /** Every size a widget may take, as `[cols, rows]`, keyed by its label. */
 const SIZES = {
-	"1x1": [1, 1],
-	"1x2": [1, 2],
-	"2x1": [2, 1],
-	"2x2": [2, 2],
-	"2x3": [2, 3],
-	"3x2": [3, 2],
-	"4x1": [4, 1],
-	"4x2": [4, 2],
-	"4x3": [4, 3],
+	...Object.fromEntries(
+		LINK_SIZES.map((key) => [key, key.split("x").map(Number)]),
+	),
+	// The clock's own box, which is fixed and deeper than the matrix.
 	"4x4": [4, 4],
-	"6x2": [6, 2],
-	"8x1": [8, 1],
-	"8x2": [8, 2],
-	"8x4": [8, 4],
 };
 
 export const sizeOf = (w, h) => `${w}x${h}`;
@@ -115,22 +117,10 @@ export const WIDGET_TYPES = {
 	links: {
 		label: "لینک‌های مورد علاقه",
 		hint: "چند سایت کنار هم، با یک کلیک در همین تب باز می‌شوند",
-		sizes: [
-			"1x1",
-			"1x2",
-			"2x1",
-			"2x2",
-			"2x3",
-			"3x2",
-			"4x1",
-			"4x2",
-			"4x3",
-			"4x4",
-			"6x2",
-			"8x1",
-			"8x2",
-			"8x4",
-		],
+		/* Every rectangle up to the full grid width and three rows deep: the
+		   strip reflows to whatever box it is given, so there is no shape here
+		   to withhold, and the size picker can offer the whole matrix. */
+		sizes: LINK_SIZES,
 		// Bottom row, full width: the place the horizontal strip was designed for.
 		create: () => ({
 			w: GRID_COLS,
@@ -217,8 +207,12 @@ function normalizeWidget(widget, seen) {
 		clampInt(widget.w, 1, GRID_COLS, fallback.w),
 		clampInt(widget.h, 1, GRID_ROWS, fallback.h),
 	];
+	/* A size the type no longer offers — a links widget stored at `8x4` before
+	   the set was capped at three rows, say — falls back to the shape the type
+	   creates itself, which is a sensible widget rather than the first entry of
+	   an allowlist that happens to be a single cell. */
 	if (!spec.sizes.includes(sizeOf(w, h))) {
-		[w, h] = sizeDims(spec.sizes[0]);
+		[w, h] = [fallback.w, fallback.h];
 	}
 
 	const id = typeof widget.id === "string" && widget.id ? widget.id : nanoId();
