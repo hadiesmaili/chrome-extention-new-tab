@@ -13,12 +13,6 @@ export const WALLPAPER_PRESETS = [
 		css: "radial-gradient(circle at 20% 20%, #2563eb 0, transparent 42%), radial-gradient(circle at 80% 80%, #0f766e 0, transparent 38%), linear-gradient(135deg, #111827, #020617)",
 	},
 	{
-		id: "aurora",
-		label: "شفق",
-		kind: "gradient",
-		css: "radial-gradient(circle at 15% 85%, #7c3aed 0, transparent 45%), radial-gradient(circle at 85% 15%, #06b6d4 0, transparent 45%), linear-gradient(160deg, #1e1b4b, #0f172a)",
-	},
-	{
 		id: "ember",
 		label: "اخگر",
 		kind: "gradient",
@@ -32,7 +26,6 @@ export const WALLPAPER_PRESETS = [
 	},
 	{ id: "slate", label: "سنگی", kind: "solid", css: "#1e293b" },
 	{ id: "ink", label: "جوهری", kind: "solid", css: "#0f172a" },
-	{ id: "plum", label: "بادمجانی", kind: "solid", css: "#3b0764" },
 	{ id: "pine", label: "کاج", kind: "solid", css: "#064e3b" },
 ];
 

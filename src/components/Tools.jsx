@@ -16,7 +16,16 @@ import {
 	uuidV4,
 } from "../lib/tools";
 import { useStore } from "../store";
-import { Button, Card, CardHead, Field, Icons, Select, useToast } from "./ui";
+import {
+	Button,
+	Card,
+	CardHead,
+	Field,
+	Icons,
+	Select,
+	useStickyState,
+	useToast,
+} from "./ui";
 
 const num = (v, fa) => (fa ? toFa(v) : String(v));
 
@@ -117,9 +126,7 @@ function JsonEditor({
 						<div
 							key={i}
 							className={`px-2 ${
-								focused && i === caretLine
-									? "bg-emerald-500/15 text-brand"
-									: ""
+								focused && i === caretLine ? "bg-emerald-500/15 text-brand" : ""
 							}`}
 						>
 							{i + 1}
@@ -834,11 +841,17 @@ const SECTIONS = [
 	},
 ];
 
+const SECTION_IDS = SECTIONS.map((item) => item.id);
+
 export default function Tools() {
 	const { update } = useStore();
 	const toast = useToast();
-	// Not persisted: reopening the tab starts at the top of the rail.
-	const [section, setSection] = useState(SECTIONS[0].id);
+	// Persisted so a tab switch or a refresh comes back to the same tool.
+	const [section, setSection] = useStickyState(
+		"tools:section",
+		SECTIONS[0].id,
+		SECTION_IDS,
+	);
 	const current = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
 	const Panel = current.Panel;
 

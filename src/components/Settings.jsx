@@ -32,8 +32,13 @@ import {
 } from "../lib/fonts";
 import {
 	clearLockWallpaper,
+	ensureFolderPermission,
+	listFolderImages,
+	loadImageFolderHandle,
 	loadLockWallpaper,
+	pickImageFolder,
 	saveLockWallpaper,
+	supportsImageFolder,
 } from "../lib/lockscreen";
 import {
 	CLOCK_COLORS,
@@ -71,6 +76,7 @@ import {
 	Modal,
 	Select,
 	Switch,
+	useStickyState,
 	useToast,
 } from "./ui";
 
@@ -812,12 +818,32 @@ function MixerSlider({ icon: Icon, label, value, min, max, suffix, onChange }) {
 	);
 }
 
+/* The background preview draws the real clock widget, so it needs a widget and
+   a `data` bag like the lock screen hands over. Both are frozen samples: a
+   fixed time keeps the preview from ticking while sliders are dragged, and the
+   4×4 box is the clock's own default size, so the card's proportions match. */
+const PREVIEW_CLOCK = {
+	id: "preview-clock",
+	type: "clock",
+	x: 0,
+	y: 0,
+	w: 4,
+	h: 4,
+	props: { color: "white", showSeconds: false, showDate: true },
+};
+const PREVIEW_CLOCK_DATA = { now: new Date(2026, 2, 21, 12, 30) };
+
 function LockScreenSettings({ settings, setSettings }) {
 	const toast = useToast();
-	const inputRef = useRef(null);
 	const wallpaperUrlRef = useRef("");
 	const [wallpaperUrl, setWallpaperUrl] = useState("");
 	const [pickerOpen, setPickerOpen] = useState(false);
+	const folderRef = useRef(null);
+	const folderThumbsRef = useRef([]);
+	const [folderName, setFolderName] = useState("");
+	const [folderImages, setFolderImages] = useState([]);
+	const [folderState, setFolderState] = useState("idle");
+	const [activeFolderImage, setActiveFolderImage] = useState("");
 
 	useEffect(() => {
 		let active = true;
@@ -838,6 +864,70 @@ function LockScreenSettings({ settings, setSettings }) {
 			wallpaperUrlRef.current = "";
 		};
 	}, [toast]);
+
+	/* Thumbnails are object URLs over real files on disk; each refresh of the
+	   list has to revoke the previous batch or the page leaks one URL per file. */
+	const releaseThumbs = useCallback(() => {
+		for (const url of folderThumbsRef.current) URL.revokeObjectURL(url);
+		folderThumbsRef.current = [];
+	}, []);
+
+	const readFolder = useCallback(
+		async (handle, interactive) => {
+			const permission = await ensureFolderPermission(handle, interactive);
+			if (permission !== "granted") {
+				setFolderState("blocked");
+				setFolderImages([]);
+				return false;
+			}
+			setFolderState("loading");
+			const entries = await listFolderImages(handle);
+			const items = [];
+			for (const entry of entries) {
+				const file = await entry.getFile();
+				items.push({ name: entry.name, url: URL.createObjectURL(file), file });
+			}
+			releaseThumbs();
+			folderThumbsRef.current = items.map((item) => item.url);
+			setFolderImages(items);
+			setFolderState(items.length ? "ready" : "empty");
+			return true;
+		},
+		[releaseThumbs],
+	);
+
+	useEffect(() => {
+		let active = true;
+		loadImageFolderHandle()
+			.then((handle) => {
+				if (!active || !handle) return;
+				folderRef.current = handle;
+				setFolderName(handle.name);
+				return readFolder(handle, false);
+			})
+			.catch((error) => {
+				console.error("Unable to restore the wallpaper folder", error);
+			});
+		return () => {
+			active = false;
+		};
+	}, [readFolder]);
+
+	useEffect(() => releaseThumbs, [releaseThumbs]);
+
+	const chooseFolder = async () => {
+		try {
+			const handle = await pickImageFolder();
+			folderRef.current = handle;
+			setFolderName(handle.name);
+			setActiveFolderImage("");
+			await readFolder(handle, true);
+		} catch (error) {
+			if (error?.name === "AbortError") return;
+			console.error("Unable to open the wallpaper folder", error);
+			toast("انتخاب پوشه ناموفق بود", "error");
+		}
+	};
 
 	const setOption = (key, value) =>
 		setSettings({
@@ -863,37 +953,6 @@ function LockScreenSettings({ settings, setSettings }) {
 		}
 	};
 
-	const chooseWallpaper = async (event) => {
-		const file = event.target.files?.[0];
-		event.target.value = "";
-		if (!file) return;
-		if (
-			![
-				"image/jpeg",
-				"image/png",
-				"image/webp",
-				"image/gif",
-				"image/avif",
-			].includes(file.type)
-		) {
-			return toast("یک تصویر JPG، PNG، WebP، GIF یا AVIF انتخاب کنید", "error");
-		}
-		if (file.size > 8 * 1024 * 1024)
-			return toast("حجم تصویر باید کمتر از ۸ مگابایت باشد", "error");
-
-		try {
-			await saveLockWallpaper(file);
-			if (wallpaperUrlRef.current) URL.revokeObjectURL(wallpaperUrlRef.current);
-			wallpaperUrlRef.current = URL.createObjectURL(file);
-			setWallpaperUrl(wallpaperUrlRef.current);
-			setPickerOpen(false);
-			toast("تصویر صفحهٔ قفل ذخیره شد");
-		} catch (error) {
-			console.error("Unable to save lock-screen wallpaper", error);
-			toast("ذخیرهٔ تصویر صفحهٔ قفل ناموفق بود", "error");
-		}
-	};
-
 	/* Presets and a user photo are two layers of the same choice: the photo wins
      while it exists, so picking a preset has to drop it, not just record an id
      the lock screen would ignore. */
@@ -903,11 +962,31 @@ function LockScreenSettings({ settings, setSettings }) {
 			if (wallpaperUrlRef.current) URL.revokeObjectURL(wallpaperUrlRef.current);
 			wallpaperUrlRef.current = "";
 			setWallpaperUrl("");
+			setActiveFolderImage("");
 			setSettings({ lockScreen: { ...settings, wallpaper: id } });
 			setPickerOpen(false);
 		} catch (error) {
 			console.error("Unable to apply the lock-screen preset", error);
 			toast("اعمال پس‌زمینه ناموفق بود", "error");
+		}
+	};
+
+	/* Folder files live outside the extension, so a pick is copied into the same
+	   IndexedDB slot a system upload uses — otherwise the lock screen would need
+	   the folder grant it cannot ask for on its own. */
+	const chooseFolderImage = async (item) => {
+		if (item.file.size > 8 * 1024 * 1024)
+			return toast("حجم تصویر باید کمتر از ۸ مگابایت باشد", "error");
+		try {
+			await saveLockWallpaper(item.file);
+			if (wallpaperUrlRef.current) URL.revokeObjectURL(wallpaperUrlRef.current);
+			wallpaperUrlRef.current = URL.createObjectURL(item.file);
+			setWallpaperUrl(wallpaperUrlRef.current);
+			setActiveFolderImage(item.name);
+			toast("تصویر صفحهٔ قفل ذخیره شد");
+		} catch (error) {
+			console.error("Unable to save the folder wallpaper", error);
+			toast("ذخیرهٔ تصویر صفحهٔ قفل ناموفق بود", "error");
 		}
 	};
 
@@ -963,58 +1042,92 @@ function LockScreenSettings({ settings, setSettings }) {
 				صفحهٔ قفل را نشان می‌دهد.
 			</p>
 
-			<div className="relative h-32 rounded-2xl border border-borderDark bg-slate-950 flex items-center justify-center overflow-hidden text-white">
-				<div
-					className="absolute inset-0 bg-cover bg-center"
-					style={{
-						background: wallpaperUrl
-							? `linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url("${wallpaperUrl}") center / cover`
-							: wallpaperCss(settings.wallpaper),
-						opacity: (settings.wallpaperOpacity ?? 100) / 100,
-						filter: `blur(${settings.wallpaperBlur ?? 0}px)`,
-					}}
-				/>
-				<span
-					className="relative z-10 rounded-xl border border-white/30 px-4 py-2 text-2xl font-light"
-					style={{
-						backgroundColor: `rgba(255,255,255,${(settings.glassOpacity ?? 18) / 100})`,
-						backdropFilter: `blur(${settings.glassBlur ?? 24}px)`,
-						WebkitBackdropFilter: `blur(${settings.glassBlur ?? 24}px)`,
-					}}
-				>
-					۱۲:۳۰
-				</span>
-			</div>
+			{/* Preview and mixer sit side by side so a slider's effect is visible
+			    without scrolling; the preview takes the wider share of the row. */}
+			<div className="grid gap-3 lg:grid-cols-5 lg:items-stretch">
+				<div className="relative lg:col-span-3 h-32 lg:h-full lg:min-h-[13rem] rounded-2xl border border-borderDark bg-slate-950 flex items-center justify-center overflow-hidden text-white">
+					<div
+						className="absolute inset-0 bg-cover bg-center"
+						style={{
+							background: wallpaperUrl
+								? `linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url("${wallpaperUrl}") center / cover`
+								: wallpaperCss(settings.wallpaper),
+							opacity: (settings.wallpaperOpacity ?? 100) / 100,
+							filter: `blur(${settings.wallpaperBlur ?? 0}px)`,
+						}}
+					/>
+					{/* The real clock card, not a mock of it: `interactive={false}` is
+					    the same scaled-down draw the widget layout preview uses, so the
+					    glass sliders act on the actual widget. The sample time is fixed
+					    so the preview never ticks. */}
+					<div className="relative z-10 flex h-full w-full items-center justify-center">
+						<WidgetBody
+							widget={PREVIEW_CLOCK}
+							settings={settings}
+							interactive={false}
+							data={PREVIEW_CLOCK_DATA}
+						/>
+					</div>
+					<button
+						type="button"
+						onClick={() => setPickerOpen(true)}
+						title="انتخاب تصویر"
+						aria-label="انتخاب تصویر"
+						className="absolute top-2 end-2 z-20 w-8 h-8 rounded-full border border-white/30 bg-black/45 text-white flex items-center justify-center backdrop-blur-sm transition hover:bg-black/65"
+					>
+						<Icons.pencil className="w-4 h-4" />
+					</button>
+				</div>
 
-			<input
-				ref={inputRef}
-				className="hidden"
-				type="file"
-				accept="image/*"
-				onChange={chooseWallpaper}
-			/>
-			<div className="flex flex-wrap gap-2">
-				<Button variant="primary" onClick={() => setPickerOpen(true)}>
-					انتخاب تصویر
-				</Button>
+				<div className="lg:col-span-2 rounded-2xl bg-elevated/60 border border-borderDark/70 px-4 py-4 space-y-5">
+					{controls.map((control) => (
+						<MixerSlider
+							key={control.key}
+							icon={control.icon}
+							label={control.label}
+							min={control.min}
+							max={control.max}
+							suffix={control.suffix}
+							value={settings[control.key] ?? defaults[control.key]}
+							onChange={(value) => setOption(control.key, value)}
+						/>
+					))}
+				</div>
 			</div>
 
 			<Modal
 				open={pickerOpen}
 				title="پس‌زمینهٔ صفحهٔ قفل"
 				onClose={() => setPickerOpen(false)}
+				size="xl"
 				footer={
-					<Button variant="primary" onClick={() => inputRef.current?.click()}>
-						<MixerIcons.image className="w-4 h-4" />
-						انتخاب تصویر از سیستم
-					</Button>
+					<>
+						<Button onClick={() => setPickerOpen(false)}>بستن</Button>
+						{supportsImageFolder &&
+							(folderState === "blocked" && folderRef.current ? (
+								/* A restored folder keeps its handle but loses the read grant on
+								   every reload, and the browser only re-asks from a click. */
+								<Button
+									variant="primary"
+									onClick={() => readFolder(folderRef.current, true)}
+								>
+									<MixerIcons.image className="w-4 h-4" />
+									تأیید دسترسی پوشه
+								</Button>
+							) : (
+								<Button variant="primary" onClick={chooseFolder}>
+									<MixerIcons.image className="w-4 h-4" />
+									{folderName ? "تغییر پوشهٔ تصاویر" : "انتخاب پوشهٔ تصاویر"}
+								</Button>
+							))}
+					</>
 				}
 			>
 				<p className="text-[11px] text-fgMuted leading-relaxed">
-					یکی از پس‌زمینه‌های آماده را انتخاب کنید، یا تصویری از سیستم خودتان
-					بارگذاری کنید.
+					یکی از پس‌زمینه‌های آماده را انتخاب کنید، یا یک پوشهٔ تصاویر از سیستم
+					خودتان انتخاب کنید.
 				</p>
-				<div className="grid grid-cols-4 gap-2.5">
+				<div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-2.5">
 					{WALLPAPER_PRESETS.map((preset) => {
 						const on = !wallpaperUrl && settings.wallpaper === preset.id;
 						return (
@@ -1043,33 +1156,60 @@ function LockScreenSettings({ settings, setSettings }) {
 						);
 					})}
 				</div>
-				{wallpaperUrl && (
-					<div className="flex items-center gap-3 rounded-xl border border-borderDark bg-elevated/60 p-2.5">
-						<span
-							className="w-12 h-12 shrink-0 rounded-lg border border-borderDark"
-							style={{ background: `url("${wallpaperUrl}") center / cover` }}
-						/>
-						<span className="flex-1 text-[11px] text-fgMuted">
-							تصویر انتخابی شما فعال است.
-						</span>
+
+				{supportsImageFolder && (
+					<div className="space-y-2.5 border-t border-borderDark/70 pt-3">
+						{folderState !== "ready" && (
+							<p className="text-[11px] text-fgMuted leading-relaxed">
+								{folderState === "blocked"
+									? "برای نمایش تصاویر این پوشه، دسترسی را تأیید کنید."
+									: folderState === "loading"
+										? "در حال خواندن پوشه…"
+										: folderState === "empty"
+											? "در این پوشه تصویری پیدا نشد."
+											: "یک پوشهٔ تصاویر انتخاب کنید تا فقط عکس‌های همان پوشه اینجا بیاید."}
+							</p>
+						)}
+
+						{folderImages.length > 0 && (
+							<div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-2.5">
+								{folderImages.map((item) => {
+									const on = Boolean(
+										wallpaperUrl && activeFolderImage === item.name,
+									);
+									return (
+										<button
+											key={item.name}
+											type="button"
+											onClick={() => chooseFolderImage(item)}
+											title={item.name}
+											aria-pressed={on}
+											className={`relative aspect-[3/4] rounded-xl overflow-hidden border transition ${
+												on
+													? "border-brand ring-2 ring-emerald-500/40"
+													: "border-borderDark hover:border-slate-500"
+											}`}
+											style={{
+												background: `url("${item.url}") center / cover`,
+											}}
+										>
+											{on && (
+												<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+													<Icons.check className="w-3 h-3" />
+												</span>
+											)}
+											<span className="absolute inset-x-0 bottom-0 bg-black/45 py-1 text-[10px] text-white truncate px-1">
+												{item.name}
+											</span>
+										</button>
+									);
+								})}
+							</div>
+						)}
 					</div>
 				)}
 			</Modal>
 
-			<div className="rounded-2xl bg-elevated/60 border border-borderDark/70 px-4 py-4 space-y-5">
-				{controls.map((control) => (
-					<MixerSlider
-						key={control.key}
-						icon={control.icon}
-						label={control.label}
-						min={control.min}
-						max={control.max}
-						suffix={control.suffix}
-						value={settings[control.key] ?? defaults[control.key]}
-						onChange={(value) => setOption(control.key, value)}
-					/>
-				))}
-			</div>
 			{/* The one part of the app that talks to the network, so the trade-off
 			    is spelled out next to the switch that enables it. */}
 			<div className="rounded-2xl bg-elevated/60 border border-borderDark/70 px-4 py-4 space-y-3">
@@ -2231,14 +2371,20 @@ const SECTIONS = [
 	},
 ];
 
+const SECTION_IDS = SECTIONS.map((item) => item.id);
+
 /* ------------------------------------------------------------------ tab -- */
 
 export default function Settings() {
 	const { state, setSettings, replaceAll } = useStore();
 	const s = state.settings;
-	// The chosen category is not persisted: reopening «تنظیمات» starts at the
-	// top of the rail rather than wherever the last visit happened to end.
-	const [section, setSection] = useState(SECTIONS[0].id);
+	// The chosen category is persisted, so reopening «تنظیمات» or refreshing
+	// comes back to it rather than to the top of the rail.
+	const [section, setSection] = useStickyState(
+		"settings:section",
+		SECTIONS[0].id,
+		SECTION_IDS,
+	);
 	const current = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
 	const Panel = current.Panel;
 

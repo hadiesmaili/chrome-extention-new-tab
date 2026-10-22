@@ -892,7 +892,43 @@ export const Switch = ({ checked, onChange, label, hint }) => (
 
 /* ---------------------------------------------------------------- modal -- */
 
-const MODAL_WIDTHS = { md: "max-w-md", lg: "max-w-2xl" };
+/* A small piece of UI state that should outlive a tab switch and a refresh —
+   which rail item a page was last on, say. It is read synchronously on the
+   first render, so the rail never shows the first item and then jumps; and it
+   is kept out of the app state, which is saved asynchronously and synced, so
+   this never travels between devices or shows up in an export.
+
+   `allowed` guards the restored value: a stored id whose section has since been
+   renamed or removed falls back to the default instead of selecting nothing. */
+export function useStickyState(key, fallback, allowed) {
+	const storageKey = `devtab:ui:${key}`;
+	const [value, setValue] = useState(() => {
+		try {
+			const stored = localStorage.getItem(storageKey);
+			if (stored === null) return fallback;
+			if (allowed && !allowed.includes(stored)) return fallback;
+			return stored;
+		} catch {
+			return fallback;
+		}
+	});
+
+	const store = useCallback(
+		(next) => {
+			setValue(next);
+			try {
+				localStorage.setItem(storageKey, next);
+			} catch {
+				/* private mode or quota — the selection just stops persisting */
+			}
+		},
+		[storageKey],
+	);
+
+	return [value, store];
+}
+
+const MODAL_WIDTHS = { md: "max-w-md", lg: "max-w-2xl", xl: "max-w-4xl" };
 
 export function Modal({ open, title, onClose, children, footer, size = "md" }) {
 	useEffect(() => {
