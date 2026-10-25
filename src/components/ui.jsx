@@ -1,3 +1,4 @@
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import {
 	Children,
 	createContext,
@@ -930,6 +931,10 @@ export function useStickyState(key, fallback, allowed) {
 
 const MODAL_WIDTHS = { md: "max-w-md", lg: "max-w-2xl", xl: "max-w-4xl" };
 
+/* The spring from Motion's family-dialog example: the panel settles with a
+   little weight instead of easing linearly, which is what reads as "native". */
+const MODAL_SPRING = { type: "spring", visualDuration: 0.3, bounce: 0.2 };
+
 export function Modal({ open, title, onClose, children, footer, size = "md" }) {
 	useEffect(() => {
 		if (!open) return;
@@ -938,42 +943,58 @@ export function Modal({ open, title, onClose, children, footer, size = "md" }) {
 		return () => window.removeEventListener("keydown", onKey);
 	}, [open, onClose]);
 
-	if (!open) return null;
 	// Portalled to <body> so no ancestor can affect it — the task card that
 	// opens this dialog is itself dimmed and click-blocked by focus mode.
+	// AnimatePresence stays mounted across open/close so the exit animation
+	// gets to run; the conditional lives inside it, not around the portal.
 	return createPortal(
-		// The backdrop closes on click as a convenience only; keyboard users get
-		// the Escape handler above, so it needs no key handler of its own.
-		// biome-ignore lint/a11y/noStaticElementInteractions: see above
-		<div
-			className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-			onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-		>
-			<div
-				className={`glass-card rounded-3xl shadow-bento w-full fade-in flex flex-col max-h-[90vh] ${
-					MODAL_WIDTHS[size] ?? MODAL_WIDTHS.md
-				}`}
-			>
-				<div className="flex items-center justify-between px-5 py-4 border-b border-borderDark/60 shrink-0">
-					<h3 className="text-sm font-bold text-fg">{title}</h3>
-					<button
-						type="button"
-						onClick={onClose}
-						className="text-fgMuted hover:text-fg transition p-1 rounded-lg"
-						aria-label="بستن"
+		<MotionConfig reducedMotion="user">
+			<AnimatePresence>
+				{open && (
+					/* The backdrop closes on click as a convenience only; keyboard users
+					   get the Escape handler above, so it needs no key handler here. */
+					<motion.div
+						className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+						onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+						initial={{ opacity: 0 }}
+						animate={{ opacity: 1 }}
+						exit={{ opacity: 0 }}
+						transition={{ duration: 0.2 }}
 					>
-						<Icons.close />
-					</button>
-				</div>
-				{/* A tall body scrolls inside the dialog so the footer stays reachable. */}
-				<div className="px-5 py-4 space-y-3 overflow-y-auto">{children}</div>
-				{footer && (
-					<div className="px-5 py-4 border-t border-borderDark/60 flex items-center gap-2 justify-end shrink-0">
-						{footer}
-					</div>
+						<motion.div
+							className={`glass-card rounded-3xl shadow-bento w-full flex flex-col max-h-[90vh] ${
+								MODAL_WIDTHS[size] ?? MODAL_WIDTHS.md
+							}`}
+							initial={{ opacity: 0, scale: 0.96, y: 12 }}
+							animate={{ opacity: 1, scale: 1, y: 0 }}
+							exit={{ opacity: 0, scale: 0.96, y: 12 }}
+							transition={MODAL_SPRING}
+						>
+							<div className="flex items-center justify-between px-5 py-4 border-b border-borderDark/60 shrink-0">
+								<h3 className="text-sm font-bold text-fg">{title}</h3>
+								<button
+									type="button"
+									onClick={onClose}
+									className="text-fgMuted hover:text-fg transition p-1 rounded-lg"
+									aria-label="بستن"
+								>
+									<Icons.close />
+								</button>
+							</div>
+							{/* A tall body scrolls inside the dialog so the footer stays reachable. */}
+							<div className="px-5 py-4 space-y-3 overflow-y-auto">
+								{children}
+							</div>
+							{footer && (
+								<div className="px-5 py-4 border-t border-borderDark/60 flex items-center gap-2 justify-end shrink-0">
+									{footer}
+								</div>
+							)}
+						</motion.div>
+					</motion.div>
 				)}
-			</div>
-		</div>,
+			</AnimatePresence>
+		</MotionConfig>,
 		document.body,
 	);
 }
