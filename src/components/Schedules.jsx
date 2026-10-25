@@ -6,6 +6,7 @@ import {
 } from "../lib/browser";
 import { toFa } from "../lib/datetime";
 import {
+	fromJalali,
 	jalaliLabel,
 	jalaliMonthGrid,
 	jalaliMonthLabel,
@@ -85,6 +86,7 @@ const MINUTES = [0, 15, 30, 45];
 function PlanDialog({
 	open,
 	plan,
+	seed,
 	categories,
 	currency,
 	fa,
@@ -93,10 +95,13 @@ function PlanDialog({
 	onSave,
 }) {
 	// A new plan starts with the alert rule configured in «تنظیمات», so the
-	// common case needs no editing here at all.
+	// common case needs no editing here at all. `seed` pre-fills fields of a
+	// plan that does not exist yet (a calendar day's date); unlike `plan` it
+	// leaves this a creation, so the dialog still says «طرح تازه» and the save
+	// still generates instalments.
 	const blank = useCallback(
-		() => emptyPlan({ alerts: [emptyAlert(alertDefault)] }),
-		[alertDefault],
+		() => emptyPlan({ alerts: [emptyAlert(alertDefault)], ...seed }),
+		[alertDefault, seed],
 	);
 	const [draft, setDraft] = useState(() => plan ?? blank());
 
@@ -923,7 +928,7 @@ function TimelineView({ rows, currency, fa, onToggle, onEditRow, onDefer }) {
 	);
 }
 
-function CalendarView({ rows, currency, fa, onEditRow }) {
+function CalendarView({ rows, currency, fa, onEditRow, onAddOnDay }) {
 	const [cursor, setCursor] = useState(() => {
 		const today = todayJalali();
 		return today
@@ -963,7 +968,7 @@ function CalendarView({ rows, currency, fa, onEditRow }) {
 					className="w-9 h-9 rounded-xl bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
 					aria-label="ماه قبل"
 				>
-					<Icons.chevron className="w-4 h-4 rotate-90" />
+					<Icons.chevron className="w-4 h-4 -rotate-90" />
 				</button>
 				<div className="text-center">
 					<p className="text-sm font-bold text-fg">
@@ -981,7 +986,7 @@ function CalendarView({ rows, currency, fa, onEditRow }) {
 					className="w-9 h-9 rounded-xl bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
 					aria-label="ماه بعد"
 				>
-					<Icons.chevron className="w-4 h-4 -rotate-90" />
+					<Icons.chevron className="w-4 h-4 rotate-90" />
 				</button>
 			</div>
 
@@ -1009,7 +1014,7 @@ function CalendarView({ rows, currency, fa, onEditRow }) {
 					return (
 						<div
 							key={`${cell.year}/${cell.month}/${cell.day}`}
-							className={`min-h-[4.5rem] rounded-xl border p-1.5 flex flex-col gap-1 ${
+							className={`group relative min-h-[4.5rem] rounded-xl border p-1.5 flex flex-col gap-1 ${
 								cell.inMonth
 									? "bg-canvas border-borderDark"
 									: "bg-canvas/40 border-borderDark/40"
@@ -1017,8 +1022,43 @@ function CalendarView({ rows, currency, fa, onEditRow }) {
 								overdue ? "border-rose-500/40" : ""
 							}`}
 						>
+							{/* The empty part of the cell is itself an add button, sitting
+							    behind the content so the row chips and the hover actions
+							    keep their own clicks. The visible «+» carries the label. */}
+							<button
+								type="button"
+								onClick={() => onAddOnDay(cell)}
+								tabIndex={-1}
+								aria-hidden="true"
+								className="absolute inset-0 rounded-xl cursor-pointer"
+							/>
+							{/* Hover actions: «+» always, and a pencil for the day's first
+							    row when it has one. They sit above the day's own chips so a
+							    cell packed with rows still offers both. */}
+							<div className="absolute top-1 left-1 z-10 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
+								{dayRows.length > 0 && (
+									<button
+										type="button"
+										onClick={() => onEditRow(dayRows[0])}
+										title="ویرایش سررسید"
+										aria-label={`ویرایش سررسید ${num(cell.day, fa)}`}
+										className="w-5 h-5 rounded-md bg-elevated border border-borderDark text-fgSubtle hover:text-brand transition flex items-center justify-center"
+									>
+										<Icons.pencil className="w-3 h-3" />
+									</button>
+								)}
+								<button
+									type="button"
+									onClick={() => onAddOnDay(cell)}
+									title="افزودن سررسید"
+									aria-label={`افزودن سررسید در روز ${num(cell.day, fa)}`}
+									className="w-5 h-5 rounded-md bg-elevated border border-borderDark text-fgSubtle hover:text-brand transition flex items-center justify-center"
+								>
+									<Icons.plus className="w-3 h-3" />
+								</button>
+							</div>
 							<span
-								className={`text-[10px] ${cell.inMonth ? "text-fgBody" : "text-fgSubtle/60"}`}
+								className={`relative text-[10px] ${cell.inMonth ? "text-fgBody" : "text-fgSubtle/60"}`}
 							>
 								{num(cell.day, fa)}
 							</span>
@@ -1027,7 +1067,7 @@ function CalendarView({ rows, currency, fa, onEditRow }) {
 									key={row.id}
 									type="button"
 									onClick={() => onEditRow(row)}
-									className={`text-[9px] leading-tight text-right rounded px-1 py-0.5 truncate transition ${
+									className={`relative z-10 text-[9px] leading-tight text-right rounded px-1 py-0.5 truncate transition ${
 										row.paid
 											? "bg-emerald-500/10 text-brandSoft line-through"
 											: row.status?.id === "overdue"
@@ -1223,7 +1263,11 @@ export default function Schedules() {
 		planId: null,
 		showArchived: false,
 	}));
-	const [planDialog, setPlanDialog] = useState({ open: false, plan: null });
+	const [planDialog, setPlanDialog] = useState({
+		open: false,
+		plan: null,
+		seed: null,
+	});
 	const [rowDialog, setRowDialog] = useState({ open: false, row: null });
 	const [deferDialog, setDeferDialog] = useState({ open: false, row: null });
 	const [categoryDialog, setCategoryDialog] = useState(false);
@@ -1276,10 +1320,23 @@ export default function Schedules() {
 		);
 	}, [toast]);
 
+	/* A click on a calendar day opens the plan dialog with that day already
+	   filled in, so the common case — "something is due on this date" — needs
+	   no date entry at all. The rest of the plan is still the dialog's job. */
+	const addPlanOnDay = useCallback(
+		(cell) =>
+			setPlanDialog({
+				open: true,
+				plan: null,
+				seed: { startAt: fromJalali(cell.year, cell.month, cell.day) },
+			}),
+		[],
+	);
+
 	const handleSavePlan = useCallback(
 		async (draft, options) => {
 			await savePlan(draft, options);
-			setPlanDialog({ open: false, plan: null });
+			setPlanDialog({ open: false, plan: null, seed: null });
 			toast("طرح ذخیره شد");
 		},
 		[savePlan, toast],
@@ -1380,7 +1437,9 @@ export default function Schedules() {
 							</Button>
 							<Button
 								variant="primary"
-								onClick={() => setPlanDialog({ open: true, plan: null })}
+								onClick={() =>
+									setPlanDialog({ open: true, plan: null, seed: null })
+								}
 							>
 								<Icons.plus className="w-4 h-4" />
 								<span className="hidden sm:inline">طرح تازه</span>
@@ -1491,7 +1550,9 @@ export default function Schedules() {
 						categories={categories}
 						currency={currency}
 						fa={fa}
-						onEditPlan={(plan) => setPlanDialog({ open: true, plan })}
+						onEditPlan={(plan) =>
+							setPlanDialog({ open: true, plan, seed: null })
+						}
 						onToggleArchived={toggleArchived}
 						onRemovePlan={setConfirmDelete}
 						onToggle={togglePaid}
@@ -1515,6 +1576,7 @@ export default function Schedules() {
 						currency={currency}
 						fa={fa}
 						onEditRow={(row) => setRowDialog({ open: true, row })}
+						onAddOnDay={addPlanOnDay}
 					/>
 				)}
 				{view === "table" && (
@@ -1546,11 +1608,12 @@ export default function Schedules() {
 			<PlanDialog
 				open={planDialog.open}
 				plan={planDialog.plan}
+				seed={planDialog.seed}
 				categories={categories}
 				currency={currency}
 				fa={fa}
 				alertDefault={alertDefault}
-				onClose={() => setPlanDialog({ open: false, plan: null })}
+				onClose={() => setPlanDialog({ open: false, plan: null, seed: null })}
 				onSave={handleSavePlan}
 			/>
 			<InstalmentDialog

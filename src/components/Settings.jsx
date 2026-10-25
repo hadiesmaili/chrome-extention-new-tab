@@ -879,10 +879,20 @@ function LockScreenSettings({ settings, setSettings }) {
 	const [pickerOpen, setPickerOpen] = useState(false);
 	const folderRef = useRef(null);
 	const folderThumbsRef = useRef([]);
+	const singleThumbRef = useRef("");
+	const singleInputRef = useRef(null);
 	const [folderName, setFolderName] = useState("");
 	const [folderImages, setFolderImages] = useState([]);
 	const [folderState, setFolderState] = useState("idle");
 	const [activeFolderImage, setActiveFolderImage] = useState("");
+	/* Nothing in the picker is written until «تأیید»: a click only records the
+	   pending choice, so closing the modal leaves the saved wallpaper untouched.
+	   `kind` is "preset" | "file"; `file` carries the blob for the latter. */
+	const [draft, setDraft] = useState(null);
+	const [saving, setSaving] = useState(false);
+	/* The file picked through «انتخاب عکس» keeps its own tile whether or not it
+	   is the current draft, so clicking a preset does not make it disappear. */
+	const [singleImage, setSingleImage] = useState(null);
 
 	/* Thumbnails are object URLs over real files on disk; each refresh of the
 	   list has to revoke the previous batch or the page leaks one URL per file. */
@@ -972,37 +982,72 @@ function LockScreenSettings({ settings, setSettings }) {
 		}
 	};
 
+	/* The lone picked file is not in `folderImages`, so it needs its own object
+	   URL — and its own revoke, or re-picking leaks one URL per attempt. */
+	const releaseSingleThumb = useCallback(() => {
+		if (singleThumbRef.current) URL.revokeObjectURL(singleThumbRef.current);
+		singleThumbRef.current = "";
+	}, []);
+
+	useEffect(() => releaseSingleThumb, [releaseSingleThumb]);
+
+	const chooseSingleImage = (event) => {
+		const file = event.target.files?.[0];
+		event.target.value = "";
+		if (!file) return;
+		if (file.size > 8 * 1024 * 1024)
+			return toast("حجم تصویر باید کمتر از ۸ مگابایت باشد", "error");
+		releaseSingleThumb();
+		singleThumbRef.current = URL.createObjectURL(file);
+		const picked = {
+			kind: "file",
+			id: `single:${file.name}`,
+			name: file.name,
+			file,
+			url: singleThumbRef.current,
+		};
+		setSingleImage(picked);
+		setDraft(picked);
+	};
+
 	/* Presets and a user photo are two layers of the same choice: the photo wins
-     while it exists, so picking a preset has to drop it, not just record an id
-     the lock screen would ignore. */
-	const choosePreset = async (id) => {
+     while it exists, so committing a preset has to drop it, not just record an
+     id the lock screen would ignore. */
+	const applyDraft = async () => {
+		if (!draft) return setPickerOpen(false);
+		setSaving(true);
 		try {
-			await clearLockWallpaper();
-			showWallpaper(null);
-			setActiveFolderImage("");
-			setSettings({ lockScreen: { ...settings, wallpaper: id } });
+			if (draft.kind === "preset") {
+				await clearLockWallpaper();
+				showWallpaper(null);
+				setActiveFolderImage("");
+				setSettings({ lockScreen: { ...settings, wallpaper: draft.id } });
+			} else {
+				/* Folder and disk files live outside the extension, so the pick is
+				   copied into the same IndexedDB slot a system upload uses —
+				   otherwise the lock screen would need a grant it cannot ask for. */
+				await saveLockWallpaper(draft.file);
+				showWallpaper(draft.file);
+				setActiveFolderImage(draft.name);
+			}
+			setDraft(null);
+			setSingleImage(null);
+			releaseSingleThumb();
 			setPickerOpen(false);
+			toast("پس‌زمینهٔ صفحهٔ قفل ذخیره شد");
 		} catch (error) {
-			console.error("Unable to apply the lock-screen preset", error);
+			console.error("Unable to apply the lock-screen wallpaper", error);
 			toast("اعمال پس‌زمینه ناموفق بود", "error");
+		} finally {
+			setSaving(false);
 		}
 	};
 
-	/* Folder files live outside the extension, so a pick is copied into the same
-	   IndexedDB slot a system upload uses — otherwise the lock screen would need
-	   the folder grant it cannot ask for on its own. */
-	const chooseFolderImage = async (item) => {
-		if (item.file.size > 8 * 1024 * 1024)
-			return toast("حجم تصویر باید کمتر از ۸ مگابایت باشد", "error");
-		try {
-			await saveLockWallpaper(item.file);
-			showWallpaper(item.file);
-			setActiveFolderImage(item.name);
-			toast("تصویر صفحهٔ قفل ذخیره شد");
-		} catch (error) {
-			console.error("Unable to save the folder wallpaper", error);
-			toast("ذخیرهٔ تصویر صفحهٔ قفل ناموفق بود", "error");
-		}
+	const closePicker = () => {
+		setDraft(null);
+		setSingleImage(null);
+		releaseSingleThumb();
+		setPickerOpen(false);
 	};
 
 	const controls = [
@@ -1113,46 +1158,68 @@ function LockScreenSettings({ settings, setSettings }) {
 			<Modal
 				open={pickerOpen}
 				title="پس‌زمینهٔ صفحهٔ قفل"
-				onClose={() => setPickerOpen(false)}
+				onClose={closePicker}
 				size="xl"
 				footer={
 					<>
-						<Button onClick={() => setPickerOpen(false)}>بستن</Button>
+						<Button onClick={closePicker}>بستن</Button>
+						<Button onClick={() => singleInputRef.current?.click()}>
+							<Icons.upload className="w-4 h-4" />
+							انتخاب عکس
+						</Button>
 						{supportsImageFolder &&
 							(folderState === "blocked" && folderRef.current ? (
 								/* A restored folder keeps its handle but loses the read grant on
 								   every reload, and the browser only re-asks from a click. */
-								<Button
-									variant="primary"
-									onClick={() => readFolder(folderRef.current, true)}
-								>
+								<Button onClick={() => readFolder(folderRef.current, true)}>
 									<MixerIcons.image className="w-4 h-4" />
 									تأیید دسترسی پوشه
 								</Button>
 							) : (
-								<Button variant="primary" onClick={chooseFolder}>
+								<Button onClick={chooseFolder}>
 									<MixerIcons.image className="w-4 h-4" />
-									{folderName ? "تغییر پوشهٔ تصاویر" : "انتخاب پوشهٔ تصاویر"}
+									{folderName ? "تغییر پوشه" : "انتخاب پوشه"}
 								</Button>
 							))}
+						<Button
+							variant="primary"
+							onClick={applyDraft}
+							disabled={!draft || saving}
+						>
+							<Icons.check className="w-4 h-4" />
+							{saving ? "در حال ذخیره…" : "تأیید"}
+						</Button>
 					</>
 				}
 			>
+				<input
+					ref={singleInputRef}
+					type="file"
+					accept="image/*"
+					className="hidden"
+					onChange={chooseSingleImage}
+				/>
 				<p className="text-[11px] text-fgMuted leading-relaxed">
-					یکی از پس‌زمینه‌های آماده را انتخاب کنید، یا یک پوشهٔ تصاویر از سیستم
-					خودتان انتخاب کنید.
+					یکی از پس‌زمینه‌های آماده را انتخاب کنید، یا با «انتخاب عکس» یک تصویر و
+					با «انتخاب پوشه» یک پوشهٔ تصاویر از سیستم خودتان بیاورید. انتخاب شما پس
+					از زدن «تأیید» اعمال می‌شود.
 				</p>
-				<div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-2.5">
+
+				<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
 					{WALLPAPER_PRESETS.map((preset) => {
-						const on = !wallpaperUrl && settings.wallpaper === preset.id;
+						/* While a draft is pending it alone shows as selected, so the
+						   highlight tracks what «تأیید» would save, not what is saved. */
+						const on = draft
+							? draft.kind === "preset" && draft.id === preset.id
+							: !wallpaperUrl && settings.wallpaper === preset.id;
 						return (
 							<button
 								key={preset.id}
 								type="button"
-								onClick={() => choosePreset(preset.id)}
+								onClick={() => setDraft({ kind: "preset", id: preset.id })}
 								title={preset.label}
 								aria-pressed={on}
-								className={`relative aspect-[3/4] rounded-xl overflow-hidden border transition ${
+								className={`relative aspect-[4/3] rounded-xl overflow-hidden border transition ${
 									on
 										? "border-brand ring-2 ring-emerald-500/40"
 										: "border-borderDark hover:border-slate-500"
@@ -1172,6 +1239,42 @@ function LockScreenSettings({ settings, setSettings }) {
 					})}
 				</div>
 
+				{/* A single picked file gets the same tile treatment as a folder
+				    image, in its own row under the presets — it is one more
+				    candidate for «تأیید», not a separate kind of choice. */}
+				{singleImage && (
+					<div className="space-y-2.5 border-t border-borderDark/70 pt-3">
+						<p className="text-[11px] text-fgMuted leading-relaxed">
+							تصویر انتخاب‌شده از سیستم
+						</p>
+						<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+							<button
+								type="button"
+								onClick={() => setDraft(singleImage)}
+								title={singleImage.name}
+								aria-pressed={draft?.id === singleImage.id}
+								className={`relative aspect-[4/3] rounded-xl overflow-hidden border transition ${
+									draft?.id === singleImage.id
+										? "border-brand ring-2 ring-emerald-500/40"
+										: "border-borderDark hover:border-slate-500"
+								}`}
+								style={{
+									background: `url("${singleImage.url}") center / cover`,
+								}}
+							>
+								{draft?.id === singleImage.id && (
+									<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+										<Icons.check className="w-3 h-3" />
+									</span>
+								)}
+								<span className="absolute inset-x-0 bottom-0 bg-black/45 py-1 text-[10px] text-white truncate px-1">
+									{singleImage.name}
+								</span>
+							</button>
+						</div>
+					</div>
+				)}
+
 				{supportsImageFolder && (
 					<div className="space-y-2.5 border-t border-borderDark/70 pt-3">
 						{folderState !== "ready" && (
@@ -1187,19 +1290,33 @@ function LockScreenSettings({ settings, setSettings }) {
 						)}
 
 						{folderImages.length > 0 && (
-							<div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-2.5">
+							<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
 								{folderImages.map((item) => {
-									const on = Boolean(
-										wallpaperUrl && activeFolderImage === item.name,
-									);
+									const on = draft
+										? draft.kind === "file" &&
+											draft.id === `folder:${item.name}`
+										: Boolean(wallpaperUrl && activeFolderImage === item.name);
 									return (
 										<button
 											key={item.name}
 											type="button"
-											onClick={() => chooseFolderImage(item)}
+											onClick={() => {
+												if (item.file.size > 8 * 1024 * 1024)
+													return toast(
+														"حجم تصویر باید کمتر از ۸ مگابایت باشد",
+														"error",
+													);
+												setDraft({
+													kind: "file",
+													id: `folder:${item.name}`,
+													name: item.name,
+													file: item.file,
+													url: item.url,
+												});
+											}}
 											title={item.name}
 											aria-pressed={on}
-											className={`relative aspect-[3/4] rounded-xl overflow-hidden border transition ${
+											className={`relative aspect-[4/3] rounded-xl overflow-hidden border transition ${
 												on
 													? "border-brand ring-2 ring-emerald-500/40"
 													: "border-borderDark hover:border-slate-500"

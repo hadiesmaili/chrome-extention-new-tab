@@ -12,6 +12,7 @@ import {
 	joinDueAt,
 	mergeImport,
 	movePriority,
+	moveTask,
 	nextRecurringTask,
 	normalizeProject,
 	normalizeTask,
@@ -224,6 +225,75 @@ test("sorting sinks done tasks and orders by the chosen key", () => {
 	);
 	assert.equal(sortTasks(tasks, "alpha", PRIORITIES).at(-1).id, "done");
 	assert.deepEqual(sortTasks([], "priority", PRIORITIES), []);
+});
+
+test("manual sort follows the dragged order and moveTask renumbers it", () => {
+	const base = { createdAt: 1000, updatedAt: 1000 };
+	const tasks = [
+		task({ ...base, id: "a", order: 0 }),
+		task({ ...base, id: "b", order: 1 }),
+		task({ ...base, id: "c", order: 2 }),
+	];
+	const ids = (list) => list.map((t) => t.id);
+
+	assert.deepEqual(ids(sortTasks(tasks, "manual", PRIORITIES)), [
+		"a",
+		"b",
+		"c",
+	]);
+
+	// Dropping "c" onto "a" puts it first and renumbers 0..n.
+	const changed = moveTask(tasks, tasks, "c", "a");
+	const applied = tasks.map(
+		(t) => changed.find((entry) => entry.id === t.id) ?? t,
+	);
+	assert.deepEqual(ids(sortTasks(applied, "manual", PRIORITIES)), [
+		"c",
+		"a",
+		"b",
+	]);
+	assert.deepEqual(applied.map((t) => t.order).sort(), [0, 1, 2]);
+	// Only the rows that actually moved are written back.
+	assert.deepEqual(ids(changed).sort(), ["a", "b", "c"]);
+
+	// A no-op drag and an unknown target both write nothing.
+	assert.deepEqual(moveTask(tasks, tasks, "a", "a"), []);
+	assert.deepEqual(moveTask(tasks, tasks, "a", "ghost"), []);
+
+	// Done tasks still sink, whatever their manual order says.
+	const withDone = [
+		task({ ...base, id: "done", order: 0, status: "done" }),
+		task({ ...base, id: "open", order: 1 }),
+	];
+	assert.deepEqual(ids(sortTasks(withDone, "manual", PRIORITIES)), [
+		"open",
+		"done",
+	]);
+});
+
+test("moveTask keeps filtered-out tasks in place", () => {
+	const base = { createdAt: 1000, updatedAt: 1000 };
+	const tasks = [
+		task({ ...base, id: "a", order: 0 }),
+		task({ ...base, id: "hidden", order: 1 }),
+		task({ ...base, id: "b", order: 2 }),
+		task({ ...base, id: "c", order: 3 }),
+	];
+	// The user sees only a, b, c and drags c above b.
+	const visible = [tasks[0], tasks[2], tasks[3]];
+	const changed = moveTask(tasks, visible, "c", "b");
+	const applied = tasks.map(
+		(t) => changed.find((entry) => entry.id === t.id) ?? t,
+	);
+	const order = sortTasks(applied, "manual", PRIORITIES).map((t) => t.id);
+
+	assert.deepEqual(
+		order.filter((id) => id !== "hidden"),
+		["a", "c", "b"],
+	);
+	// The hidden row survives the renumber rather than being dropped.
+	assert.ok(order.includes("hidden"));
+	assert.equal(new Set(applied.map((t) => t.order)).size, 4);
 });
 
 test("stats count open, overdue and today without double counting", () => {

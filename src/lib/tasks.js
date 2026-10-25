@@ -166,6 +166,10 @@ export const emptyTask = (patch = {}) => {
 		subtasks: [],
 		focusSessions: 0,
 		focusMinutes: 0,
+		// Where the task sits in the hand-made order the «دستی» sort shows. New
+		// tasks share order 0 and fall back to createdAt, so they land on top
+		// until the first drag gives the list explicit positions.
+		order: 0,
 		createdAt: now,
 		updatedAt: now,
 		completedAt: null,
@@ -235,6 +239,7 @@ export function normalizeTask(raw) {
 		focusMinutes: Number.isFinite(Number(raw?.focusMinutes))
 			? Math.max(0, Math.floor(Number(raw.focusMinutes)))
 			: 0,
+		order: Number.isFinite(Number(raw?.order)) ? Number(raw.order) : 0,
 		createdAt:
 			Number.isFinite(createdAt) && createdAt > 0 ? createdAt : base.createdAt,
 		updatedAt:
@@ -436,6 +441,7 @@ export const DUE_FILTERS = [
 ];
 
 export const SORTS = [
+	{ key: "manual", label: "دستی" },
 	{ key: "priority", label: "اولویت" },
 	{ key: "due", label: "سررسید" },
 	{ key: "created", label: "تازه‌ترین" },
@@ -513,7 +519,11 @@ export function sortTasks(tasks, mode = "priority", priorities = []) {
 		const aDone = a.status === "done";
 		if (aDone !== (b.status === "done")) return aDone ? 1 : -1;
 
-		if (mode === "priority") {
+		if (mode === "manual") {
+			// The hand-made order wins outright; createdAt only breaks ties
+			// between tasks that have never been dragged (all order 0).
+			if (a.order !== b.order) return a.order - b.order;
+		} else if (mode === "priority") {
 			if (rankOf(a) !== rankOf(b)) return rankOf(a) - rankOf(b);
 			if (dueOf(a) !== dueOf(b)) return dueOf(a) - dueOf(b);
 		} else if (mode === "due") {
@@ -525,6 +535,39 @@ export function sortTasks(tasks, mode = "priority", priorities = []) {
 		}
 		return b.createdAt - a.createdAt;
 	});
+}
+
+/**
+ * Drops `id` into `targetId`'s slot and renumbers `order` across the whole
+ * list, so the result is stable no matter how the rows were numbered before.
+ *
+ * `visible` is the on-screen (filtered) order, which may be a subset of the
+ * board: tasks a filter hides keep their relative places by being merged back
+ * in at the end. Returns only the tasks whose `order` actually changed, so the
+ * caller writes the minimum number of rows.
+ */
+export function moveTask(tasks, visible, id, targetId) {
+	if (id === targetId) return [];
+	const ids = visible.map((t) => t.id).filter((entry) => entry !== id);
+	const at = ids.indexOf(targetId);
+	if (at === -1 || !tasks.some((t) => t.id === id)) return [];
+	ids.splice(at, 0, id);
+
+	// Hidden tasks are not in `ids`; they keep their existing order and are
+	// interleaved by sorting the full list on the new positions.
+	const slot = new Map(ids.map((entry, index) => [entry, index]));
+	const ordered = [...tasks].sort((a, b) => {
+		const aSlot = slot.has(a.id) ? slot.get(a.id) : a.order;
+		const bSlot = slot.has(b.id) ? slot.get(b.id) : b.order;
+		if (aSlot !== bSlot) return aSlot - bSlot;
+		return b.createdAt - a.createdAt;
+	});
+
+	const now = Date.now();
+	return ordered
+		.map((task, index) => ({ task, index }))
+		.filter(({ task, index }) => task.order !== index)
+		.map(({ task, index }) => ({ ...task, order: index, updatedAt: now }));
 }
 
 export function taskStats(tasks, now = Date.now()) {

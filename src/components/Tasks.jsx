@@ -127,7 +127,19 @@ const ColorPicker = ({ value, onChange }) => (
 
 /* ------------------------------------------------------------------ row -- */
 
-function TaskRow({ task, labelMap, priorityMap, projectMap, fa, onEdit }) {
+function TaskRow({
+	task,
+	labelMap,
+	priorityMap,
+	projectMap,
+	fa,
+	onEdit,
+	draggable,
+	dragging,
+	onDragStart,
+	onDragEnter,
+	onDragEnd,
+}) {
 	const { toggleTask, toggleSubtask, removeTask } = useTasks();
 	const [open, setOpen] = useState(false);
 
@@ -140,8 +152,30 @@ function TaskRow({ task, labelMap, priorityMap, projectMap, fa, onEdit }) {
 	const expandable = stats.total > 0 || Boolean(task.notes.trim());
 
 	return (
-		<div className="rounded-2xl bg-canvas border border-borderDark hover:border-slate-500 transition group">
+		// The row is the drag target so the whole card follows the pointer; the
+		// grip is the visual affordance, not a separate hit area. Dragging is
+		// mouse-only — the other sort modes are the keyboard path to an order.
+		// biome-ignore lint/a11y/noStaticElementInteractions: drag handlers on a card that already contains its own buttons
+		<div
+			draggable={draggable}
+			onDragStart={onDragStart}
+			onDragEnter={onDragEnter}
+			onDragEnd={onDragEnd}
+			onDragOver={draggable ? (e) => e.preventDefault() : undefined}
+			className={`rounded-2xl bg-canvas border border-borderDark hover:border-slate-500 transition group ${
+				dragging ? "opacity-50" : ""
+			}`}
+		>
 			<div className="flex items-start gap-2.5 p-3">
+				{draggable && (
+					<span
+						className="mt-0.5 shrink-0 cursor-grab text-fgSubtle opacity-0 group-hover:opacity-100 transition"
+						title="برای جابه‌جایی بکشید"
+						aria-hidden="true"
+					>
+						<Icons.grip className="w-3.5 h-3.5" />
+					</span>
+				)}
 				<input
 					type="checkbox"
 					checked={done}
@@ -1157,6 +1191,7 @@ export default function TasksCard({ className = "" }) {
 		ready,
 		createTask,
 		clearDone,
+		reorderTasks,
 	} = useTasks();
 	const toast = useToast();
 	const fa = state.settings.faDigits;
@@ -1187,6 +1222,36 @@ export default function TasksCard({ className = "" }) {
 		() => sortTasks(filterTasks(tasks, filters), sort, priorities),
 		[tasks, filters, sort, priorities],
 	);
+
+	/* Drag-to-reorder writes through to the manual order, so a drag under a
+	   derived sort would snap straight back; the handlers are wired only in
+	   «دستی». Done tasks always sink to the bottom, so they stay out of it. */
+	const dragId = useRef(null);
+	const [draggingId, setDraggingId] = useState(null);
+	const manual = sort === "manual";
+
+	const onDragEnter = (id) => {
+		const from = dragId.current;
+		if (!manual || !from || from === id) return;
+		reorderTasks(from, id, visible);
+	};
+
+	const dragProps = (task) =>
+		manual && task.status !== "done"
+			? {
+					draggable: true,
+					dragging: draggingId === task.id,
+					onDragStart: () => {
+						dragId.current = task.id;
+						setDraggingId(task.id);
+					},
+					onDragEnter: () => onDragEnter(task.id),
+					onDragEnd: () => {
+						dragId.current = null;
+						setDraggingId(null);
+					},
+				}
+			: null;
 
 	const activeCount = activeFilterCount(filters);
 	const patchFilters = (fields) => setFilters((f) => ({ ...f, ...fields }));
@@ -1410,6 +1475,7 @@ export default function TasksCard({ className = "" }) {
 						projectMap={projectMap}
 						fa={fa}
 						onEdit={setEditing}
+						{...dragProps(task)}
 					/>
 				))}
 				{ready && visible.length === 0 && (

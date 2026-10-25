@@ -18,6 +18,7 @@ import {
 	fromLegacyTasks,
 	mergeImport,
 	movePriority,
+	moveTask,
 	nextRecurringTask,
 	normalizeLabel,
 	normalizePriority,
@@ -282,6 +283,20 @@ export function TasksProvider({ children }) {
 		return removed.length;
 	}, [putTasks]);
 
+	/* Drag-to-reorder. Only the rows whose position actually moved are written,
+	   and the list is replayed from the ref so a drag never races the render. */
+	const reorderTasks = useCallback(
+		async (id, targetId, visible = tasksRef.current) => {
+			const changed = moveTask(tasksRef.current, visible, id, targetId);
+			if (!changed.length) return false;
+			const byId = new Map(changed.map((task) => [task.id, task]));
+			putTasks(tasksRef.current.map((task) => byId.get(task.id) ?? task));
+			await tasksDb.putTasks(changed);
+			return true;
+		},
+		[putTasks],
+	);
+
 	const recordFocusSession = useCallback(
 		async (id, minutes) => {
 			const found = tasksRef.current.find((task) => task.id === id);
@@ -493,6 +508,7 @@ export function TasksProvider({ children }) {
 		removeTask,
 		toggleTask,
 		toggleSubtask,
+		reorderTasks,
 		recordFocusSession,
 		clearDone,
 		saveLabel,
