@@ -3,62 +3,69 @@
    user-supplied photo stays a Blob in IndexedDB (see lib/lockscreen.js).
 
    `DEFAULT_WALLPAPER` is the gradient the lock screen has always fallen back
-   to, kept first so an install that never picked anything looks unchanged. */
+   to, kept first so an install that never picked anything looks unchanged.
+
+   Each colour blob fades over three stops — full colour, a half-strength
+   midpoint, then transparent — and reaches further than its old single ramp
+   did. A two-stop `colour 0, transparent N%` ramp has a visible edge where it
+   lands; the midpoint plus the wider reach spreads that edge out, so the blobs
+   read as blurred without any `filter`, which would also soften the widget
+   drawn over them. */
 
 export const WALLPAPER_PRESETS = [
 	{
 		id: "midnight",
 		label: "نیمه‌شب",
 		kind: "gradient",
-		css: "radial-gradient(circle at 20% 20%, #2563eb 0, transparent 42%), radial-gradient(circle at 80% 80%, #0f766e 0, transparent 38%), linear-gradient(135deg, #111827, #020617)",
+		css: "radial-gradient(circle at 20% 20%, #2563eb 0, rgba(37,99,235,.45) 34%, transparent 72%), radial-gradient(circle at 80% 80%, #0f766e 0, rgba(15,118,110,.45) 30%, transparent 68%), linear-gradient(135deg, #111827, #020617)",
 	},
 	{
 		id: "ember",
 		label: "اخگر",
 		kind: "gradient",
-		css: "radial-gradient(circle at 25% 25%, #f97316 0, transparent 44%), radial-gradient(circle at 75% 80%, #be123c 0, transparent 42%), linear-gradient(135deg, #27150f, #0c0a09)",
+		css: "radial-gradient(circle at 25% 25%, #f97316 0, rgba(249,115,22,.45) 36%, transparent 74%), radial-gradient(circle at 75% 80%, #be123c 0, rgba(190,18,60,.45) 34%, transparent 72%), linear-gradient(135deg, #27150f, #0c0a09)",
 	},
 	{
 		id: "moss",
 		label: "خزه",
 		kind: "gradient",
-		css: "radial-gradient(circle at 80% 20%, #22c55e 0, transparent 40%), radial-gradient(circle at 20% 90%, #0d9488 0, transparent 45%), linear-gradient(145deg, #0f1f1a, #04120d)",
+		css: "radial-gradient(circle at 80% 20%, #22c55e 0, rgba(34,197,94,.45) 32%, transparent 70%), radial-gradient(circle at 20% 90%, #0d9488 0, rgba(13,148,136,.45) 36%, transparent 75%), linear-gradient(145deg, #0f1f1a, #04120d)",
 	},
 	{
 		id: "aurora",
 		label: "شفق",
 		kind: "gradient",
-		css: "radial-gradient(circle at 15% 25%, #34d399 0, transparent 40%), radial-gradient(circle at 70% 15%, #22d3ee 0, transparent 38%), radial-gradient(circle at 85% 85%, #a855f7 0, transparent 42%), linear-gradient(150deg, #0b1b2b, #061016)",
+		css: "radial-gradient(circle at 15% 25%, #34d399 0, rgba(52,211,153,.42) 32%, transparent 70%), radial-gradient(circle at 70% 15%, #22d3ee 0, rgba(34,211,238,.42) 30%, transparent 68%), radial-gradient(circle at 85% 85%, #a855f7 0, rgba(168,85,247,.42) 34%, transparent 72%), linear-gradient(150deg, #0b1b2b, #061016)",
 	},
 	{
 		id: "dusk",
 		label: "گرگ‌ومیش",
 		kind: "gradient",
-		css: "radial-gradient(circle at 20% 85%, #f59e0b 0, transparent 40%), radial-gradient(circle at 60% 55%, #ec4899 0, transparent 38%), radial-gradient(circle at 85% 15%, #6366f1 0, transparent 44%), linear-gradient(160deg, #1b1033, #0a0613)",
+		css: "radial-gradient(circle at 20% 85%, #f59e0b 0, rgba(245,158,11,.42) 32%, transparent 70%), radial-gradient(circle at 60% 55%, #ec4899 0, rgba(236,72,153,.42) 30%, transparent 68%), radial-gradient(circle at 85% 15%, #6366f1 0, rgba(99,102,241,.42) 36%, transparent 74%), linear-gradient(160deg, #1b1033, #0a0613)",
 	},
 	{
 		id: "lagoon",
 		label: "تالاب",
 		kind: "gradient",
-		css: "radial-gradient(circle at 25% 20%, #38bdf8 0, transparent 42%), radial-gradient(circle at 80% 35%, #2dd4bf 0, transparent 38%), radial-gradient(circle at 50% 95%, #4f46e5 0, transparent 46%), linear-gradient(135deg, #082032, #030b12)",
+		css: "radial-gradient(circle at 25% 20%, #38bdf8 0, rgba(56,189,248,.42) 34%, transparent 72%), radial-gradient(circle at 80% 35%, #2dd4bf 0, rgba(45,212,191,.42) 30%, transparent 68%), radial-gradient(circle at 50% 95%, #4f46e5 0, rgba(79,70,229,.42) 38%, transparent 76%), linear-gradient(135deg, #082032, #030b12)",
 	},
 	{
 		id: "orchid",
 		label: "ارکیده",
 		kind: "gradient",
-		css: "radial-gradient(circle at 80% 20%, #c084fc 0, transparent 40%), radial-gradient(circle at 20% 40%, #f472b6 0, transparent 38%), radial-gradient(circle at 55% 90%, #7c3aed 0, transparent 44%), linear-gradient(140deg, #1a1026, #090510)",
+		css: "radial-gradient(circle at 80% 20%, #c084fc 0, rgba(192,132,252,.42) 32%, transparent 70%), radial-gradient(circle at 20% 40%, #f472b6 0, rgba(244,114,182,.42) 30%, transparent 68%), radial-gradient(circle at 55% 90%, #7c3aed 0, rgba(124,58,237,.42) 36%, transparent 74%), linear-gradient(140deg, #1a1026, #090510)",
 	},
 	{
 		id: "sandstone",
 		label: "ماسه‌سنگ",
 		kind: "gradient",
-		css: "radial-gradient(circle at 20% 20%, #fbbf24 0, transparent 40%), radial-gradient(circle at 75% 30%, #fb7185 0, transparent 36%), radial-gradient(circle at 60% 90%, #b45309 0, transparent 44%), linear-gradient(150deg, #24150c, #0d0704)",
+		css: "radial-gradient(circle at 20% 20%, #fbbf24 0, rgba(251,191,36,.42) 32%, transparent 70%), radial-gradient(circle at 75% 30%, #fb7185 0, rgba(251,113,133,.42) 28%, transparent 66%), radial-gradient(circle at 60% 90%, #b45309 0, rgba(180,83,9,.42) 36%, transparent 74%), linear-gradient(150deg, #24150c, #0d0704)",
 	},
 	{
 		id: "nebula",
 		label: "سحابی",
 		kind: "gradient",
-		css: "radial-gradient(circle at 30% 15%, #818cf8 0, transparent 38%), radial-gradient(circle at 85% 45%, #e879f9 0, transparent 36%), radial-gradient(circle at 15% 80%, #06b6d4 0, transparent 40%), linear-gradient(135deg, #150f2b, #05030d)",
+		css: "radial-gradient(circle at 30% 15%, #818cf8 0, rgba(129,140,248,.42) 30%, transparent 68%), radial-gradient(circle at 85% 45%, #e879f9 0, rgba(232,121,249,.42) 28%, transparent 66%), radial-gradient(circle at 15% 80%, #06b6d4 0, rgba(6,182,212,.42) 32%, transparent 70%), linear-gradient(135deg, #150f2b, #05030d)",
 	},
 	/* The former flat colours, kept under the same ids so an existing choice
 	   survives — now a soft two-stop ramp of the same hue instead of one tone. */
