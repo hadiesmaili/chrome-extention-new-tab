@@ -106,6 +106,76 @@ export function minifyJson(text) {
 	return JSON.stringify(JSON.parse(text));
 }
 
+/**
+ * Splits JSON source into `{ at, text, type }` tokens for the editor's
+ * highlight layer, where `at` is the token's start offset in the input. Returns
+ * tokens rather than an HTML string on purpose: the input is whatever the user
+ * pasted, so letting React render and escape each piece keeps it from becoming
+ * an injection vector.
+ *
+ * Scanning is lexical, not `JSON.parse`-based, so a half-typed document still
+ * colours instead of going blank. Every character lands in exactly one token —
+ * the concatenation of `text` always reproduces the input byte for byte, which
+ * the highlight layer depends on to stay aligned with the textarea.
+ */
+export function tokenizeJson(text) {
+	const tokens = [];
+	let i = 0;
+	// Trailing whitespace is part of the preceding run, so `push` merges a
+	// plain/punctuation token into the previous one of the same type.
+	const push = (type, value, at) => {
+		if (!value) return;
+		const last = tokens[tokens.length - 1];
+		if (last && last.type === type) last.text += value;
+		else tokens.push({ at, type, text: value });
+	};
+
+	while (i < text.length) {
+		const ch = text[i];
+
+		if (ch === '"') {
+			// Walk to the closing quote, honouring backslash escapes. An unterminated
+			// string (still being typed) runs to end of input and is a string anyway.
+			let j = i + 1;
+			while (j < text.length) {
+				if (text[j] === "\\") j += 2;
+				else if (text[j] === '"') {
+					j++;
+					break;
+				} else j++;
+			}
+			const raw = text.slice(i, Math.min(j, text.length));
+			// A string is a key only when the next non-space character is a colon.
+			let k = j;
+			while (k < text.length && /\s/.test(text[k])) k++;
+			push(text[k] === ":" ? "key" : "string", raw, i);
+			i = j;
+			continue;
+		}
+
+		if (/[-\d]/.test(ch)) {
+			const m = /^-?\d+(\.\d+)?([eE][+-]?\d+)?/.exec(text.slice(i));
+			if (m) {
+				push("number", m[0], i);
+				i += m[0].length;
+				continue;
+			}
+		}
+
+		const word = /^(true|false|null)/.exec(text.slice(i));
+		if (word) {
+			push(word[0] === "null" ? "null" : "boolean", word[0], i);
+			i += word[0].length;
+			continue;
+		}
+
+		push(/[{}[\],:]/.test(ch) ? "punct" : "plain", ch, i);
+		i++;
+	}
+
+	return tokens;
+}
+
 /** Counts keys/arrays so the formatter can report something more useful than "ok". */
 export function jsonStats(value) {
 	let keys = 0;

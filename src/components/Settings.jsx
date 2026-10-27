@@ -2613,17 +2613,31 @@ export default function Settings() {
 	const Panel = current.Panel;
 
 	return (
-		// `main` pads the page by 24px, so the extra 8px here puts the rail the
-		// same 32px from the right edge as `lg:top-8` puts it from the top.
-		<div className="fade-in flex flex-col lg:flex-row items-start gap-4 lg:gap-6 lg:pe-2">
-			{/* The rail: the same pill nav as the header, stood on end — so it is the
-			    first child and, in RTL, sits against the right edge with the page's
-			    own 2rem gutter, matching the header's distance from the top. It
-			    scrolls horizontally below `lg`, where there is no room beside the
-			    panel. */}
+		// The rail is a sibling of the `.fade-in` wrapper, not a child: `.fade-in`
+		// ends on `transform: translateY(0)` with `fill-mode: both`, and a non-`none`
+		// transform makes an element the containing block for its fixed descendants.
+		// Inside it, `lg:fixed` would pin to that `max-w-7xl` box instead of the
+		// viewport and never reach the window's edge.
+		<>
+			{/* The rail: the same pill nav as the header, stood on end — from `lg` up
+			    fixed to the right edge of the browser window and vertically centred.
+			    The page is `dir="rtl"`, so the physical `right-0`/`rounded-r-none`
+			    are deliberate — the logical `end-0`/`rounded-e-none` resolve to the
+			    left. `rounded-3xl` rather than `rounded-full`: with the labels in,
+			    the rail is tall and wide enough that a pill radius would curve into
+			    the first and last rows' text. Below `lg` it stays in flow above the
+			    panel and scrolls horizontally.
+
+			    Centring is `top-0 bottom-0` + `my-auto` on a fixed element, NOT the
+			    usual `top-1/2 -translate-y-1/2`: `.fade-in` animates `transform` and
+			    ends on `translateY(0)` with `fill-mode: both`, and an animated value
+			    beats a normal declaration in the cascade — it would overwrite the
+			    `-translate-y-1/2` and drop the rail half its height too low. Resolving
+			    the margin against both insets leaves no transform to clobber, and it
+			    re-centres on its own when the item count or the window changes. */}
 			<nav
 				aria-label="دسته‌بندی تنظیمات"
-				className=" shrink-0 lg:sticky lg:top-8 flex lg:flex-col min-w-0 bg-surface border border-borderDark rounded-full p-1 shadow-inner gap-y-1 text-xs sm:text-sm font-medium overflow-x-auto"
+				className="fade-in shrink-0 lg:fixed lg:right-0 lg:top-0 lg:bottom-0 lg:my-auto lg:h-fit lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:z-30 lg:w-52 flex lg:flex-col min-w-0 bg-surface border border-borderDark rounded-3xl lg:rounded-r-none lg:border-r-0 p-1 shadow-inner gap-1 text-xs sm:text-sm font-medium overflow-x-auto"
 			>
 				{SECTIONS.map((item) => {
 					const on = item.id === section;
@@ -2635,7 +2649,7 @@ export default function Settings() {
 							onClick={() => setSection(item.id)}
 							aria-current={on ? "true" : undefined}
 							title={item.hint}
-							className={`flex items-center h-11 gap-1.5 px-3 sm:px-4 py-1.5 rounded-full transition whitespace-nowrap ${
+							className={`flex items-center h-11 gap-2 px-3 sm:px-4 py-1.5 rounded-2xl transition whitespace-nowrap ${
 								on
 									? item.danger
 										? "bg-rose-500 text-white font-bold shadow-sm"
@@ -2644,28 +2658,34 @@ export default function Settings() {
 							}`}
 						>
 							<Icon className="w-4 h-4 shrink-0" />
-							{/* <span className="truncate">{item.label}</span> */}
+							<span>{item.label}</span>
 						</button>
 					);
 				})}
 			</nav>
 
-			<Card className="flex-1 min-w-0 w-full p-6 sm:p-8 space-y-6">
-				<CardHead
-					icon={<Icons.gear className="w-4 h-4" />}
-					title={`تنظیمات — ${current.label}`}
-					subtitle={current.hint}
-				/>
-				{/* `key` remounts on a category change, so a panel's own local state
-				    (an open modal, a font search) does not leak into the next one. */}
-				<Panel
-					key={current.id}
-					s={s}
-					state={state}
-					setSettings={setSettings}
-					replaceAll={replaceAll}
-				/>
-			</Card>
-		</div>
+			{/* The gutter that keeps the panel clear of the fixed rail sits on this
+			    wrapper, outside the card's own border, so the rail never overlaps the
+			    card instead of merely its padding. It is the rail's own `lg:w-52`
+			    (13rem) less the 1.5rem `main` already pads at `sm` and up. */}
+			<div className="fade-in mt-4 lg:mt-0 min-w-0 w-full lg:pr-[11.5rem]">
+				<Card className="min-w-0 w-full p-6 sm:p-8 space-y-6">
+					<CardHead
+						icon={<Icons.gear className="w-4 h-4" />}
+						title={`تنظیمات — ${current.label}`}
+						subtitle={current.hint}
+					/>
+					{/* `key` remounts on a category change, so a panel's own local state
+					    (an open modal, a font search) does not leak into the next one. */}
+					<Panel
+						key={current.id}
+						s={s}
+						state={state}
+						setSettings={setSettings}
+						replaceAll={replaceAll}
+					/>
+				</Card>
+			</div>
+		</>
 	);
 }

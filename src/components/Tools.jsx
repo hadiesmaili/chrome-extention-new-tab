@@ -15,6 +15,7 @@ import {
 	minifyJson,
 	randomPassword,
 	sha256,
+	tokenizeJson,
 	uuidV4,
 } from "../lib/tools";
 import { useStore } from "../store";
@@ -45,6 +46,23 @@ const ColorStudio = lazy(() => import("./ColorStudio"));
 /** `text-xs` (12px) at `leading-relaxed` (1.625), pinned so the gutter, the
     textarea and the caret-line band share one row height. */
 const LINE_PX = 19.5;
+
+/** Colours for `tokenizeJson`'s token types. These are theme tokens, not raw
+    hex: the editor sits on `bg-canvas`, which is near-black under Obsidian/OLED
+    but near-white under «Obsidian Light» and «Sandstone», so a hardcoded white
+    key would vanish on the light themes. Each token below is already contrast
+    checked per theme in `index.css` — keys take the brightest step of the text
+    ramp and string values the brand accent, with the remaining literals on
+    their own accents so a number is never mistaken for a string. */
+const JSON_TOKEN_CLASS = {
+	key: "text-fg font-semibold",
+	string: "text-brand",
+	number: "text-info",
+	boolean: "text-insight",
+	null: "text-fgMuted italic",
+	punct: "text-fgMuted",
+	plain: "text-fgBody",
+};
 
 const parseJson = (src) => {
 	if (!src.trim()) return { ok: null };
@@ -90,12 +108,13 @@ const JsonIconBtn = ({
 function JsonEditor({
 	value,
 	onChange,
-	showLines,
 	placeholder,
 	actions,
+	highlight = false,
 	className = "",
 }) {
 	const gutterRef = useRef(null);
+	const highlightRef = useRef(null);
 	const lineCount = useMemo(() => value.split("\n").length, [value]);
 	const digits = String(lineCount).length;
 	// The caret line is tracked by hand: a textarea cannot style one of its own
@@ -104,8 +123,21 @@ function JsonEditor({
 	const [focused, setFocused] = useState(false);
 	const [scrollTop, setScrollTop] = useState(0);
 
+	// Only tokenized once highlighting is on, so the plain editor pays nothing.
+	const tokens = useMemo(
+		() => (highlight ? tokenizeJson(value) : null),
+		[highlight, value],
+	);
+
 	const syncScroll = (e) => {
 		if (gutterRef.current) gutterRef.current.scrollTop = e.target.scrollTop;
+		// The colour layer scrolls in both axes with the textarea. It is driven
+		// imperatively rather than through state so it cannot lag a frame behind
+		// the text the user is typing over it.
+		if (highlightRef.current) {
+			highlightRef.current.scrollTop = e.target.scrollTop;
+			highlightRef.current.scrollLeft = e.target.scrollLeft;
+		}
 		setScrollTop(e.target.scrollTop);
 	};
 
@@ -121,30 +153,28 @@ function JsonEditor({
 			className={`relative flex min-h-0 bg-canvas border border-borderDark rounded-2xl overflow-hidden focus-within:border-emerald-500/70 transition ${className}`}
 			dir="ltr"
 		>
-			{showLines && (
-				<div
-					ref={gutterRef}
-					aria-hidden="true"
-					className="shrink-0 overflow-hidden select-none bg-elevated/60 border-e border-borderDark text-fgMuted code-font text-xs py-4 text-end"
-					style={{
-						width: `calc(${digits}ch + 1.5rem)`,
-						lineHeight: `${LINE_PX}px`,
-					}}
-				>
-					{/* The horizontal padding sits on each row, not on the column, so a
-					    highlighted row's background spans the full gutter width. */}
-					{Array.from({ length: lineCount }, (_, i) => i).map((i) => (
-						<div
-							key={i}
-							className={`px-2 ${
-								focused && i === caretLine ? "bg-emerald-500/15 text-brand" : ""
-							}`}
-						>
-							{i + 1}
-						</div>
-					))}
-				</div>
-			)}
+			<div
+				ref={gutterRef}
+				aria-hidden="true"
+				className="shrink-0 overflow-hidden select-none bg-elevated/60 border-e border-borderDark text-fgMuted code-font text-xs py-4 text-end"
+				style={{
+					width: `calc(${digits}ch + 1.5rem)`,
+					lineHeight: `${LINE_PX}px`,
+				}}
+			>
+				{/* The horizontal padding sits on each row, not on the column, so a
+				    highlighted row's background spans the full gutter width. */}
+				{Array.from({ length: lineCount }, (_, i) => i).map((i) => (
+					<div
+						key={i}
+						className={`px-2 ${
+							focused && i === caretLine ? "bg-emerald-500/15 text-brand" : ""
+						}`}
+					>
+						{i + 1}
+					</div>
+				))}
+			</div>
 			<div className="relative flex-1 min-w-0 h-full">
 				{/* The caret line's band. It lives behind the transparent textarea and
 				    shifts with the scroll instead of scrolling itself. */}
@@ -157,6 +187,27 @@ function JsonEditor({
 							top: `calc(1rem + ${caretLine * LINE_PX}px - ${scrollTop}px)`,
 						}}
 					/>
+				)}
+				{/* The colour layer. A textarea cannot paint its own syntax, so the
+				    coloured copy sits behind it and the textarea's own glyphs go
+				    transparent — only its caret and selection stay visible. Every
+				    metric below (`p-4 pe-12`, `text-xs`, `code-font`, `LINE_PX`,
+				    no wrapping) must match the textarea exactly or the two copies
+				    drift apart as the text gets longer. */}
+				{tokens && (
+					<pre
+						ref={highlightRef}
+						aria-hidden="true"
+						dir="ltr"
+						style={{ lineHeight: `${LINE_PX}px`, tabSize: 2 }}
+						className="absolute inset-0 w-full h-full m-0 overflow-hidden pointer-events-none code-font text-xs p-4 pe-12 whitespace-pre"
+					>
+						{tokens.map((token) => (
+							<span key={token.at} className={JSON_TOKEN_CLASS[token.type]}>
+								{token.text}
+							</span>
+						))}
+					</pre>
 				)}
 				<textarea
 					value={value}
@@ -177,8 +228,12 @@ function JsonEditor({
 					spellCheck={false}
 					dir="ltr"
 					placeholder={placeholder}
-					style={{ lineHeight: `${LINE_PX}px` }}
-					className="relative w-full h-full bg-transparent text-fgBody code-font text-xs p-4 pe-12 focus:outline-none border-0 resize-none overflow-auto"
+					style={{ lineHeight: `${LINE_PX}px`, tabSize: 2 }}
+					className={`relative w-full h-full bg-transparent code-font text-xs p-4 pe-12 focus:outline-none border-0 resize-none overflow-auto ${
+						tokens
+							? "text-transparent caret-brand selection:bg-emerald-500/30"
+							: "text-fgBody"
+					}`}
 				/>
 			</div>
 			{actions && (
@@ -224,11 +279,14 @@ function JsonTool() {
 	const text = state.scratch.json;
 	const [feedback, setFeedback] = useState(null);
 	const [indent, setIndent] = useState(2);
-	const [beautified, setBeautified] = useState(false);
 	const [fullscreen, setFullscreen] = useState(false);
 	const [split, setSplit] = useState("off"); // off | vertical | horizontal
 	const [textB, setTextB] = useState("");
 	const [feedbackB, setFeedbackB] = useState(null);
+	// Syntax colouring is opt-in per pane and switched on by that pane's own
+	// beautify button, as asked: until then the pane stays plain text.
+	const [highlight, setHighlight] = useState(false);
+	const [highlightB, setHighlightB] = useState(false);
 
 	const setText = (value) =>
 		update((prev) => ({ ...prev, scratch: { ...prev.scratch, json: value } }));
@@ -236,6 +294,9 @@ function JsonTool() {
 	const parsed = useMemo(() => parseJson(text), [text]);
 	const parsedB = useMemo(() => parseJson(textB), [textB]);
 
+	/** Returns whether the operation succeeded, so a caller can gate follow-up
+	    work (arming the syntax colouring) on the document having actually
+	    parsed — the throw is handled here, so it never reaches the caller. */
 	const runOn = (src, write, setFb) => (fn, successMsg) => {
 		const started = performance.now();
 		try {
@@ -246,12 +307,14 @@ function JsonTool() {
 				message: `${successMsg} — ${num(stats.keys, fa)} کلید، عمق ${num(stats.depth, fa)}`,
 				ms: Math.round(performance.now() - started),
 			});
+			return true;
 		} catch (err) {
 			setFb({
 				ok: false,
 				message: err.message,
 				ms: Math.round(performance.now() - started),
 			});
+			return false;
 		}
 	};
 
@@ -302,15 +365,17 @@ function JsonTool() {
 
 	/** Per-pane overlay: beautify, minify, syntax check, copy, clear, and — while
 	    the split is open — a close-split button on both panes. Copy takes only
-	    that pane's own text. Beautifying the first pane unlocks the line numbers. */
-	const paneActions = (runner, onClear, paneText) => (
+	    that pane's own text. Beautifying turns that pane's syntax colouring on. */
+	const paneActions = (runner, onClear, paneText, onBeautified) => (
 		<>
 			<JsonIconBtn
 				tone="brand"
 				title="زیباسازی"
 				onClick={() => {
-					runner((t) => formatJson(t, indent), "زیباسازی شد");
-					setBeautified(true);
+					// Only arm colouring when the document actually parsed: colouring a
+					// document that failed to beautify would just stain the error.
+					if (runner((t) => formatJson(t, indent), "زیباسازی شد"))
+						onBeautified();
 				}}
 			>
 				<Icons.check className="w-3.5 h-3.5" />
@@ -404,14 +469,16 @@ function JsonTool() {
 			<JsonEditor
 				value={text}
 				onChange={setText}
-				showLines={beautified}
+				highlight={highlight}
 				actions={paneActions(
 					run,
 					() => {
 						setText("");
 						setFeedback(null);
+						setHighlight(false);
 					},
 					text,
+					() => setHighlight(true),
 				)}
 				className={fullscreen ? "flex-1" : "h-64"}
 			/>
@@ -428,15 +495,17 @@ function JsonTool() {
 			<JsonEditor
 				value={textB}
 				onChange={setTextB}
-				showLines={beautified}
 				placeholder="JSON دوم را برای مقایسه بچسبانید"
+				highlight={highlightB}
 				actions={paneActions(
 					runB,
 					() => {
 						setTextB("");
 						setFeedbackB(null);
+						setHighlightB(false);
 					},
 					textB,
+					() => setHighlightB(true),
 				)}
 				className={fullscreen ? "flex-1" : "h-64"}
 			/>
@@ -1069,13 +1138,31 @@ export default function Tools() {
 	};
 
 	return (
-		// The rail is the first child so that, in RTL, it sits against the right
-		// edge — `lg:pe-2` gives it the same 32px gutter `lg:top-8` gives it from
-		// the top. Below `lg` it scrolls horizontally above the panel.
-		<div className="fade-in flex flex-col lg:flex-row items-start gap-4 lg:gap-6 lg:pe-2">
+		// The rail is a sibling of the `.fade-in` wrapper, not a child: `.fade-in`
+		// ends on `transform: translateY(0)` with `fill-mode: both`, and a non-`none`
+		// transform makes an element the containing block for its fixed descendants.
+		// Inside it, `lg:fixed` would pin to that `max-w-7xl` box instead of the
+		// viewport and never reach the window's edge.
+		<>
+			{/* The same pill nav as the header, stood on end: from `lg` up it is
+			    fixed to the right edge of the browser window and vertically centred.
+			    The page is `dir="rtl"`, so the physical `right-0`/`rounded-r-none`
+			    are deliberate — the logical `end-0`/`rounded-e-none` resolve to the
+			    left. `rounded-3xl` rather than `rounded-full`: with the labels in,
+			    the rail is tall and wide enough that a pill radius would curve into
+			    the first and last rows' text. Below `lg` it stays in flow above the
+			    panel and scrolls horizontally.
+
+			    Centring is `top-0 bottom-0` + `my-auto` on a fixed element, NOT the
+			    usual `top-1/2 -translate-y-1/2`: `.fade-in` animates `transform` and
+			    ends on `translateY(0)` with `fill-mode: both`, and an animated value
+			    beats a normal declaration in the cascade — it would overwrite the
+			    `-translate-y-1/2` and drop the rail half its height too low. Resolving
+			    the margin against both insets leaves no transform to clobber, and it
+			    re-centres on its own when the item count or the window changes. */}
 			<nav
 				aria-label="دسته‌بندی ابزارها"
-				className="shrink-0 lg:sticky lg:top-8 flex lg:flex-col min-w-0 bg-surface border border-borderDark rounded-full p-1 shadow-inner gap-y-1 text-xs sm:text-sm font-medium overflow-x-auto"
+				className="fade-in shrink-0 lg:fixed lg:right-0 lg:top-0 lg:bottom-0 lg:my-auto lg:h-fit lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:z-30 lg:w-52 flex lg:flex-col min-w-0 bg-surface border border-borderDark rounded-3xl lg:rounded-r-none lg:border-r-0 p-1 shadow-inner gap-1 text-xs sm:text-sm font-medium overflow-x-auto"
 			>
 				{SECTIONS.map((item) => {
 					const on = item.id === section;
@@ -1087,19 +1174,22 @@ export default function Tools() {
 							onClick={() => setSection(item.id)}
 							aria-current={on ? "true" : undefined}
 							title={`${item.label} — ${item.hint}`}
-							className={`flex items-center h-11 gap-1.5 px-3 sm:px-4 py-1.5 rounded-full transition whitespace-nowrap ${
+							className={`flex items-center h-11 gap-2 px-3 sm:px-4 py-1.5 rounded-2xl transition whitespace-nowrap ${
 								on
 									? "bg-emerald-500 text-white font-bold shadow-sm"
 									: "text-fgMuted hover:text-fg hover:bg-elevated"
 							}`}
 						>
 							<Icon className="w-4 h-4 shrink-0" />
+							<span>{item.label}</span>
 						</button>
 					);
 				})}
 			</nav>
 
-			<div className="flex-1 min-w-0 w-full space-y-6">
+			{/* The gutter that keeps the panel clear of the fixed rail: the rail's own
+			    `lg:w-52` (13rem) less the 1.5rem `main` already pads at `sm` and up. */}
+			<div className="fade-in mt-4 lg:mt-0 min-w-0 w-full space-y-6 lg:pr-[11.5rem]">
 				<Card className="p-6">
 					<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 						<div>
@@ -1133,6 +1223,6 @@ export default function Tools() {
 					<Panel key={current.id} />
 				</Suspense>
 			</div>
-		</div>
+		</>
 	);
 }
