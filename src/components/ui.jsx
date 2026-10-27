@@ -348,6 +348,59 @@ export const Icons = {
 			<path d="M10.9 10.9L20 20M17 17l-2 2M20 14l-2 2" />
 		</I>
 	),
+	image: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<rect x="3" y="4" width="18" height="16" rx="2" />
+			<circle cx="8.5" cy="9.5" r="1.5" />
+			<path d="M4 17l4.5-4.5 3 3L15 12l5 5" />
+		</I>
+	),
+	crop: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<path d="M6 2v14a2 2 0 002 2h14M2 6h14a2 2 0 012 2v14" />
+		</I>
+	),
+	resize: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<path d="M3 9V4h5M21 15v5h-5M20 4l-6 6M4 20l6-6" />
+		</I>
+	),
+	swap: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<path d="M4 8h13l-3-3m3 3l-3 3M20 16H7l3-3m-3 3l3 3" />
+		</I>
+	),
+	trim: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<path d="M3 3l18 18M8 3v2M3 8h2M16 3v2M19 8h2M8 19v2M3 16h2M16 19v2M19 16h2" />
+			<rect x="8" y="8" width="8" height="8" rx="1" />
+		</I>
+	),
+	palette: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<path d="M12 3a9 9 0 000 18c1 0 1.5-.6 1.5-1.4 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.8.7-1.5 1.5-1.5H16a5 5 0 005-5c0-4.1-4-7.7-9-7.7z" />
+			<circle cx="7.5" cy="11.5" r="1.1" />
+			<circle cx="11" cy="7.5" r="1.1" />
+			<circle cx="15.5" cy="9.5" r="1.1" />
+		</I>
+	),
+	droplet: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<path d="M12 3s6 6.3 6 10.2A6 6 0 016 13.2C6 9.3 12 3 12 3z" />
+		</I>
+	),
+	contrast: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<circle cx="12" cy="12" r="9" />
+			<path d="M12 3a9 9 0 000 18V3z" fill="currentColor" stroke="none" />
+		</I>
+	),
+	eye: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z" />
+			<circle cx="12" cy="12" r="2.5" />
+		</I>
+	),
 };
 
 /* --------------------------------------------------------- brand glyphs -- */

@@ -33,6 +33,39 @@ export function randomPassword(len = 20) {
 	return chars.join("");
 }
 
+const randomInt = (max) => crypto.getRandomValues(new Uint32Array(1))[0] % max;
+
+const pickDigit = (allowed) => allowed[randomInt(allowed.length)];
+
+// Iranian national ID: 9 random digits + a checksum digit (mod-11 rule).
+export function generateNationalId() {
+	let digits;
+	do {
+		digits = Array.from({ length: 9 }, () => randomInt(10));
+		// All-identical digits pass the checksum but are rejected as invalid.
+	} while (digits.every((d) => d === digits[0]));
+
+	const sum = digits.reduce((acc, d, i) => acc + d * (10 - i), 0);
+	const rem = sum % 11;
+	const check = rem < 2 ? rem : 11 - rem;
+	return digits.join("") + check;
+}
+
+// Iranian postal code: 10 digits matching /^(?!(\d)\1{3})[13-9]{4}[1346-9][013-9]{5}$/
+export function generatePostalCode() {
+	const first = "13456789";
+	const fifth = "1346789";
+	const rest = "013456789";
+	let head;
+	do {
+		head = Array.from({ length: 4 }, () => pickDigit(first)).join("");
+		// The regex forbids the first four digits being identical.
+	} while (head[0] === head[1] && head[1] === head[2] && head[2] === head[3]);
+
+	const tail = Array.from({ length: 5 }, () => pickDigit(rest)).join("");
+	return head + pickDigit(fifth) + tail;
+}
+
 export const encodeBase64 = (str) =>
 	btoa(String.fromCharCode(...new TextEncoder().encode(str)));
 

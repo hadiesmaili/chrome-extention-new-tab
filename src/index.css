@@ -581,3 +581,27 @@ body[data-focus="on"] .focus-dim {
 ::-webkit-scrollbar-thumb:hover {
 	background: rgb(var(--c-border) / 1.5);
 }
+
+/* The checkerboard behind an image preview, so a transparent PNG reads as
+   transparent instead of as the panel's own background colour. Built from two
+   gradients rather than an asset — it has to work offline and weigh nothing.
+   The tiles are theme-tinted, so it stays subtle on light and dark alike. */
+.checker {
+	background-image:
+		linear-gradient(
+			45deg,
+			rgb(var(--c-border) / 0.55) 25%,
+			transparent 25% 75%,
+			rgb(var(--c-border) / 0.55) 75%
+		),
+		linear-gradient(
+			45deg,
+			rgb(var(--c-border) / 0.55) 25%,
+			transparent 25% 75%,
+			rgb(var(--c-border) / 0.55) 75%
+		);
+	background-size: 16px 16px;
+	background-position:
+		0 0,
+		8px 8px;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toFa } from "../lib/datetime";
 import {
@@ -9,6 +9,8 @@ import {
 	encodeBase64,
 	formatJson,
 	generateLorem,
+	generateNationalId,
+	generatePostalCode,
 	jsonStats,
 	minifyJson,
 	randomPassword,
@@ -28,6 +30,15 @@ import {
 } from "./ui";
 
 const num = (v, fa) => (fa ? toFa(v) : String(v));
+
+/* The image toolkit carries the canvas pipeline and the ZIP writer, neither of
+   which the other tools need. Split out so opening a new tab does not parse it
+   until the «ویرایش تصویر» section is actually picked. */
+const ImageToolkit = lazy(() => import("./ImageToolkit"));
+
+/* Split out for the same reason: the colour-space maths and the five panes
+   are only needed once «استودیوی رنگ» is opened. */
+const ColorStudio = lazy(() => import("./ColorStudio"));
 
 /* ------------------------------------------------------------ JSON tool -- */
 
@@ -582,9 +593,90 @@ function LoremTool() {
 
 /* ----------------------------------------------------------- micro tools -- */
 
+/* Each entry is one micro tool. `generate` absent means the value is not the
+   user's to re-roll — the live Epoch clock owns its own value. `tint` is the
+   card-view colour; it is unused by the list view, which stays monochrome. */
+const MICRO_TOOLS = [
+	{
+		key: "uuid",
+		label: "شناسه تصادفی UUID v4",
+		copyLabel: "UUID",
+		generate: uuidV4,
+		icon: Icons.braces,
+		tint: {
+			shell: "bg-emerald-500/[0.04] border-emerald-500/40",
+			glow: "bg-emerald-400/20",
+			badge: "bg-emerald-500/20 text-brand",
+			dot: "bg-emerald-400",
+		},
+	},
+	{
+		key: "epoch",
+		label: "تایم‌استمپ زنده (Epoch)",
+		copyLabel: "تایم‌استمپ",
+		live: true,
+		valueClass: "text-warn",
+		icon: Icons.timer,
+		tint: {
+			shell: "bg-amber-500/[0.04] border-amber-500/40",
+			glow: "bg-amber-400/20",
+			badge: "bg-amber-500/20 text-warn",
+			dot: "bg-amber-400",
+		},
+	},
+	{
+		key: "password",
+		label: "رمز عبور تصادفی امن",
+		copyLabel: "رمز عبور",
+		generate: () => randomPassword(20),
+		icon: Icons.key,
+		tint: {
+			shell: "bg-cyan-500/[0.04] border-cyan-500/40",
+			glow: "bg-cyan-400/20",
+			badge: "bg-cyan-500/20 text-infoSoft",
+			dot: "bg-cyan-400",
+		},
+	},
+	{
+		key: "national-id",
+		label: "کد ملی تصادفی (معتبر)",
+		copyLabel: "کد ملی",
+		generate: generateNationalId,
+		icon: Icons.shield,
+		tint: {
+			shell: "bg-violet-500/[0.04] border-violet-500/40",
+			glow: "bg-violet-400/20",
+			badge: "bg-violet-500/20 text-violet-300",
+			dot: "bg-violet-400",
+		},
+	},
+	{
+		key: "postal-code",
+		label: "کد پستی تصادفی (معتبر)",
+		copyLabel: "کد پستی",
+		generate: generatePostalCode,
+		icon: Icons.home,
+		tint: {
+			shell: "bg-rose-500/[0.04] border-rose-500/40",
+			glow: "bg-rose-400/20",
+			badge: "bg-rose-500/20 text-rose-300",
+			dot: "bg-rose-400",
+		},
+	},
+];
+
+const VIEWS = [
+	{ key: "list", label: "لیستی", icon: Icons.listBullet },
+	{ key: "grid", label: "جدولی", icon: Icons.grid },
+];
+
 function MicroTools() {
 	const toast = useToast();
-	const [uuid, setUuid] = useState(uuidV4);
+	const [view, setView] = useStickyState(
+		"tools:micro-view",
+		"list",
+		VIEWS.map((v) => v.key),
+	);
 	const [epoch, setEpoch] = useState(() => Math.floor(Date.now() / 1000));
 
 	useEffect(() => {
@@ -597,36 +689,134 @@ function MicroTools() {
 		toast(`${label} کپی شد`);
 	};
 
+	const Item = view === "grid" ? MicroToolCard : MicroToolRow;
+
 	return (
 		<Card className="p-5 sm:p-6 space-y-3">
 			<CardHead
 				title="ابزارهای تک‌کلیکی"
 				aside={
-					<span className="text-[11px] text-fgMuted  shrink-0">
-						Client-side
+					<span className="flex items-center gap-2 shrink-0">
+						<ViewSwitch value={view} onChange={setView} />
 					</span>
 				}
 			/>
 
-			<Row label="شناسه تصادفی UUID v4" value={uuid}>
-				<IconBtn onClick={() => setUuid(uuidV4())} title="تولید مجدد">
+			<div
+				className={
+					view === "grid"
+						? "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 items-stretch"
+						: "space-y-3"
+				}
+			>
+				{MICRO_TOOLS.map((tool) => (
+					<Item
+						key={tool.key}
+						tool={tool}
+						// The live clock is driven by this component's interval, so its
+						// value is passed down instead of being held per item.
+						liveValue={tool.live ? String(epoch) : undefined}
+						onCopy={copy}
+					/>
+				))}
+			</div>
+		</Card>
+	);
+}
+
+const ViewSwitch = ({ value, onChange }) => (
+	<span className="flex items-center gap-0.5 p-0.5 rounded-xl bg-canvas border border-borderDark">
+		{VIEWS.map((v) => (
+			<button
+				key={v.key}
+				type="button"
+				onClick={() => onChange(v.key)}
+				title={`نمایش ${v.label}`}
+				aria-pressed={value === v.key}
+				className={`p-1.5 rounded-lg transition ${
+					value === v.key
+						? "bg-emerald-500 text-white"
+						: "text-fgMuted hover:text-fgBody"
+				}`}
+			>
+				<v.icon className="w-3.5 h-3.5" />
+			</button>
+		))}
+	</span>
+);
+
+/* Both views need the same value: either the clock pushed down from the parent
+   or a locally re-rollable one. Returning the setter keeps the refresh button
+   out of the hook so each view can place it where its layout wants. */
+function useToolValue({ generate }, liveValue) {
+	const [value, setValue] = useState(() => generate?.() ?? "");
+	if (liveValue !== undefined) return [liveValue, null];
+	return [value, () => setValue(generate())];
+}
+
+function MicroToolRow({ tool, liveValue, onCopy }) {
+	const [value, reroll] = useToolValue(tool, liveValue);
+	return (
+		<Row label={tool.label} value={value} valueClass={tool.valueClass}>
+			{reroll && (
+				<IconBtn onClick={reroll} title="تولید مجدد">
 					<Icons.refresh className="w-3.5 h-3.5" />
 				</IconBtn>
-				<SmallBtn onClick={() => copy(uuid, "UUID")}>کپی</SmallBtn>
-			</Row>
+			)}
+			<SmallBtn onClick={() => onCopy(value, tool.copyLabel)}>کپی</SmallBtn>
+		</Row>
+	);
+}
 
-			<Row
-				label="تایم‌استمپ زنده (Epoch)"
-				value={String(epoch)}
-				valueClass="text-warn"
+/* The card view mirrors the «ذخیره‌سازی» storage cards: a blurred tinted wash
+   bleeding out of the top corner, a badge in the opposite corner, and a dot
+   beside the title. */
+function MicroToolCard({ tool, liveValue, onCopy }) {
+	const [value, reroll] = useToolValue(tool, liveValue);
+	const { tint, icon: Icon } = tool;
+	return (
+		<section
+			className={`relative flex h-full flex-col overflow-hidden rounded-2xl border p-4 gap-3 ${tint.shell}`}
+		>
+			<div
+				aria-hidden="true"
+				className={`pointer-events-none absolute -top-16 start-[-3rem] h-40 w-40 rounded-full blur-2xl ${tint.glow}`}
+			/>
+			<div
+				className={`absolute top-0 end-0 flex items-center rounded-bl-2xl rounded-br-2xl px-2.5 py-1.5 ${tint.badge}`}
 			>
-				<SmallBtn onClick={() => copy(String(epoch), "تایم‌استمپ")}>
+				<Icon className="w-4 h-4" />
+			</div>
+			<h4 className="relative text-[12px] font-bold text-fg flex items-center gap-2 pe-12">
+				<span className={`w-2 h-2 rounded-full shrink-0 ${tint.dot}`} />
+				{tool.label}
+			</h4>
+			{/* `flex-1` pushes the buttons to the bottom so every card in the row
+			    lines its actions up, whatever the label wraps to. */}
+			<div className="relative flex-1 flex items-center">
+				<span
+					dir="ltr"
+					className={`block w-full text-xs font-semibold select-all truncate ${
+						tool.valueClass ?? "text-fgBody"
+					}`}
+				>
+					{value}
+				</span>
+			</div>
+			<div className="relative flex items-center gap-1.5">
+				<SmallBtn
+					className="flex-1 text-center"
+					onClick={() => onCopy(value, tool.copyLabel)}
+				>
 					کپی
 				</SmallBtn>
-			</Row>
-
-			<PasswordRow onCopy={copy} />
-		</Card>
+				{reroll && (
+					<IconBtn onClick={reroll} title="تولید مجدد">
+						<Icons.refresh className="w-3.5 h-3.5" />
+					</IconBtn>
+				)}
+			</div>
+		</section>
 	);
 }
 
@@ -655,27 +845,15 @@ const IconBtn = ({ children, ...rest }) => (
 	</button>
 );
 
-const SmallBtn = ({ children, ...rest }) => (
+const SmallBtn = ({ children, className = "", ...rest }) => (
 	<button
 		type="button"
-		className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-brand text-xs font-semibold hover:bg-emerald-500/20 transition"
+		className={`px-2.5 py-1 rounded-lg bg-emerald-500/10 text-brand text-xs font-semibold hover:bg-emerald-500/20 transition ${className}`}
 		{...rest}
 	>
 		{children}
 	</button>
 );
-
-function PasswordRow({ onCopy }) {
-	const [pw, setPw] = useState(() => randomPassword(20));
-	return (
-		<Row label="رمز عبور تصادفی امن" value={pw}>
-			<IconBtn onClick={() => setPw(randomPassword(20))} title="تولید مجدد">
-				<Icons.refresh className="w-3.5 h-3.5" />
-			</IconBtn>
-			<SmallBtn onClick={() => onCopy(pw, "رمز عبور")}>کپی</SmallBtn>
-		</Row>
-	);
-}
 
 /* ---------------------------------------------------------- transformer -- */
 
@@ -839,6 +1017,20 @@ const SECTIONS = [
 		icon: Icons.pencil,
 		Panel: LoremTool,
 	},
+	{
+		id: "image",
+		label: "ویرایش تصویر",
+		hint: "تبدیل قالب، فشرده‌سازی، تغییر اندازه، برش و حذف حاشیه شفاف",
+		icon: Icons.image,
+		Panel: ImageToolkit,
+	},
+	{
+		id: "color",
+		label: "استودیوی رنگ",
+		hint: "انتخاب و تبدیل رنگ بین HEX، RGB، HSL، HSV، CMYK و LAB",
+		icon: Icons.palette,
+		Panel: ColorStudio,
+	},
 ];
 
 const SECTION_IDS = SECTIONS.map((item) => item.id);
@@ -931,7 +1123,15 @@ export default function Tools() {
 
 				{/* `key` remounts on a category change, so a tool's local state (a picked
 			    transformer mode, a generated password) does not leak into the next. */}
-				<Panel key={current.id} />
+				<Suspense
+					fallback={
+						<Card className="p-6 text-center text-xs text-fgMuted">
+							در حال بارگذاری ابزار…
+						</Card>
+					}
+				>
+					<Panel key={current.id} />
+				</Suspense>
 			</div>
 		</div>
 	);
