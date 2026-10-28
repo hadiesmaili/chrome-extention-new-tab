@@ -2637,7 +2637,7 @@ export default function Settings() {
 			    re-centres on its own when the item count or the window changes. */}
 			<nav
 				aria-label="دسته‌بندی تنظیمات"
-				className="fade-in shrink-0 lg:fixed lg:right-0 lg:top-0 lg:bottom-0 lg:my-auto lg:h-fit lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:z-30 lg:w-52 flex lg:flex-col min-w-0 bg-surface border border-borderDark rounded-3xl p-1  shadow-inner gap-1 text-xs sm:text-sm font-medium overflow-x-auto"
+				className="fade-in shrink-0 lg:fixed lg:right-4 lg:top-0 lg:bottom-0 lg:my-auto lg:h-fit lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:z-30 lg:w-52 flex lg:flex-col min-w-0 bg-surface border border-borderDark rounded-3xl p-1  shadow-inner gap-1 text-xs sm:text-sm font-medium overflow-x-auto"
 			>
 				{SECTIONS.map((item) => {
 					const on = item.id === section;
