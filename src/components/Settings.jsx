@@ -2668,7 +2668,7 @@ export default function Settings() {
 			    wrapper, outside the card's own border, so the rail never overlaps the
 			    card instead of merely its padding. It is the rail's own `lg:w-52`
 			    (13rem) less the 1.5rem `main` already pads at `sm` and up. */}
-			<div className="fade-in mt-4 lg:mt-0 min-w-0 w-full lg:pr-[11.5rem]">
+			<div className="fade-in mt-4 lg:mt-0 min-w-0 w-full ">
 				<Card className="min-w-0 w-full p-6 sm:p-8 space-y-6">
 					<CardHead
 						icon={<Icons.gear className="w-4 h-4" />}

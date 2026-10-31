@@ -1189,7 +1189,7 @@ export default function Tools() {
 
 			{/* The gutter that keeps the panel clear of the fixed rail: the rail's own
 			    `lg:w-52` (13rem) less the 1.5rem `main` already pads at `sm` and up. */}
-			<div className="fade-in mt-4 lg:mt-0 min-w-0 w-full space-y-6 lg:pr-[11.5rem]">
+			<div className="fade-in mt-4 lg:mt-0 min-w-0 w-full space-y-6">
 				<Card className="p-6">
 					<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 						<div>
