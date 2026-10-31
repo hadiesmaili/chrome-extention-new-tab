@@ -63,11 +63,15 @@ function WeatherDay({ day, fa }) {
 	const max = accent(tempTone(day.max));
 	const min = accent(tempTone(day.min));
 	return (
+		// Frosted glass rather than a solid fill, like the lock screen's widgets:
+		// the backdrop blur samples the hero's aurora behind the cell, so the glow
+		// still reads through it. The tint stays on a theme token, not `white/…`,
+		// because the light themes have no dark wallpaper to brighten against.
 		<div
-			className={`rounded-xl border px-1.5 py-2 flex flex-col items-center gap-1 transition ${
+			className={`rounded-xl border px-1.5 py-2 flex flex-col items-center gap-1 transition backdrop-blur-xl backdrop-saturate-150 ${
 				day.isToday
-					? "bg-emerald-500/10 border-emerald-500/40 ring-1 ring-emerald-500/30"
-					: `bg-canvas border-borderDark ${day.isPast ? "opacity-60" : ""}`
+					? "bg-emerald-500/15 border-emerald-500/40 ring-1 ring-emerald-500/30"
+					: `bg-surface/40 border-borderDark/80 ${day.isPast ? "opacity-60" : ""}`
 			}`}
 			title={day.label}
 		>
@@ -141,7 +145,10 @@ function HeroWeather() {
 		<div className="mt-auto pt-3.5 border-t border-borderDark/50 space-y-2.5 relative z-10">
 			<div className="flex items-center flex-wrap gap-x-3 gap-y-1">
 				<span className="flex items-center gap-2 text-fgBody">
-					<WeatherGlyph icon={weather.icon} className="w-6 h-6 text-brandSoft" />
+					<WeatherGlyph
+						icon={weather.icon}
+						className="w-6 h-6 text-brandSoft"
+					/>
 					<span className="text-2xl font-black tabular-nums">
 						{num(weather.temperature, faDigits)}°
 					</span>
