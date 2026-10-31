@@ -12,8 +12,9 @@ import {
 	persianDate,
 	relativeFa,
 	toFa,
+	weekdayFa,
 } from "../lib/datetime";
-import { toJalali } from "../lib/jalali";
+import { sessionQuote } from "../lib/quotes";
 import { dueLabelFa, formatAmount } from "../lib/schedules";
 import { nanoId } from "../lib/tools";
 import { fetchWeather } from "../lib/weather";
@@ -38,13 +39,67 @@ const num = (v, fa) => (fa ? toFa(v) : String(v));
 
 /* ---------------------------------------------------------- hero weather -- */
 
+/* Which accent a temperature reads in. Picked by band rather than by a
+   gradient so two days a degree apart never land on visibly different colours
+   for no reason. */
+const tempTone = (c) => {
+	if (!Number.isFinite(c)) return "emerald";
+	if (c >= 35) return "rose";
+	if (c >= 27) return "amber";
+	if (c >= 17) return "emerald";
+	if (c >= 6) return "cyan";
+	return "blue";
+};
+
+/** «دیروز» / «امروز» for the two days that have their own name. */
+const dayLabel = (day) => {
+	if (day.isToday) return "امروز";
+	if (day.isPast) return "دیروز";
+	return weekdayFa(new Date(day.date));
+};
+
+/** One cell of the five-day strip. Today's is the selected one. */
+function WeatherDay({ day, fa }) {
+	const max = accent(tempTone(day.max));
+	const min = accent(tempTone(day.min));
+	return (
+		<div
+			className={`rounded-xl border px-1.5 py-2 flex flex-col items-center gap-1 transition ${
+				day.isToday
+					? "bg-emerald-500/10 border-emerald-500/40 ring-1 ring-emerald-500/30"
+					: `bg-canvas border-borderDark ${day.isPast ? "opacity-60" : ""}`
+			}`}
+			title={day.label}
+		>
+			<span
+				className={`text-[10px] truncate max-w-full ${
+					day.isToday ? "text-brand font-bold" : "text-fgMuted"
+				}`}
+			>
+				{dayLabel(day)}
+			</span>
+			<WeatherGlyph
+				icon={day.icon}
+				className={`w-5 h-5 ${day.isToday ? "text-brand" : "text-fgMuted"}`}
+			/>
+			<span className="flex items-baseline gap-1 tabular-nums">
+				<span className={`text-sm font-bold ${max.text}`}>
+					{num(day.max, fa)}°
+				</span>
+				<span className={`text-[10px] ${min.text}`}>{num(day.min, fa)}°</span>
+			</span>
+		</div>
+	);
+}
+
 /**
- * The minimal weather strip at the foot of the hero: condition glyph, degrees,
- * label, city and the Jalali weekday + date. Decoration only — a failed lookup
- * renders nothing rather than putting an error next to the clock, and the
- * settings switch that hides the lock-screen chip hides this too.
+ * The weather footer at the foot of the hero: the current reading on one line,
+ * then yesterday, today and the next three days side by side with today
+ * selected. Decoration only — a failed lookup renders nothing rather than
+ * putting an error next to the clock, and the settings switch that hides the
+ * lock-screen chip hides this too.
  */
-function HeroWeather({ now }) {
+function HeroWeather() {
 	const { state } = useStore();
 	const { faDigits } = state.settings;
 	// The weather settings live under `lockScreen`: the hero strip and the
@@ -75,26 +130,34 @@ function HeroWeather({ now }) {
 		return () => controller.abort();
 	}, [showWeather, weatherCity, lat, lon]);
 
-	const jalali = toJalali(now);
-
 	if (!showWeather || !weather) return null;
 
+	const days = weather.days ?? [];
+
 	return (
-		<div className="flex items-center flex-wrap gap-x-3 gap-y-1.5 pt-4 border-t border-borderDark/50 mt-4 relative z-10">
-			<span className="flex items-center gap-2 text-fgBody">
-				<WeatherGlyph icon={weather.icon} className="w-6 h-6 text-brandSoft" />
-				<span className="text-2xl font-black tabular-nums">
-					{num(weather.temperature, faDigits)}°
+		// `mt-auto` is what makes this a footer: the card lays its content out from
+		// the top, and this block is pushed to the bottom edge of whatever height
+		// the hero ends up with.
+		<div className="mt-auto pt-3.5 border-t border-borderDark/50 space-y-2.5 relative z-10">
+			<div className="flex items-center flex-wrap gap-x-3 gap-y-1">
+				<span className="flex items-center gap-2 text-fgBody">
+					<WeatherGlyph icon={weather.icon} className="w-6 h-6 text-brandSoft" />
+					<span className="text-2xl font-black tabular-nums">
+						{num(weather.temperature, faDigits)}°
+					</span>
 				</span>
-			</span>
-			<span className="text-xs text-fgMuted">{weather.label}</span>
-			<span className="w-1 h-1 rounded-full bg-borderDark" />
-			<span className="text-xs text-fgMuted">{weather.city}</span>
-			{/* <span className="w-1 h-1 rounded-full bg-borderDark" />
-			<span className="text-xs text-fgSubtle">
-				{weekdayFa(now)} {num(jalali.day, faDigits)}{" "}
-				{JALALI_MONTHS[jalali.month - 1]} {num(jalali.year, faDigits)}
-			</span> */}
+				<span className="text-xs text-fgMuted">{weather.label}</span>
+				<span className="w-1 h-1 rounded-full bg-borderDark" />
+				<span className="text-xs text-fgMuted">{weather.city}</span>
+			</div>
+
+			{days.length > 0 && (
+				<div className="grid grid-cols-5 gap-1.5 sm:gap-2">
+					{days.map((day) => (
+						<WeatherDay key={day.date} day={day} fa={faDigits} />
+					))}
+				</div>
+			)}
 		</div>
 	);
 }
@@ -104,6 +167,9 @@ function HeroWeather({ now }) {
 function HeroCard() {
 	const { state } = useStore();
 	const [now, setNow] = useState(() => new Date());
+	// One line per page load, not per render: the clock ticks this component
+	// every second, and `sessionQuote` holds the pick for the life of the module.
+	const quote = sessionQuote();
 
 	useEffect(() => {
 		const id = setInterval(() => setNow(new Date()), 1000);
@@ -111,30 +177,41 @@ function HeroCard() {
 	}, []);
 
 	return (
-		<Card className="w-full h-full p-4 lg:p-5 flex flex-col justify-between relative overflow-hidden">
+		<Card className="w-full h-full p-5 lg:p-8 flex flex-col justify-start gap-6 relative overflow-hidden">
 			<div
 				aria-hidden="true"
 				className="aurora absolute -inset-16 pointer-events-none"
 			/>
-			<div className="space-y-2.5 relative z-10">
+			<div className="space-y-3 relative z-10">
 				<div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs font-semibold">
 					<span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
 					<span>{persianDate(now)}</span>
 				</div>
 
-				<div className="flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-4 pt-1">
-					<span className="  text-4xl sm:text-5xl font-black text-brand tracking-tight tabular-nums">
+				<div className="flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-5 pt-1">
+					{/* `text-fg` is the strongest foreground token: white on the dark
+					    themes, near-black on «obsidian-light» / «sandstone», where a
+					    literal `text-white` clock would vanish into the card. */}
+					<span className="  text-5xl sm:text-6xl lg:text-7xl font-black text-fg tracking-tight tabular-nums leading-none">
 						{toFa(clockParts(now))}
 					</span>
-					<span className="text-fgBody text-base sm:text-lg font-medium">
+					<span className="text-fgBody text-base sm:text-xl font-medium">
 						{greetingFa(now)}، {state.settings.displayName || "برنامه‌نویس"}!
 					</span>
 				</div>
 
-				<p className="text-xs sm:text-sm text-fgMuted max-w-xl leading-relaxed">
-					«کدنویسی تمیز مانند شعری است که ماشین آن را می‌فهمد و انسان از خواندنش
-					لذت می‌برد.» تمام ابزارهای لوکال شما آماده و بدون تاخیر هستند.
-				</p>
+				{quote && (
+					<div className="max-w-xl space-y-1">
+						{/* `whitespace-pre-line` keeps the `\n` between a couplet's two
+						    halves as a line break; prose entries carry no newline. */}
+						<p className="text-xs sm:text-sm text-fgMuted leading-relaxed whitespace-pre-line">
+							{quote.text}
+						</p>
+						{quote.by && (
+							<p className="text-[11px] text-fgSubtle">— {quote.by}</p>
+						)}
+					</div>
+				)}
 			</div>
 
 			<HeroWeather now={now} />
@@ -144,24 +221,27 @@ function HeroCard() {
 
 /* ------------------------------------------------------------ today card -- */
 
+/**
+ * A single figure in the side cards. Laid out as a row — dot and label on one
+ * side, the number on the other — because those columns are narrow: a stacked
+ * label would truncate long ones like «جلسه‌های تمرکز» at readable sizes.
+ */
 const Stat = ({ label, value, hint, tone = "emerald" }) => {
 	const a = accent(tone);
 	return (
-		<div className="bg-canvas border border-borderDark rounded-xl p-2.5">
-			<span className="flex items-center gap-1.5 text-[10px] text-fgMuted">
-				<span className={`w-1.5 h-1.5 rounded-full shrink-0 ${a.dot}`} />
-				<span className="truncate">{label}</span>
+		<div className="bg-canvas border border-borderDark rounded-xl px-2.5 py-2 flex items-center gap-2">
+			<span className={`w-1.5 h-1.5 rounded-full shrink-0 ${a.dot}`} />
+			<span className="min-w-0 flex-1">
+				<span className="block text-[11px] text-fgMuted truncate">{label}</span>
+				{hint && (
+					<span className="block text-[10px] text-fgSubtle truncate">
+						{hint}
+					</span>
+				)}
 			</span>
-			<span
-				className={`block  text-xl font-black tabular-nums mt-0.5 ${a.text}`}
-			>
+			<span className={`text-lg font-black tabular-nums shrink-0 ${a.text}`}>
 				{value}
 			</span>
-			{hint && (
-				<span className="block text-[10px] text-fgSubtle mt-0.5 truncate">
-					{hint}
-				</span>
-			)}
 		</div>
 	);
 };
@@ -174,15 +254,11 @@ function TodayCard({ onGoFocus }) {
 	const { pomodoroSessions, focusMinutes, lastSessionAt } = state.stats;
 
 	return (
-		<Card className="h-full p-4 lg:p-5 flex flex-col justify-between">
+		<Card className="w-full h-full p-4 flex flex-col justify-between">
 			<div className="space-y-3">
-				<CardHead
-					icon="📊"
-					title="نمای امروز"
-					subtitle="جمع‌بندی تمرکز و کارهای روزانه"
-				/>
+				<CardHead icon="📊" title="نمای امروز" subtitle="تمرکز و کارها" />
 
-				<div className="grid grid-cols-2 gap-2.5">
+				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
 					<Stat
 						tone="amber"
 						label="جلسه‌های تمرکز"
@@ -233,8 +309,8 @@ function TodayCard({ onGoFocus }) {
 
 			<div className="pt-3 border-t border-borderDark/50 mt-3">
 				<Button variant="primary" className="w-full py-2" onClick={onGoFocus}>
-					<Icons.timer className="w-4 h-4" />
-					<span>شروع یک جلسه تمرکز</span>
+					<Icons.timer className="w-4 h-4 shrink-0" />
+					<span className="truncate">شروع جلسه تمرکز</span>
 				</Button>
 			</div>
 		</Card>
@@ -260,25 +336,23 @@ function DueCard({ onGoSchedules }) {
 	const upcoming = stats.upcoming.slice(0, 3);
 
 	return (
-		<Card className="h-full p-4 lg:p-5 flex flex-col gap-3">
+		<Card className="w-full h-full p-4 flex flex-col gap-3">
+			{/*
+			 * No `aside` action here: in a column this narrow a "مدیریت" button next
+			 * to the heading left so little room that `CardHead`'s `truncate` ate the
+			 * title. The action sits in the footer instead.
+			 */}
 			<CardHead
 				icon={<Icons.calendar className="w-4 h-4" />}
-				title="سررسیدهای نزدیک"
+				title="سررسیدها"
 				subtitle={
 					stats.planCount
 						? `${num(stats.planCount, fa)} طرح فعال`
 						: "طرحی ثبت نشده"
 				}
-				aside={
-					<Button variant="subtle" onClick={onGoSchedules}>
-						<span>مدیریت</span>
-						{/* `arrow` points left, which is "forward" in an RTL layout. */}
-						<Icons.arrow className="w-3.5 h-3.5" />
-					</Button>
-				}
 			/>
 
-			<div className="grid grid-cols-2 gap-2.5">
+			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
 				<Stat
 					tone={stats.overdueCount > 0 ? "rose" : "emerald"}
 					label="عقب‌افتاده"
@@ -307,27 +381,31 @@ function DueCard({ onGoSchedules }) {
 						const plan = planById.get(row.planId);
 						const late = row.dueAt < Date.now();
 						return (
+							// Two lines rather than one: the title, the due label and the
+							// amount do not fit side by side in this column.
 							<div
 								key={row.id}
-								className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${
+								className={`rounded-xl border px-2.5 py-2 ${
 									late
 										? "bg-rose-500/5 border-rose-500/30"
 										: "bg-canvas border-borderDark"
 								}`}
 							>
-								<span className="text-xs text-fg truncate flex-1 min-w-0">
+								<span className="block text-xs text-fg truncate">
 									{plan?.title ?? "—"}
 								</span>
-								<span
-									className={`text-[11px] shrink-0 ${late ? "text-dangerSoft" : "text-fgMuted"}`}
-								>
-									{dueLabelFa(row, Date.now(), fa)}
-								</span>
-								{row.amount > 0 && (
-									<span className="text-[11px] text-fgBody shrink-0 tabular-nums">
-										{formatAmount(row.amount, { currency, fa })}
+								<span className="flex items-center justify-between gap-2 mt-0.5">
+									<span
+										className={`text-[10px] truncate ${late ? "text-dangerSoft" : "text-fgMuted"}`}
+									>
+										{dueLabelFa(row, Date.now(), fa)}
 									</span>
-								)}
+									{row.amount > 0 && (
+										<span className="text-[10px] text-fgBody shrink-0 tabular-nums">
+											{formatAmount(row.amount, { currency, fa })}
+										</span>
+									)}
+								</span>
 							</div>
 						);
 					})}
@@ -337,6 +415,18 @@ function DueCard({ onGoSchedules }) {
 					سررسید پرداخت‌نشده‌ای نیست.
 				</p>
 			)}
+
+			<div className="mt-auto pt-3 border-t border-borderDark/50">
+				<Button
+					variant="subtle"
+					className="w-full py-2"
+					onClick={onGoSchedules}
+				>
+					<span className="truncate">مدیریت سررسیدها</span>
+					{/* `arrow` points left, which is "forward" in an RTL layout. */}
+					<Icons.arrow className="w-3.5 h-3.5 shrink-0" />
+				</Button>
+			</div>
 		</Card>
 	);
 }
@@ -608,19 +698,32 @@ function PortModal({ port, onClose, onSave }) {
 
 export default function Dashboard({ onNavigate }) {
 	/*
-	 * One row of three on a wide screen: the hero gets half the width and the
-	 * two summaries a quarter each. The row is sized by its tallest card rather
-	 * than by the viewport, and sits vertically centred in the space the shell
-	 * gives it. Narrower screens stack it back into a column.
+	 * One row of three on a wide screen, on a ten-column grid: the hero takes
+	 * six columns (60%) and the two summaries two each (20%), so the focus sits
+	 * in the middle while the side cards still frame it. The row is sized by its
+	 * tallest card rather than by the viewport, and sits vertically centred in
+	 * the space the shell gives it.
+	 *
+	 * Stacked on narrow screens the hero comes first — the clock and greeting are
+	 * what the tab is opened for — and the two summaries follow underneath.
 	 */
 	return (
 		<div className="lg:min-h-[calc(100vh-8rem)] flex flex-col justify-center">
-			<div className="grid grid-cols-1 lg:grid-cols-4 gap-4 fade-in items-stretch">
-				<TodayCard onGoFocus={() => onNavigate("focus")} />
-				<div className="lg:col-span-2 flex">
+			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-10 gap-3 lg:gap-4 fade-in items-stretch">
+				{/*
+				 * The hero sets the row height; the side cards are inset by `lg:py-7`
+				 * so they end up shorter than it on both edges, which is what makes
+				 * the middle read as the focus instead of one card among three.
+				 */}
+				<div className="sm:col-span-2 lg:col-span-6 lg:col-start-3 lg:row-start-1 flex order-first lg:order-none lg:min-h-[min(34rem,72vh)]">
 					<HeroCard />
 				</div>
-				<DueCard onGoSchedules={() => onNavigate("schedules")} />
+				<div className="lg:col-span-2 lg:col-start-1 lg:row-start-1 flex lg:py-7">
+					<TodayCard onGoFocus={() => onNavigate("focus")} />
+				</div>
+				<div className="lg:col-span-2 lg:col-start-9 lg:row-start-1 flex lg:py-7">
+					<DueCard onGoSchedules={() => onNavigate("schedules")} />
+				</div>
 			</div>
 			{/* <PortsCard /> */}
 		</div>

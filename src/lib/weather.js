@@ -7,7 +7,7 @@
 
 const GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
-const CACHE_KEY = "devtab.weather.v1";
+const CACHE_KEY = "devtab.weather.v2";
 const CACHE_MS = 30 * 60 * 1000;
 
 export const DEFAULT_CITY = "تهران";
@@ -139,13 +139,52 @@ export function locateCity({ timeout = 10000 } = {}) {
 	});
 }
 
+/* The daily strip the dashboard hero draws: yesterday, today and the next
+   three days. Yesterday is there for comparison — "colder than yesterday" is
+   the thing a glance at a forecast is usually after. */
+const PAST_DAYS = 1;
+const FORECAST_DAYS = 4;
+
+/** `new Date("2026-10-31")` is parsed as UTC midnight, which lands on the day
+    before in western time zones; the parts are read out instead. */
+const parseDay = (iso) => {
+	const [year, month, day] = String(iso).split("-").map(Number);
+	return new Date(year, (month || 1) - 1, day || 1);
+};
+
 /**
- * Current temperature and condition for a place.
+ * Open-Meteo's parallel `daily` arrays folded into one row per day.
+ *
+ * Which row is today is taken from the index rather than from the date: with
+ * `past_days=PAST_DAYS` the API always puts today at that offset, so this holds
+ * even when the city sits in a different time zone than the browser.
+ */
+function dailyStrip(daily) {
+	if (!daily?.time) return [];
+	return daily.time.map((iso, i) => {
+		const described = describeWeather(daily.weather_code?.[i]);
+		return {
+			date: parseDay(iso).getTime(),
+			min: Math.round(daily.temperature_2m_min?.[i]),
+			max: Math.round(daily.temperature_2m_max?.[i]),
+			code: daily.weather_code?.[i],
+			label: described.label,
+			icon: described.icon,
+			isToday: i === PAST_DAYS,
+			isPast: i < PAST_DAYS,
+		};
+	});
+}
+
+/**
+ * Current temperature and condition for a place, plus a five-day strip.
  *
  * `place` is either a city name or a `{ name, lat, lon }` object; with
  * coordinates the geocoding request is skipped. Returns
- * `{ city, temperature, code, label, icon, fetchedAt }`, served from the cache
- * when it is fresh. Throws when the city cannot be found.
+ * `{ city, temperature, code, label, icon, days, fetchedAt }`, where `days`
+ * runs from yesterday to three days out, each entry
+ * `{ date, min, max, code, label, icon, isToday, isPast }`. Served from the
+ * cache when it is fresh. Throws when the city cannot be found.
  */
 export async function fetchWeather(place = DEFAULT_CITY, { signal } = {}) {
 	const input = typeof place === "string" ? { name: place } : (place ?? {});
@@ -172,7 +211,9 @@ export async function fetchWeather(place = DEFAULT_CITY, { signal } = {}) {
 	}
 
 	const forecast = await getJson(
-		`${FORECAST_URL}?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`,
+		`${FORECAST_URL}?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code` +
+			`&daily=weather_code,temperature_2m_max,temperature_2m_min` +
+			`&past_days=${PAST_DAYS}&forecast_days=${FORECAST_DAYS}&timezone=auto`,
 		signal,
 	);
 	const current = forecast.current;
@@ -185,6 +226,7 @@ export async function fetchWeather(place = DEFAULT_CITY, { signal } = {}) {
 		code: current.weather_code,
 		label: described.label,
 		icon: described.icon,
+		days: dailyStrip(forecast.daily),
 		fetchedAt: Date.now(),
 	};
 	writeCache(result);
