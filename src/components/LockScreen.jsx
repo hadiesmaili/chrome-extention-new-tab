@@ -5,7 +5,7 @@ import { fetchWeather } from "../lib/weather";
 import { cellStyle, WidgetBody, WidgetGrid } from "./LockWidgets";
 import { Icons } from "./ui";
 
-export default function LockScreen({ settings, onUnlock }) {
+export default function LockScreen({ settings, onUnlock, exiting, onExited }) {
 	const [wallpaperUrl, setWallpaperUrl] = useState("");
 	const [now, setNow] = useState(() => new Date());
 
@@ -92,8 +92,16 @@ export default function LockScreen({ settings, onUnlock }) {
 
 	return (
 		<section
-			className="fixed inset-0 z-[100] flex min-h-screen items-center justify-center overflow-hidden bg-slate-950 text-white"
+			className={`fixed inset-0 z-[100] flex min-h-screen items-center justify-center overflow-hidden bg-slate-950 text-white ${
+				exiting ? "lock-exit pointer-events-none" : "lock-enter"
+			}`}
 			aria-label="صفحهٔ قفل"
+			// The exit animation is what unmounts this screen: the parent keeps it
+			// mounted until this fires. Only the section's own animation counts —
+			// the widgets and the aurora layer bubble theirs up here too.
+			onAnimationEnd={(event) => {
+				if (exiting && event.target === event.currentTarget) onExited?.();
+			}}
 		>
 			<div
 				className="absolute inset-0 scale-105 bg-cover bg-center transition-all duration-500"

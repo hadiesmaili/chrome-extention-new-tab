@@ -128,6 +128,16 @@ function Shell() {
 		};
 	}, [toast]);
 
+	/* The lock screen outlives `locked` by the length of its exit animation: it
+	   slides back down before it goes. `mounted` is what renders it, and it is
+	   cleared by the screen itself once that animation has ended. Unlocking from
+	   another tab arrives through `subscribeLockedState`, which is why this is an
+	   effect on `locked` rather than something the unlock button does. */
+	const [lockMounted, setLockMounted] = useState(false);
+	useEffect(() => {
+		if (locked) setLockMounted(true);
+	}, [locked]);
+
 	const setGlobalLock = useCallback(
 		async (next) => {
 			try {
@@ -270,10 +280,12 @@ function Shell() {
 					<Panel key={active} onNavigate={go} />
 				</main>
 			</div>
-			{locked && (
+			{lockMounted && (
 				<LockScreen
 					settings={state.settings}
 					onUnlock={() => setGlobalLock(false)}
+					exiting={!locked}
+					onExited={() => setLockMounted(false)}
 				/>
 			)}
 		</>

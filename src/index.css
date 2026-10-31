@@ -420,6 +420,46 @@ input[type="range"] {
 	}
 }
 
+/* The lock screen slides in from the bottom edge and leaves the same way, so
+   locking and unlocking read as one gesture reversed rather than two separate
+   effects. Both halves share a duration and an easing curve; the exit curve is
+   the mirror of the entry one, which is what makes the return feel like the
+   lock sliding back down. */
+.lock-enter {
+	animation: lockSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.lock-exit {
+	animation: lockSlideDown 0.45s cubic-bezier(0.7, 0, 0.84, 0) both;
+}
+
+@keyframes lockSlideUp {
+	from {
+		transform: translateY(100%);
+	}
+	to {
+		transform: translateY(0);
+	}
+}
+
+@keyframes lockSlideDown {
+	from {
+		transform: translateY(0);
+	}
+	to {
+		transform: translateY(100%);
+	}
+}
+
+/* Honour the system setting, but keep the animation events firing: the exit is
+   what unmounts the screen, so a zeroed-out duration still has to end. */
+@media (prefers-reduced-motion: reduce) {
+	.lock-enter,
+	.lock-exit {
+		animation-duration: 0.01s;
+	}
+}
+
 /* The hero card's backdrop: three soft colour blobs drifting behind the
    content. Each layer moves on its own slow loop so the mix never repeats
    visibly, and the whole thing is decorative — `pointer-events: none` on the
