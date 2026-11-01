@@ -1,12 +1,33 @@
 import { useEffect, useMemo, useState } from "react";
-import { loadLockWallpaper } from "../lib/lockscreen";
+import {
+	cacheLockWallpaperPreview,
+	loadLockWallpaper,
+	readLockWallpaperPreview,
+	removeLockBackdrop,
+} from "../lib/lockscreen";
 import { wallpaperCss } from "../lib/wallpapers";
 import { fetchWeather } from "../lib/weather";
 import { cellStyle, WidgetBody, WidgetGrid } from "./LockWidgets";
 import { Icons } from "./ui";
 
-export default function LockScreen({ settings, onUnlock, exiting, onExited }) {
-	const [wallpaperUrl, setWallpaperUrl] = useState("");
+/* `entering` is false when the tab opens on a state that was already locked:
+   the screen is simply there, with no slide. The exit keeps its animation
+   either way, since the animation's end is what unmounts the screen. */
+export default function LockScreen({
+	settings,
+	onUnlock,
+	entering = true,
+	exiting,
+	onExited,
+}) {
+	/* The cached preview is what the first frame shows: the real wallpaper is a
+	   blob in IndexedDB, which cannot be read before this renders, and starting
+	   on the bare ground colour would mean the photo popping in afterwards. The
+	   full-resolution blob replaces the preview below — same image, so the swap
+	   is not visible. */
+	const [wallpaperUrl, setWallpaperUrl] = useState(
+		() => readLockWallpaperPreview() ?? "",
+	);
 	const [now, setNow] = useState(() => new Date());
 
 	useEffect(() => {
@@ -17,6 +38,9 @@ export default function LockScreen({ settings, onUnlock, exiting, onExited }) {
 				if (!active || !blob) return;
 				objectUrl = URL.createObjectURL(blob);
 				setWallpaperUrl(objectUrl);
+				// Fills the cache for an install whose wallpaper was set before the
+				// preview existed; a wallpaper set since already has one.
+				if (!readLockWallpaperPreview()) cacheLockWallpaperPreview(blob);
 			})
 			.catch((error) =>
 				console.error("Failed to load lock-screen wallpaper", error),
@@ -25,6 +49,12 @@ export default function LockScreen({ settings, onUnlock, exiting, onExited }) {
 			active = false;
 			if (objectUrl) URL.revokeObjectURL(objectUrl);
 		};
+	}, []);
+
+	/* This screen is now the thing covering the viewport, so the stand-in that
+	   main.jsx painted before React mounted has done its job. */
+	useEffect(() => {
+		removeLockBackdrop();
 	}, []);
 
 	useEffect(() => {
@@ -93,7 +123,7 @@ export default function LockScreen({ settings, onUnlock, exiting, onExited }) {
 	return (
 		<section
 			className={`fixed inset-0 z-[100] flex min-h-screen items-center justify-center overflow-hidden bg-slate-950 text-white ${
-				exiting ? "lock-exit pointer-events-none" : "lock-enter"
+				exiting ? "lock-exit pointer-events-none" : entering ? "lock-enter" : ""
 			}`}
 			aria-label="صفحهٔ قفل"
 			// The exit animation is what unmounts this screen: the parent keeps it

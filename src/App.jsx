@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatProvider } from "./chat";
 import Bookmarks from "./components/Bookmarks";
 import Dashboard from "./components/Dashboard";
@@ -13,10 +13,12 @@ import Welcome from "./components/Welcome";
 import { toFa } from "./lib/datetime";
 import { applyAppFont } from "./lib/fonts";
 import {
-	loadLockedState,
 	saveLockedState,
 	subscribeLockedState,
+	writeLockPaint,
 } from "./lib/lockscreen";
+import { writeShellSync } from "./lib/storage";
+import { wallpaperCss } from "./lib/wallpapers";
 import { SchedulesProvider, useSchedules } from "./schedules";
 import { useStore } from "./store";
 import { TasksProvider } from "./tasks";
@@ -90,8 +92,10 @@ function Shell() {
 	const { stats: scheduleStats } = useSchedules();
 	const scheduleAttention = scheduleStats.attentionCount;
 	const faDigits = state.settings.faDigits;
-	const [locked, setLocked] = useState(false);
-	const [lockReady, setLockReady] = useState(false);
+	/* Every new tab opens on the lock screen. Unlocking is a per-tab act and is
+	   deliberately not carried over: the stored state is never read back on open,
+	   so a tab unlocked a minute ago has no say over this one. */
+	const [locked, setLocked] = useState(true);
 	// Reopens on the tab last used. Validated against TABS, so a tab that was
 	// renamed or removed between versions falls back instead of blanking.
 	const [active, setActive] = useState(() =>
@@ -108,35 +112,56 @@ function Shell() {
 		applyAppFont(state.settings.appFont);
 	}, [state.settings.appFont]);
 
+	// What main.jsx reads before React mounts: see lib/storage.js.
 	useEffect(() => {
-		let active = true;
-		const unsubscribe = subscribeLockedState(setLocked);
-		loadLockedState()
-			.then((value) => {
-				if (active) setLocked(value);
-			})
-			.catch((error) => {
-				console.error("Unable to load the shared lock state", error);
-				toast("وضعیت قفل بارگذاری نشد", "error");
-			})
-			.finally(() => {
-				if (active) setLockReady(true);
-			});
-		return () => {
-			active = false;
-			unsubscribe();
-		};
-	}, [toast]);
+		writeShellSync({
+			theme: state.settings.theme,
+			appFont: state.settings.appFont,
+		});
+	}, [state.settings.theme, state.settings.appFont]);
+
+	/* And what the pre-React lock backdrop reads. Written from here rather than
+	   from the lock screen, which is only mounted while the tab is locked and so
+	   would miss a wallpaper changed in the settings. */
+	const lockScreenSettings = state.settings.lockScreen;
+	useEffect(() => {
+		writeLockPaint({
+			css: wallpaperCss(lockScreenSettings.wallpaper),
+			opacity: lockScreenSettings.wallpaperOpacity,
+			blur: lockScreenSettings.wallpaperBlur,
+		});
+	}, [
+		lockScreenSettings.wallpaper,
+		lockScreenSettings.wallpaperOpacity,
+		lockScreenSettings.wallpaperBlur,
+	]);
+
+	/* A lock pressed in one open tab still reaches the others. The stored state
+	   is only ever written, never read on open — see `locked` above. */
+	useEffect(() => subscribeLockedState(setLocked), []);
 
 	/* The lock screen outlives `locked` by the length of its exit animation: it
 	   slides back down before it goes. `mounted` is what renders it, and it is
-	   cleared by the screen itself once that animation has ended. Unlocking from
+	   cleared by the screen itself once that animation has ended. Locking from
 	   another tab arrives through `subscribeLockedState`, which is why this is an
-	   effect on `locked` rather than something the unlock button does. */
+	   effect on `locked` rather than something the unlock button does.
+
+	   The slide-up only belongs to a lock that happens while the tab is open. The
+	   lock every tab opens on is already there, and animating it would drag the
+	   dashboard into view behind it first — so the flag below is false for that
+	   first appearance and true for every later one. */
 	const [lockMounted, setLockMounted] = useState(false);
+	const [lockAnimated, setLockAnimated] = useState(false);
+	const lockOpenedRef = useRef(false);
 	useEffect(() => {
-		if (locked) setLockMounted(true);
+		if (!locked) return;
+		setLockMounted(true);
+		setLockAnimated(lockOpenedRef.current);
 	}, [locked]);
+	// Declared after the effect above so the tab's opening lock is not animated.
+	useEffect(() => {
+		lockOpenedRef.current = true;
+	}, []);
 
 	const setGlobalLock = useCallback(
 		async (next) => {
@@ -174,10 +199,6 @@ function Shell() {
 	}, [go]);
 
 	const Panel = TABS.find((t) => t.id === active).Panel;
-
-	if (!lockReady) {
-		return <div className="min-h-screen bg-canvas" aria-busy="true" />;
-	}
 
 	return (
 		<>
@@ -284,6 +305,7 @@ function Shell() {
 				<LockScreen
 					settings={state.settings}
 					onUnlock={() => setGlobalLock(false)}
+					entering={lockAnimated}
 					exiting={!locked}
 					onExited={() => setLockMounted(false)}
 				/>
