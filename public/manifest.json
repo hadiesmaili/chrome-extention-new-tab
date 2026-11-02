@@ -24,12 +24,13 @@
 		"48": "icons/icon-48.png",
 		"128": "icons/icon-128.png"
 	},
-	"permissions": ["storage", "favicon", "geolocation"],
+	"permissions": ["storage", "favicon", "geolocation", "clipboardWrite"],
 	"host_permissions": [
 		"https://api.open-meteo.com/*",
 		"https://geocoding-api.open-meteo.com/*"
 	],
 	"optional_permissions": [
+		"clipboardRead",
 		"tabs",
 		"bookmarks",
 		"topSites",

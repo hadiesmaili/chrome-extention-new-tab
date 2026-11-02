@@ -50,6 +50,10 @@ const ImageToolkit = lazy(() => import("./ImageToolkit"));
    are only needed once «استودیوی رنگ» is opened. */
 const ColorStudio = lazy(() => import("./ColorStudio"));
 
+/* The clipboard history opens its own IndexedDB and decodes thumbnails, so it
+   too waits until «کلیپ‌بورد» is picked. */
+const ClipboardManager = lazy(() => import("./ClipboardManager"));
+
 /* The JWT and URL panels are split out for weight rather than for cost: each
    is a full two-mode tool, and neither is needed to render the rail. */
 const JwtTool = lazy(() => import("./JwtTool"));
@@ -1293,6 +1297,13 @@ const SECTIONS = [
 		hint: "کدگذاری و کدگشایی آدرس و ویرایش پارامترهای پرس‌وجو",
 		icon: Icons.external,
 		Panel: UrlTool,
+	},
+	{
+		id: "clipboard",
+		label: "کلیپ‌بورد",
+		hint: "تاریخچه متن و تصویر با سنجاق، جست‌وجو و کپی دوباره",
+		icon: Icons.clipboard,
+		Panel: ClipboardManager,
 	},
 	{
 		id: "color",

@@ -355,6 +355,19 @@ export const Icons = {
 			<path d="M4 17l4.5-4.5 3 3L15 12l5 5" />
 		</I>
 	),
+	clipboard: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<path d="M9 4h6v3H9z" />
+			<path d="M9 5.5H7a1 1 0 00-1 1V20a1 1 0 001 1h10a1 1 0 001-1V6.5a1 1 0 00-1-1h-2" />
+			<path d="M9 12h6M9 16h4" />
+		</I>
+	),
+	pin: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z" />
+			<path d="M12 14v7" />
+		</I>
+	),
 	crop: (p) => (
 		<I strokeWidth={1.8} {...p}>
 			<path d="M6 2v14a2 2 0 002 2h14M2 6h14a2 2 0 012 2v14" />
