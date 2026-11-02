@@ -50,9 +50,10 @@ const ImageToolkit = lazy(() => import("./ImageToolkit"));
    are only needed once «استودیوی رنگ» is opened. */
 const ColorStudio = lazy(() => import("./ColorStudio"));
 
-/* The JWT panel is split out for weight rather than for cost: it is a full
-   two-mode tool, and it is not needed to render the rail. */
+/* The JWT and URL panels are split out for weight rather than for cost: each
+   is a full two-mode tool, and neither is needed to render the rail. */
 const JwtTool = lazy(() => import("./JwtTool"));
+const UrlTool = lazy(() => import("./UrlTool"));
 
 /* ------------------------------------------------------------ JSON tool -- */
 
@@ -1285,6 +1286,13 @@ const SECTIONS = [
 		hint: "رمزگشایی، بررسی امضا و ساخت توکن با HMAC",
 		icon: Icons.key,
 		Panel: JwtTool,
+	},
+	{
+		id: "url",
+		label: "URL",
+		hint: "کدگذاری و کدگشایی آدرس و ویرایش پارامترهای پرس‌وجو",
+		icon: Icons.external,
+		Panel: UrlTool,
 	},
 	{
 		id: "color",
