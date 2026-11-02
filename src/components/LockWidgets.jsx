@@ -6,8 +6,10 @@ import {
 	GRID_COLS,
 	GRID_ROWS,
 	hostLabel,
+	MAX_LINKS,
 	WIDGET_TYPES,
 } from "../lib/lockwidgets";
+import { Icons } from "./ui";
 import WeatherGlyph from "./WeatherGlyph";
 
 /** Stands in when a caller has no stores to offer, so a widget still renders. */
@@ -140,80 +142,117 @@ function useDragScroll() {
 	};
 }
 
-/* A horizontal strip of sites. `interactive` is false in the settings
-   preview, where a click has to start a drag rather than leave the page. */
-function LinksWidget({ widget, settings, interactive }) {
+/* The «افزودن لینک» tile's icon, cut like a `Favicon` tile so the last slot of
+   the strip reads as one of the row rather than as a button dropped into it —
+   dashed, to say it is empty. */
+const AddGlyph = ({ size }) => (
+	<span
+		className="relative shrink-0 inline-flex items-center justify-center rounded-xl border border-dashed border-white/50 bg-white/15 text-white"
+		style={{ width: size, height: size }}
+	>
+		<Icons.plus
+			style={{ width: Math.round(size * 0.5), height: Math.round(size * 0.5) }}
+		/>
+	</span>
+);
+
+/* A horizontal strip of sites, drawn straight onto the wallpaper: the tiles are
+   the widget, with no card around them. Each tile is an icon with its name
+   centred underneath, and the strip's last slot is the «افزودن لینک» tile — the
+   lock screen offers no editing of its own, so that tile opens
+   «تنظیمات → ویجت‌ها», where links are added and removed.
+
+   `interactive` is false in the settings preview, where a click has to start a
+   drag rather than leave the page: there the same tiles are drawn as plain
+   spans at roughly the scale the preview shrinks the screen to. */
+function LinksWidget({ widget, interactive, onOpenSettings }) {
 	const { title, links } = widget.props;
 	// Two rows of the finer grid is the height one row used to be, so the
 	// title-plus-wrapped-tiles layout waits for a third row.
 	const wide = widget.h > 2;
-	// Columns are half the width they were on the coarser grid, so the
-	// thresholds count cells against GRID_COLS rather than fixed numbers: a
+	// The threshold counts cells against GRID_COLS rather than a fixed number: a
 	// widget under a quarter of the screen is about 64px of usable width, which
-	// is one tile and nothing else — the roomy padding and the 2rem radius of
-	// the wide sizes would leave no space for the tile at all.
+	// is one tile and nothing else, so its tiles and gaps are the tighter ones.
 	const narrow = widget.w < GRID_COLS / 4;
-	// One row is too short for an icon with a label under it: that tile would
-	// overflow and the strip would scroll vertically. So at one row the icon and
-	// the label sit side by side in a pill instead, and the URL alone stays in
-	// the tooltip.
+	// One row is about 60px tall, which the full-size icon plus its name would
+	// overflow — so a one-row widget keeps the layout and takes the smaller
+	// icon, rather than laying the tile out some other way.
 	const compact = widget.h < 2;
 	// The strip hides its scrollbar, so the drag is the only way past the tiles
 	// that overflow. The wrapped layout grows downward instead and is left to
 	// the wheel, which needs no handle of its own.
 	const drag = useDragScroll();
+	const dragScrolls = interactive && !wide;
+
+	/* Nine tiles at most, so the tenth slot is always the «افزودن لینک» one and
+	   the strip stays readable at a glance. */
+	const shown = links.slice(0, MAX_LINKS);
+
+	/* One and a half times what the icon used to be. A one-row widget is about
+	   60px tall, which an icon that size plus its name fills exactly — hence the
+	   smaller step there rather than a different layout.
+
+	   These are the only sizes: the settings preview draws this same strip at
+	   these same numbers and scales the whole widget down, so it is a model of
+	   the lock screen rather than a second layout of it. */
+	const iconSize = compact ? 39 : 54;
+	const tileClass = compact ? "w-14" : narrow ? "w-16" : "w-20";
+	/* The card is gone, so a name now sits on the wallpaper itself: the shadow is
+	   what keeps it legible over a light photo. */
+	const labelClass = `${compact ? "text-[9px] leading-3" : "text-[11px] leading-4"} [text-shadow:0_1px_6px_rgba(0,0,0,0.55)]`;
+	const tileClasses = `shrink-0 flex flex-col items-center ${compact ? "gap-0.5" : "gap-1"} ${tileClass} rounded-2xl px-0.5 py-1 ${
+		interactive ? "transition hover:bg-white/15" : ""
+	}`;
+	const label = (text) => (
+		<span className={`w-full text-center font-medium truncate ${labelClass}`}>
+			{text}
+		</span>
+	);
+
 	return (
-		<Glass
-			settings={settings}
-			/* `rounded-[2rem]` and the border are the clock card's, so every glass
-			   panel on the screen is cut the same way. The preview renders the same
-			   panel at roughly a sixth of the size, where that radius would eat the
-			   whole tile — hence the smaller one there. */
-			className={`w-full h-full flex flex-col justify-center overflow-hidden ${
-				interactive
-					? `gap-2 ${
-							narrow
-								? "rounded-3xl px-2 py-2"
-								: // One row of the grid is short, so the generous vertical
-									// padding of the taller sizes would squeeze the icons out.
-									`rounded-[2rem] px-5 ${compact ? "py-1" : "py-3"}`
-						}`
-					: "rounded-xl px-2 py-1 gap-1"
-			}`}
-		>
+		<div className="w-full h-full flex flex-col justify-center overflow-hidden">
 			{wide && title && (
-				<span className="shrink-0 text-[11px] font-semibold text-white/75 truncate">
+				<span className="shrink-0 pb-1.5 text-[11px] font-semibold text-white/80 truncate [text-shadow:0_1px_6px_rgba(0,0,0,0.55)]">
 					{title}
 				</span>
 			)}
-			{links.length === 0 ? (
-				<span className="text-[11px] text-white/60 truncate">
-					لینکی اضافه نشده است
-				</span>
-			) : (
+			{/* The scroll box. It is only the viewport onto the tiles: the row
+			    itself is the element below, so the tiles can be centred without the
+			    overflow being cut off at the start. */}
+			<div
+				// Dragging the strip is the lock screen's own affordance: the preview
+				// is dragged to move the widget, so it keeps the layout but not the
+				// gesture.
+				ref={dragScrolls ? drag.ref : undefined}
+				{...(dragScrolls ? drag.handlers : {})}
+				className={`flex min-w-0 no-scrollbar ${
+					wide
+						? "overflow-y-auto"
+						: `overflow-x-auto overflow-y-hidden ${
+								dragScrolls ? "cursor-grab active:cursor-grabbing" : ""
+							}`
+				}`}
+				style={
+					dragScrolls
+						? // Momentum scrolling would keep sliding after the pointer is
+							// released and fight the next drag, and text selection inside
+							// the labels would start instead of the drag.
+							{ scrollBehavior: "auto", userSelect: "none" }
+						: undefined
+				}
+			>
+				{/* The tiles sit in the middle of the widget, whatever its width: one
+				    link in a four-column widget is centred in it rather than parked at
+				    the start. `m-auto` rather than `justify-center`, because an auto
+				    margin collapses to zero once the tiles overflow — centring the
+				    overflow instead would push the first tile out of the scroll box
+				    where nothing could scroll back to it. */}
 				<div
-					ref={wide || !interactive ? undefined : drag.ref}
-					{...(wide || !interactive ? {} : drag.handlers)}
-					className={`flex min-w-0 no-scrollbar ${
-						wide
-							? "items-start flex-wrap content-start gap-4 overflow-y-auto"
-							: // One column holds a single tile, so the row is centred rather
-								// than left-packed; wider sizes still read as a strip. A
-								// one-row strip centres its pills on the row's own height.
-								`overflow-x-auto overflow-y-hidden ${compact ? "items-center" : "items-start"} ${
-									narrow ? "justify-center gap-2" : "gap-4"
-								} ${interactive ? "cursor-grab active:cursor-grabbing" : ""}`
+					className={`flex m-auto ${narrow ? "gap-2" : "gap-3"} ${
+						wide ? "flex-wrap content-start justify-center" : "items-center"
 					}`}
-					style={
-						wide || !interactive
-							? undefined
-							: // Momentum scrolling would keep sliding after the pointer is
-								// released and fight the next drag, and text selection inside
-								// the labels would start instead of the drag.
-								{ scrollBehavior: "auto", userSelect: "none" }
-					}
 				>
-					{links.map((link) =>
+					{shown.map((link) =>
 						interactive ? (
 							<a
 								key={link.id}
@@ -223,64 +262,42 @@ function LinksWidget({ widget, settings, interactive }) {
 								// screen rather than a way to collect background tabs.
 								target="_self"
 								rel="noreferrer"
-								/* One row is too short to stack an icon over a label, so the
-								   compact tile lays them side by side instead and becomes a
-								   pill: its own tinted background, fully rounded, sized to
-								   its text rather than to a fixed tile width. */
-								className={`group shrink-0 flex items-center text-white/90 hover:text-white transition ${
-									compact
-										? "max-w-[11rem] gap-2 rounded-full bg-white/15 ps-1 pe-3 py-1 hover:bg-white/25"
-										: `flex-col gap-1.5 rounded-2xl py-1.5 hover:bg-white/15 ${
-												narrow ? "w-12 px-0.5" : "w-16 px-1"
-											}`
-								}`}
+								className={`${tileClasses} text-white/90 hover:text-white`}
 							>
-								<Favicon
-									url={link.url}
-									label={link.label}
-									size={compact ? 26 : 36}
-								/>
-								<span
-									className={
-										compact
-											? "min-w-0 text-[12px] font-medium leading-4 truncate"
-											: "w-full text-center text-[11px] font-medium leading-4 truncate"
-									}
-								>
-									{link.label}
-								</span>
+								<Favicon url={link.url} label={link.label} size={iconSize} />
+								{label(link.label)}
 							</a>
 						) : (
 							// The preview is a scaled-down screen, so the tile is the same
 							// shape at a smaller size rather than a different layout.
-							<span
-								key={link.id}
-								className={`shrink-0 flex items-center text-white/85 ${
-									compact
-										? "max-w-[5rem] gap-1 rounded-full bg-white/15 ps-0.5 pe-1.5"
-										: "w-9 flex-col gap-0.5"
-								}`}
-							>
-								<Favicon
-									url={link.url}
-									label={link.label}
-									size={compact ? 13 : 18}
-								/>
-								<span
-									className={
-										compact
-											? "min-w-0 text-[8px] leading-[10px] truncate"
-											: "w-full text-center text-[8px] leading-[10px] truncate"
-									}
-								>
-									{link.label}
-								</span>
+							<span key={link.id} className={`${tileClasses} text-white/85`}>
+								<Favicon url={link.url} label={link.label} size={iconSize} />
+								{label(link.label)}
 							</span>
 						),
 					)}
+
+					{/* The last slot. A button on the lock screen, a plain tile in the
+					    preview — where the widget itself is already the click target. */}
+					{interactive ? (
+						<button
+							type="button"
+							onClick={() => onOpenSettings?.()}
+							title="افزودن یا حذف لینک در تنظیمات → ویجت‌ها"
+							className={`${tileClasses} text-white/80 hover:text-white`}
+						>
+							<AddGlyph size={iconSize} />
+							{label("افزودن لینک")}
+						</button>
+					) : (
+						<span className={`${tileClasses} text-white/80`}>
+							<AddGlyph size={iconSize} />
+							{label("افزودن لینک")}
+						</span>
+					)}
 				</div>
-			)}
-		</Glass>
+			</div>
+		</div>
 	);
 }
 
@@ -296,10 +313,10 @@ function LinksWidget({ widget, settings, interactive }) {
    anchor sits; the only thing the user styles is the digit colour and which of
    the three lines show.
 
-   `interactive` is false in the settings preview, which is roughly a quarter of
-   the real screen: the same card is drawn there and scaled down whole, so the
-   preview is the design rather than a second layout of it. */
-function ClockWidget({ widget, settings, interactive, data }) {
+   The settings previews draw this very card and scale it down whole — the card
+   itself knows nothing about them, so the preview is the design rather than a
+   second layout of it. */
+function ClockWidget({ widget, settings, data }) {
 	const { color, showSeconds, showDate, showWeather } = widget.props;
 	const now = data.now instanceof Date ? data.now : new Date(data.now);
 	const fa = settings.faDigits !== false;
@@ -321,15 +338,8 @@ function ClockWidget({ widget, settings, interactive, data }) {
 		>
 			<Glass
 				settings={settings}
-				/* The card's own size, not the cell's. `scale` is the preview's only
-				   difference: one transform on the finished card, so nothing inside it
-				   is re-tuned per size. */
+				/* The card's own size, not the cell's. */
 				className="w-[min(92vw,32rem)] shrink-0 select-none rounded-[2rem] px-8 py-10 text-center sm:px-14 sm:py-12"
-				style={
-					interactive
-						? undefined
-						: { transform: "scale(0.26)", transformOrigin: "center" }
-				}
 			>
 				{/* {showDate && (
 					<span className="inline-flex items-center gap-2 rounded-full bg-white/25 px-3.5 py-1 outline outline-1 -outline-offset-1 outline-white/40">
@@ -408,6 +418,7 @@ export function WidgetBody({
 	settings,
 	interactive = true,
 	data = EMPTY_DATA,
+	onOpenSettings,
 }) {
 	const Renderer = RENDERERS[widget.type];
 	if (!Renderer) return null;
@@ -417,6 +428,10 @@ export function WidgetBody({
 			settings={settings}
 			interactive={interactive}
 			data={data}
+			// The one way out of a widget that the lock screen allows: «افزودن
+			// لینک» opens the widget settings. Absent in the settings preview,
+			// where the tile is not a button.
+			onOpenSettings={onOpenSettings}
 		/>
 	);
 }

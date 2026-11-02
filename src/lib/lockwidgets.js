@@ -20,6 +20,16 @@ import { nanoId } from "./tools";
 export const GRID_COLS = 8;
 export const GRID_ROWS = 12;
 
+/* The lock screen's own grid metrics, in CSS pixels — the gap between cells and
+   the inset of the whole grid, whose top row is kept clear of the unlock
+   button. They are numbers rather than classes because the settings preview is
+   an exact scale model of the lock screen: it multiplies each of these by its
+   own scale factor, so a widget sits in the same place and at the same relative
+   size in both. These are the values at `sm` and up, which is the shape the
+   preview models; a window narrower than that is inset a little less. */
+export const LOCK_GRID_GAP = 8;
+export const LOCK_GRID_PAD = { top: 72, bottom: 32, inline: 32 };
+
 /** How deep the resizable rectangles go; the clock's fixed box is taller. */
 const MAX_SIZE_ROWS = 3;
 
@@ -47,6 +57,11 @@ export const sizeDims = (key) => SIZES[key] ?? null;
    puts it for an install that predates it: the middle of the grid, which is
    where the clock card used to be painted. */
 const CLOCK_BOX = { x: 2, y: 4, w: 4, h: 4 };
+
+/** How many link tiles the strip shows. The tenth slot is the «افزودن لینک»
+    tile, which is why this is nine rather than ten: the widget is a shortcut
+    strip, and past ten tiles it stops being readable at a glance. */
+export const MAX_LINKS = 9;
 
 /** The colours the clock's digits may take, keyed by what settings calls them. */
 export const CLOCK_COLORS = {

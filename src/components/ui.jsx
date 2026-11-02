@@ -974,8 +974,27 @@ export const Switch = ({ checked, onChange, label, hint }) => (
 
    `allowed` guards the restored value: a stored id whose section has since been
    renamed or removed falls back to the default instead of selecting nothing. */
+const STICKY_PREFIX = "devtab:ui:";
+const STICKY_EVENT = "devtab:sticky";
+
+/* Writes one of these values from outside the component that owns it — the
+   lock screen's «افزودن لینک» tile selecting the «ویجت‌ها» section of settings,
+   say. The event is what makes a mounted `useStickyState` on the same key pick
+   the change up: `storage` only fires in *other* tabs, so this one needs its
+   own notification. */
+export function writeStickyState(key, value) {
+	try {
+		localStorage.setItem(`${STICKY_PREFIX}${key}`, value);
+	} catch {
+		/* private mode or quota — the selection just stops persisting */
+	}
+	window.dispatchEvent(
+		new CustomEvent(STICKY_EVENT, { detail: { key, value } }),
+	);
+}
+
 export function useStickyState(key, fallback, allowed) {
-	const storageKey = `devtab:ui:${key}`;
+	const storageKey = `${STICKY_PREFIX}${key}`;
 	const [value, setValue] = useState(() => {
 		try {
 			const stored = localStorage.getItem(storageKey);
@@ -998,6 +1017,27 @@ export function useStickyState(key, fallback, allowed) {
 		},
 		[storageKey],
 	);
+
+	// `allowed` is a fresh array on every render, so it is read through a ref
+	// rather than depended on — otherwise the listener below would be rebound on
+	// every render.
+	const allowedRef = useRef(allowed);
+	allowedRef.current = allowed;
+
+	// A `writeStickyState` for this key, from anywhere in the page. `allowed` is
+	// checked here too, so a written value this hook has no item for is ignored
+	// rather than selecting nothing.
+	useEffect(() => {
+		const onWrite = (event) => {
+			const next = event.detail;
+			if (next?.key !== key) return;
+			if (allowedRef.current && !allowedRef.current.includes(next.value))
+				return;
+			setValue(next.value);
+		};
+		window.addEventListener(STICKY_EVENT, onWrite);
+		return () => window.removeEventListener(STICKY_EVENT, onWrite);
+	}, [key]);
 
 	return [value, store];
 }

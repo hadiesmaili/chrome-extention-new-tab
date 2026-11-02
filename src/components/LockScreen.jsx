@@ -5,6 +5,7 @@ import {
 	readLockWallpaperPreview,
 	removeLockBackdrop,
 } from "../lib/lockscreen";
+import { LOCK_GRID_GAP, LOCK_GRID_PAD } from "../lib/lockwidgets";
 import { wallpaperCss } from "../lib/wallpapers";
 import { fetchWeather } from "../lib/weather";
 import { cellStyle, WidgetBody, WidgetGrid } from "./LockWidgets";
@@ -16,6 +17,7 @@ import { Icons } from "./ui";
 export default function LockScreen({
 	settings,
 	onUnlock,
+	onOpenWidgetSettings,
 	entering = true,
 	exiting,
 	onExited,
@@ -176,11 +178,22 @@ export default function LockScreen({
 			    there is one layer rather than a card with a grid over it. The
 			    layer ignores the pointer, which keeps the unlock button underneath
 			    reachable; each widget takes the pointer back for itself. The top
-			    row is kept clear of that button by the padding. */}
+			    row is kept clear of that button by the padding.
+
+			    That gap and inset come from `LOCK_GRID_*` rather than from classes of
+			    their own: the settings preview scales those same numbers by its own
+			    factor, which is what makes it an exact model of this screen instead of
+			    a layout that merely resembles it. */}
 			{widgets.length > 0 && (
 				<WidgetGrid
-					className="pointer-events-none absolute inset-0 z-20 gap-2 px-4 pb-4 pt-[4.5rem] sm:px-8 sm:pb-8"
-					style={{ gridAutoRows: "minmax(0, 1fr)" }}
+					className="pointer-events-none absolute inset-0 z-20"
+					style={{
+						gap: LOCK_GRID_GAP,
+						paddingTop: LOCK_GRID_PAD.top,
+						paddingBottom: LOCK_GRID_PAD.bottom,
+						paddingInline: LOCK_GRID_PAD.inline,
+						gridAutoRows: "minmax(0, 1fr)",
+					}}
 				>
 					{widgets.map((widget) => (
 						<div
@@ -192,6 +205,7 @@ export default function LockScreen({
 								widget={widget}
 								settings={widgetSettings}
 								data={widgetData}
+								onOpenSettings={onOpenWidgetSettings}
 							/>
 						</div>
 					))}

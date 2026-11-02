@@ -47,6 +47,9 @@ import {
 	GRID_COLS,
 	GRID_ROWS,
 	hostLabel,
+	LOCK_GRID_GAP,
+	LOCK_GRID_PAD,
+	MAX_LINKS,
 	nearestFreeSlot,
 	placeWidget,
 	resizeWidget,
@@ -1116,11 +1119,15 @@ function LockScreenSettings({ settings, setSettings }) {
 							filter: `blur(${settings.wallpaperBlur ?? 0}px)`,
 						}}
 					/>
-					{/* The real clock card, not a mock of it: `interactive={false}` is
-					    the same scaled-down draw the widget layout preview uses, so the
-					    glass sliders act on the actual widget. The sample time is fixed
-					    so the preview never ticks. */}
-					<div className="relative z-10 flex h-full w-full items-center justify-center">
+					{/* The real clock card, not a mock of it, shrunk by a transform on
+					    the way in — so the glass sliders act on the actual widget. This
+					    box is a swatch rather than a model of the screen, so the factor
+					    is a fixed one; «ویجت‌ها» scales its preview to the window. The
+					    sample time is fixed so the preview never ticks. */}
+					<div
+						className="relative z-10 flex h-full w-full items-center justify-center"
+						style={{ transform: "scale(0.26)" }}
+					>
 						<WidgetBody
 							widget={PREVIEW_CLOCK}
 							settings={settings}
@@ -1431,6 +1438,45 @@ const GRID_CELLS = Array.from(
 	}),
 );
 
+/* How much smaller the preview is than the lock screen it models.
+ *
+ * The preview takes the window's own shape and one scale factor, so everything
+ * inside it — the grid's inset and gap, a widget's icons, type and padding — is
+ * that factor times the real thing rather than a size picked for the preview.
+ * `viewport` is the lock screen's own box, since the screen covers the window.
+ */
+function usePreviewScale(boxRef) {
+	const [viewport, setViewport] = useState(() => ({
+		w: window.innerWidth,
+		h: window.innerHeight,
+	}));
+	const [boxWidth, setBoxWidth] = useState(0);
+
+	useEffect(() => {
+		const onResize = () =>
+			setViewport({ w: window.innerWidth, h: window.innerHeight });
+		window.addEventListener("resize", onResize);
+		return () => window.removeEventListener("resize", onResize);
+	}, []);
+
+	// The box is as wide as the settings panel lets it be, which changes with the
+	// window, the rail and whichever widget panel is open underneath it.
+	useEffect(() => {
+		const el = boxRef.current;
+		if (!el) return undefined;
+		const observer = new ResizeObserver(() => setBoxWidth(el.clientWidth));
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, [boxRef]);
+
+	return {
+		// 0 until the box has been measured, which is the first frame after mount:
+		// the widgets wait for it rather than being drawn at the wrong size once.
+		scale: boxWidth > 0 && viewport.w > 0 ? boxWidth / viewport.w : 0,
+		aspectRatio: `${viewport.w} / ${viewport.h}`,
+	};
+}
+
 function WidgetsSection({ s, setSettings }) {
 	const toast = useToast();
 	const onWallpaperError = useCallback(
@@ -1440,7 +1486,9 @@ function WidgetsSection({ s, setSettings }) {
 	const [wallpaperUrl] = useLockWallpaperUrl(onWallpaperError);
 	const settings = s.lockScreen ?? {};
 	const widgets = settings.widgets ?? [];
+	const boxRef = useRef(null);
 	const gridRef = useRef(null);
+	const { scale, aspectRatio } = usePreviewScale(boxRef);
 	// `{ id, w, h, x, y }` while a drag is in flight: `x`/`y` are the cell the
 	// pointer is over, so the ghost follows whole cells rather than pixels.
 	const [drag, setDrag] = useState(null);
@@ -1490,13 +1538,19 @@ function WidgetsSection({ s, setSettings }) {
 	const cellAt = (event, box) => {
 		const rect = gridRef.current?.getBoundingClientRect();
 		if (!rect) return null;
-		const colWidth = rect.width / GRID_COLS;
-		const rowHeight = rect.height / GRID_ROWS;
+		// The grid is inset by the lock screen's own padding, scaled: the cells
+		// span the content box, so the padding comes off before the division.
+		const padInline = LOCK_GRID_PAD.inline * scale;
+		const colWidth = (rect.width - padInline * 2) / GRID_COLS;
+		const rowHeight =
+			(rect.height - (LOCK_GRID_PAD.top + LOCK_GRID_PAD.bottom) * scale) /
+			GRID_ROWS;
 		// RTL: column 1 is the rightmost one.
-		const fromRight = rect.right - event.clientX;
+		const fromRight = rect.right - padInline - event.clientX;
 		const col = Math.floor(fromRight / colWidth - (box.w - 1) / 2);
 		const row = Math.floor(
-			(event.clientY - rect.top) / rowHeight - (box.h - 1) / 2,
+			(event.clientY - rect.top - LOCK_GRID_PAD.top * scale) / rowHeight -
+				(box.h - 1) / 2,
 		);
 		return {
 			x: Math.min(GRID_COLS - box.w, Math.max(0, col)),
@@ -1571,16 +1625,18 @@ function WidgetsSection({ s, setSettings }) {
 				کلیک‌شدنی‌اند.
 			</p>
 
-			{/* The preview: the lock screen's own grid and glass, at 9/16 of the
-			    screen's shape so a full-width widget reads the same here. Capped in
-			    height and centred, or on a wide settings pane it would push the
-			    panel of whichever widget is selected off the bottom of the screen. */}
+			{/* The preview: the lock screen itself, drawn small. The box takes the
+			    window's own shape — not a fixed 16/9 — so one scale factor fits both
+			    axes and a widget sits where it will really sit. Capped in width and
+			    centred, or on a wide settings pane it would push the panel of
+			    whichever widget is selected off the bottom of the screen. */}
 			<div
+				ref={boxRef}
 				className="relative mx-auto w-full rounded-2xl border border-borderDark bg-slate-950 overflow-hidden text-white"
 				// The cap is on width, not height: capping the height of an
 				// aspect-ratio box leaves the width alone and stretches the shape,
 				// which would stop the preview matching the real screen.
-				style={{ aspectRatio: "16 / 9", maxWidth: "39rem" }}
+				style={{ aspectRatio, maxWidth: "39rem" }}
 			>
 				<div
 					className="absolute inset-0 bg-cover bg-center"
@@ -1606,11 +1662,18 @@ function WidgetsSection({ s, setSettings }) {
 					۱۲:۳۰
 				</span> */}
 
+				{/* The lock screen's own inset and gap, times the scale — so the cells
+				    here are the real cells, shrunk. */}
 				<WidgetGrid
 					innerRef={gridRef}
-					/* Tighter than the lock screen's own gap: the finer grid puts 12
-					   rows in a 16/9 box here, where a 6px gap would be most of a cell. */
-					className="absolute inset-0 z-10 gap-1 p-1.5"
+					className="absolute inset-0 z-10"
+					style={{
+						gap: LOCK_GRID_GAP * scale,
+						paddingTop: LOCK_GRID_PAD.top * scale,
+						paddingBottom: LOCK_GRID_PAD.bottom * scale,
+						paddingInline: LOCK_GRID_PAD.inline * scale,
+						gridAutoRows: "minmax(0, 1fr)",
+					}}
 				>
 					{/* The empty cells, drawn only while a drag is in flight so the
 					    preview is not a permanent chequerboard. */}
@@ -1648,19 +1711,36 @@ function WidgetsSection({ s, setSettings }) {
 							// lines and the drop ghost on screen for good.
 							onLostPointerCapture={() => setDrag(null)}
 							title={`${widgetLabel(widget.type)} — کلیک برای تنظیمات، کشیدن برای جابه‌جایی`}
-							className={`min-w-0 cursor-grab rounded-xl text-start transition ${
+							className={`relative min-w-0 cursor-grab rounded-xl text-start transition ${
 								dragging?.id === widget.id
 									? "opacity-40"
 									: "hover:ring-2 hover:ring-emerald-400/60"
 							} ${editing === widget.id ? "ring-2 ring-emerald-400 ring-offset-2 ring-offset-slate-950" : ""}`}
 							style={{ ...cellStyle(widget), touchAction: "none" }}
 						>
-							<WidgetBody
-								widget={widget}
-								settings={widgetSettings}
-								interactive={false}
-								data={widgetData}
-							/>
+							{/* The widget at its real size, scaled down whole. That is what
+							    keeps the preview a model of the lock screen: the body is laid
+							    out against a cell the size of the real one, so nothing inside
+							    it is re-tuned for the preview. The box is `1/scale` of the
+							    cell and shrinks back onto it exactly; the origin is the top
+							    inline-start corner, which is the right one on this RTL page. */}
+							{scale > 0 && (
+								<div
+									className="absolute top-0 right-0 origin-top-right"
+									style={{
+										width: `${100 / scale}%`,
+										height: `${100 / scale}%`,
+										transform: `scale(${scale})`,
+									}}
+								>
+									<WidgetBody
+										widget={widget}
+										settings={widgetSettings}
+										interactive={false}
+										data={widgetData}
+									/>
+								</div>
+							)}
 						</button>
 					))}
 				</WidgetGrid>
@@ -1960,7 +2040,10 @@ function LinksWidgetEditor({ widget, onChange }) {
 	const addLink = () => {
 		const safe = safeUrl(url);
 		if (!safe) return toast("نشانی باید با http یا https باشد", "error");
-		if (links.length >= 24) return toast("حداکثر ۲۴ لینک", "error");
+		// The strip shows nine tiles and keeps its tenth slot for «افزودن لینک»,
+		// so a tenth link would be added and never seen.
+		if (links.length >= MAX_LINKS)
+			return toast(`حداکثر ${toFa(MAX_LINKS)} لینک`, "error");
 		onChange({
 			title,
 			links: [

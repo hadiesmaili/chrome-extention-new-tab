@@ -8,7 +8,12 @@ import Notes from "./components/Notes";
 import Schedules from "./components/Schedules";
 import Settings from "./components/Settings";
 import Tools from "./components/Tools";
-import { Icons, ToastProvider, useToast } from "./components/ui";
+import {
+	Icons,
+	ToastProvider,
+	useToast,
+	writeStickyState,
+} from "./components/ui";
 import Welcome from "./components/Welcome";
 import { toFa } from "./lib/datetime";
 import { applyAppFont } from "./lib/fonts";
@@ -185,6 +190,16 @@ function Shell() {
 		[setSettings],
 	);
 
+	/* Where the lock screen's «افزودن لینک» tile goes. The lock screen has no
+	   editing of its own, so the tile unlocks, opens «تنظیمات» and selects the
+	   «ویجت‌ها» section — `writeStickyState` is what picks that section, whether
+	   the settings tab is being mounted now or was already the active one. */
+	const openWidgetSettings = useCallback(() => {
+		writeStickyState("settings:section", "widgets");
+		go("settings");
+		setGlobalLock(false);
+	}, [go, setGlobalLock]);
+
 	// Number keys jump between tabs, unless the user is typing.
 	useEffect(() => {
 		const onKey = (e) => {
@@ -305,6 +320,7 @@ function Shell() {
 				<LockScreen
 					settings={state.settings}
 					onUnlock={() => setGlobalLock(false)}
+					onOpenWidgetSettings={openWidgetSettings}
 					entering={lockAnimated}
 					exiting={!locked}
 					onExited={() => setLockMounted(false)}
