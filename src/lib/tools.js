@@ -1,5 +1,7 @@
 // Pure, offline developer utilities used by the "ابزارهای فوری" tab.
 
+import { generatePassword } from "./password.js";
+
 export const uuidV4 = () =>
 	crypto.randomUUID
 		? crypto.randomUUID()
@@ -15,23 +17,10 @@ export function nanoId(size = 10) {
 	return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
 }
 
-export function randomPassword(len = 20) {
-	const sets = [
-		"abcdefghijkmnopqrstuvwxyz",
-		"ABCDEFGHJKLMNPQRSTUVWXYZ",
-		"23456789",
-		"!@#$%^&*-_=+?",
-	];
-	const all = sets.join("");
-	const bytes = crypto.getRandomValues(new Uint8Array(len));
-	const chars = Array.from(bytes, (b) => all[b % all.length]);
-	// Guarantee at least one character from each set.
-	sets.forEach((set, i) => {
-		const pick = crypto.getRandomValues(new Uint8Array(1))[0];
-		chars[i] = set[pick % set.length];
-	});
-	return chars.join("");
-}
+/* The password generator proper lives in `password.js`, with the character
+   sets, the unbiased draw and the strength scoring the generator panel needs.
+   This stays as the one-argument shorthand the other call sites use. */
+export const randomPassword = (len = 20) => generatePassword({ length: len });
 
 const randomInt = (max) => crypto.getRandomValues(new Uint32Array(1))[0] % max;
 

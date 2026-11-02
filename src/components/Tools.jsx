@@ -2,6 +2,16 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toFa } from "../lib/datetime";
 import {
+	CHARSETS,
+	crackTime,
+	DEFAULT_OPTIONS,
+	generatePassword,
+	MAX_LENGTH,
+	MIN_LENGTH,
+	poolSize,
+	scorePassword,
+} from "../lib/password";
+import {
 	copyToClipboard,
 	countWords,
 	decodeBase64,
@@ -13,7 +23,6 @@ import {
 	generatePostalCode,
 	jsonStats,
 	minifyJson,
-	randomPassword,
 	sha256,
 	tokenizeJson,
 	uuidV4,
@@ -697,7 +706,10 @@ const MICRO_TOOLS = [
 		key: "password",
 		label: "رمز عبور تصادفی امن",
 		copyLabel: "رمز عبور",
-		generate: () => randomPassword(20),
+		// `Panel` means this entry draws itself instead of going through the
+		// row/card pair: it carries its own length, character-set and strength
+		// controls, which no other micro tool needs.
+		Panel: PasswordGenerator,
 		icon: Icons.key,
 		tint: {
 			shell: "bg-cyan-500/[0.04] border-cyan-500/40",
@@ -778,16 +790,22 @@ function MicroTools() {
 						: "space-y-3"
 				}
 			>
-				{MICRO_TOOLS.map((tool) => (
-					<Item
-						key={tool.key}
-						tool={tool}
-						// The live clock is driven by this component's interval, so its
-						// value is passed down instead of being held per item.
-						liveValue={tool.live ? String(epoch) : undefined}
-						onCopy={copy}
-					/>
-				))}
+				{MICRO_TOOLS.map((tool) =>
+					// A tool that brings its own panel draws itself in both views; the
+					// rest go through the row/card pair.
+					tool.Panel ? (
+						<tool.Panel key={tool.key} tool={tool} view={view} onCopy={copy} />
+					) : (
+						<Item
+							key={tool.key}
+							tool={tool}
+							// The live clock is driven by this component's interval, so its
+							// value is passed down instead of being held per item.
+							liveValue={tool.live ? String(epoch) : undefined}
+							onCopy={copy}
+						/>
+					),
+				)}
 			</div>
 		</Card>
 	);
@@ -884,6 +902,170 @@ function MicroToolCard({ tool, liveValue, onCopy }) {
 						<Icons.refresh className="w-3.5 h-3.5" />
 					</IconBtn>
 				)}
+			</div>
+		</section>
+	);
+}
+
+/* ---------------------------------------------------- password generator -- */
+
+/**
+ * The strength bar.
+ *
+ * The gradient has to be read against the *track*, not against the filled
+ * part: a red-to-green ramp squeezed into a 10% fill would paint a weak
+ * password green at its right edge. So the fill is a window of `percent`
+ * width and the gradient inside it is widened back out to the full track
+ * (`100 / percent`), which pins every colour to a fixed position on the
+ * track — 20% is always the same red whatever the score is.
+ *
+ * Forced `dir="ltr"`: the page is RTL, but a strength meter that empties
+ * towards the weak end is what the gradient's direction means, and every
+ * other meter the user has seen fills to the right.
+ */
+const StrengthBar = ({ percent, label }) => (
+	<div
+		dir="ltr"
+		className="relative h-2 rounded-full bg-elevated overflow-hidden"
+		role="progressbar"
+		aria-valuenow={percent}
+		aria-valuemin={0}
+		aria-valuemax={100}
+		aria-valuetext={`${percent}٪ — ${label}`}
+	>
+		<div
+			className="absolute inset-y-0 left-0 overflow-hidden rounded-full transition-[width] duration-300 ease-out"
+			style={{ width: `${percent}%` }}
+		>
+			<div
+				className="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-500"
+				style={{ width: percent > 0 ? `${(100 / percent) * 100}%` : "100%" }}
+			/>
+		</div>
+	</div>
+);
+
+const OPTION_KEYS = CHARSETS.map((set) => set.key);
+
+function PasswordGenerator({ tool, view, onCopy }) {
+	const { state } = useStore();
+	const fa = state.settings.faDigits;
+	const [options, setOptions] = useState(DEFAULT_OPTIONS);
+	const [value, setValue] = useState(() => generatePassword(DEFAULT_OPTIONS));
+
+	// Re-rolled on every change of the options, so the shown password always
+	// matches the switches rather than lagging one click behind them.
+	const apply = (patch) => {
+		const next = { ...options, ...patch };
+		// The last character set cannot be switched off — there would be
+		// nothing left to draw from, and the generator would silently fall
+		// back to lowercase while the switches claimed otherwise.
+		if (!OPTION_KEYS.some((key) => next[key])) return;
+		setOptions(next);
+		setValue(generatePassword(next));
+	};
+
+	const score = scorePassword(value, poolSize(options));
+	const { tint, icon: Icon } = tool;
+
+	return (
+		<section
+			className={`relative flex flex-col overflow-hidden rounded-2xl border p-4 gap-3 ${tint.shell} ${
+				view === "grid" ? "sm:col-span-2 xl:col-span-3" : ""
+			}`}
+		>
+			<div
+				aria-hidden="true"
+				className={`pointer-events-none absolute -top-16 start-[-3rem] h-40 w-40 rounded-full blur-2xl ${tint.glow}`}
+			/>
+			<div
+				className={`absolute top-0 end-0 flex items-center rounded-bl-2xl rounded-br-2xl px-2.5 py-1.5 ${tint.badge}`}
+			>
+				<Icon className="w-4 h-4" />
+			</div>
+
+			<h4 className="relative text-[12px] font-bold text-fg flex items-center gap-2 pe-12">
+				<span className={`w-2 h-2 rounded-full shrink-0 ${tint.dot}`} />
+				{tool.label}
+			</h4>
+
+			<div className="relative flex items-center gap-1.5">
+				<output
+					dir="ltr"
+					aria-label="رمز عبور تولیدشده"
+					className="flex-1 min-w-0 block text-sm font-mono font-semibold text-fgBody select-all truncate bg-canvas border border-borderDark rounded-xl px-3 py-2"
+				>
+					{value}
+				</output>
+				<IconBtn
+					onClick={() => setValue(generatePassword(options))}
+					title="تولید مجدد"
+				>
+					<Icons.refresh className="w-3.5 h-3.5" />
+				</IconBtn>
+				<SmallBtn onClick={() => onCopy(value, tool.copyLabel)}>کپی</SmallBtn>
+			</div>
+
+			{/* The meter, directly under the value it scores. */}
+			<div className="relative space-y-1.5">
+				<StrengthBar percent={score.percent} label={score.label} />
+				<div className="flex items-center justify-between gap-2 text-[11px]">
+					<span className={`font-bold ${score.tone}`}>
+						{score.label} • {num(score.percent, fa)}٪
+					</span>
+					<span className="text-fgSubtle" dir="rtl">
+						{num(score.bits, fa)} بیت آنتروپی • شکستن: {crackTime(score.bits)}
+					</span>
+				</div>
+			</div>
+
+			<div className="relative flex flex-col sm:flex-row sm:items-center gap-3">
+				<label className="flex items-center gap-2 flex-1 min-w-0">
+					<span className="text-[11px] text-fgMuted shrink-0">طول</span>
+					<input
+						type="range"
+						min={MIN_LENGTH}
+						max={MAX_LENGTH}
+						value={options.length}
+						onChange={(e) => apply({ length: Number(e.target.value) })}
+						className="flex-1 accent-emerald-500 h-1.5 cursor-pointer"
+					/>
+					<span className="text-xs font-bold text-brand w-8 text-center shrink-0">
+						{num(options.length, fa)}
+					</span>
+				</label>
+
+				<div className="flex flex-wrap items-center gap-1.5">
+					{CHARSETS.map((set) => (
+						<button
+							key={set.key}
+							type="button"
+							onClick={() => apply({ [set.key]: !options[set.key] })}
+							aria-pressed={Boolean(options[set.key])}
+							title={set.label}
+							className={`px-2.5 py-1 rounded-lg text-[11px] font-mono border transition ${
+								options[set.key]
+									? "bg-emerald-500/15 text-brand border-emerald-500/40"
+									: "bg-canvas text-fgSubtle border-borderDark hover:text-fgBody"
+							}`}
+						>
+							{set.sample}
+						</button>
+					))}
+					<button
+						type="button"
+						onClick={() => apply({ avoidAmbiguous: !options.avoidAmbiguous })}
+						aria-pressed={options.avoidAmbiguous}
+						title="حذف نویسه‌های شبیه به هم مانند I، l، 1، O و 0"
+						className={`px-2.5 py-1 rounded-lg text-[11px] border transition ${
+							options.avoidAmbiguous
+								? "bg-emerald-500/15 text-brand border-emerald-500/40"
+								: "bg-canvas text-fgSubtle border-borderDark hover:text-fgBody"
+						}`}
+					>
+						بدون نویسه مبهم
+					</button>
+				</div>
 			</div>
 		</section>
 	);
