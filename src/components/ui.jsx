@@ -368,6 +368,13 @@ export const Icons = {
 			<path d="M12 14v7" />
 		</I>
 	),
+	pdf: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<path d="M6 3h7l5 5v13a1 1 0 01-1 1H6a1 1 0 01-1-1V4a1 1 0 011-1z" />
+			<path d="M13 3v5h5" />
+			<path d="M8.5 17.5v-4h1.2a1.2 1.2 0 010 2.4H8.5M13.5 17.5v-4h.8a1.3 1.3 0 011.3 1.3v1.4a1.3 1.3 0 01-1.3 1.3h-.8" />
+		</I>
+	),
 	crop: (p) => (
 		<I strokeWidth={1.8} {...p}>
 			<path d="M6 2v14a2 2 0 002 2h14M2 6h14a2 2 0 012 2v14" />

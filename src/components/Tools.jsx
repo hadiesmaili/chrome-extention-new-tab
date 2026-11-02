@@ -50,6 +50,9 @@ const ImageToolkit = lazy(() => import("./ImageToolkit"));
    are only needed once «استودیوی رنگ» is opened. */
 const ColorStudio = lazy(() => import("./ColorStudio"));
 
+/* And again for the PDF writer, which pulls in the canvas pipeline too. */
+const ImageToPdf = lazy(() => import("./ImageToPdf"));
+
 /* The clipboard history opens its own IndexedDB and decodes thumbnails, so it
    too waits until «کلیپ‌بورد» is picked. */
 const ClipboardManager = lazy(() => import("./ClipboardManager"));
@@ -1304,6 +1307,13 @@ const SECTIONS = [
 		hint: "تاریخچه متن و تصویر با سنجاق، جست‌وجو و کپی دوباره",
 		icon: Icons.clipboard,
 		Panel: ClipboardManager,
+	},
+	{
+		id: "pdf",
+		label: "تصویر به PDF",
+		hint: "چند تصویر را به یک PDF یا به PDF جداگانه تبدیل کنید",
+		icon: Icons.pdf,
+		Panel: ImageToPdf,
 	},
 	{
 		id: "color",
