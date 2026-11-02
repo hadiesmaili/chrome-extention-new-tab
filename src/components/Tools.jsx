@@ -758,18 +758,8 @@ const MICRO_TOOLS = [
 	},
 ];
 
-const VIEWS = [
-	{ key: "list", label: "لیستی", icon: Icons.listBullet },
-	{ key: "grid", label: "جدولی", icon: Icons.grid },
-];
-
 function MicroTools() {
 	const toast = useToast();
-	const [view, setView] = useStickyState(
-		"tools:micro-view",
-		"list",
-		VIEWS.map((v) => v.key),
-	);
 	const [epoch, setEpoch] = useState(() => Math.floor(Date.now() / 1000));
 
 	useEffect(() => {
@@ -782,33 +772,22 @@ function MicroTools() {
 		toast(`${label} کپی شد`);
 	};
 
-	const Item = view === "grid" ? MicroToolCard : MicroToolRow;
-
 	return (
 		<Card className="p-5 sm:p-6 space-y-3">
-			<CardHead
-				title="ابزارهای تک‌کلیکی"
-				aside={
-					<span className="flex items-center gap-2 shrink-0">
-						<ViewSwitch value={view} onChange={setView} />
-					</span>
-				}
-			/>
+			<CardHead title="ابزارهای تک‌کلیکی" />
 
-			<div
-				className={
-					view === "grid"
-						? "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 items-stretch"
-						: "space-y-3"
-				}
-			>
+			{/* Two cards per row from `sm` up, three from `lg`. `auto-rows-fr` gives
+			    every row the same track height and the cards stretch into it, so all
+			    five end up one height — the tallest, which is the password card with
+			    its meter and controls. */}
+			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 auto-rows-fr gap-3">
 				{MICRO_TOOLS.map((tool) =>
-					// A tool that brings its own panel draws itself in both views; the
-					// rest go through the row/card pair.
+					// A tool that brings its own panel draws itself; the rest go through
+					// the shared card.
 					tool.Panel ? (
-						<tool.Panel key={tool.key} tool={tool} view={view} onCopy={copy} />
+						<tool.Panel key={tool.key} tool={tool} onCopy={copy} />
 					) : (
-						<Item
+						<MicroToolCard
 							key={tool.key}
 							tool={tool}
 							// The live clock is driven by this component's interval, so its
@@ -823,99 +802,87 @@ function MicroTools() {
 	);
 }
 
-const ViewSwitch = ({ value, onChange }) => (
-	<span className="flex items-center gap-0.5 p-0.5 rounded-xl bg-canvas border border-borderDark">
-		{VIEWS.map((v) => (
-			<button
-				key={v.key}
-				type="button"
-				onClick={() => onChange(v.key)}
-				title={`نمایش ${v.label}`}
-				aria-pressed={value === v.key}
-				className={`p-1.5 rounded-lg transition ${
-					value === v.key
-						? "bg-emerald-500 text-white"
-						: "text-fgMuted hover:text-fgBody"
-				}`}
-			>
-				<v.icon className="w-3.5 h-3.5" />
-			</button>
-		))}
-	</span>
-);
-
-/* Both views need the same value: either the clock pushed down from the parent
-   or a locally re-rollable one. Returning the setter keeps the refresh button
-   out of the hook so each view can place it where its layout wants. */
+/* Either the clock pushed down from the parent or a locally re-rollable value.
+   Returning the setter keeps the refresh button out of the hook. */
 function useToolValue({ generate }, liveValue) {
 	const [value, setValue] = useState(() => generate?.() ?? "");
 	if (liveValue !== undefined) return [liveValue, null];
 	return [value, () => setValue(generate())];
 }
 
-function MicroToolRow({ tool, liveValue, onCopy }) {
-	const [value, reroll] = useToolValue(tool, liveValue);
-	return (
-		<Row label={tool.label} value={value} valueClass={tool.valueClass}>
-			{reroll && (
-				<IconBtn onClick={reroll} title="تولید مجدد">
-					<Icons.refresh className="w-3.5 h-3.5" />
-				</IconBtn>
-			)}
-			<SmallBtn onClick={() => onCopy(value, tool.copyLabel)}>کپی</SmallBtn>
-		</Row>
-	);
-}
-
-/* The card view mirrors the «ذخیره‌سازی» storage cards: a blurred tinted wash
-   bleeding out of the top corner, a badge in the opposite corner, and a dot
-   beside the title. */
-function MicroToolCard({ tool, liveValue, onCopy }) {
-	const [value, reroll] = useToolValue(tool, liveValue);
+/* The card shell every micro tool shares — the password panel included, so no
+   cell in the grid looks unlike its neighbours. It mirrors the «ذخیره‌سازی»
+   storage cards: a blurred tinted wash bleeding out of the top corner, a badge
+   in the opposite corner, and a dot beside the title. Kept deliberately tight
+   (`p-3.5`, 11px title) so a row of them reads as small cards. */
+const ToolShell = ({ tool, children }) => {
 	const { tint, icon: Icon } = tool;
 	return (
 		<section
-			className={`relative flex h-full flex-col overflow-hidden rounded-2xl border p-4 gap-3 ${tint.shell}`}
+			className={`relative flex h-full flex-col overflow-hidden rounded-2xl border p-3.5 gap-2.5 ${tint.shell}`}
 		>
 			<div
 				aria-hidden="true"
 				className={`pointer-events-none absolute -top-16 start-[-3rem] h-40 w-40 rounded-full blur-2xl ${tint.glow}`}
 			/>
 			<div
-				className={`absolute top-0 end-0 flex items-center rounded-bl-2xl rounded-br-2xl px-2.5 py-1.5 ${tint.badge}`}
+				className={`absolute top-0 end-0 flex items-center rounded-bl-2xl rounded-br-2xl px-2 py-1 ${tint.badge}`}
 			>
-				<Icon className="w-4 h-4" />
+				<Icon className="w-3.5 h-3.5" />
 			</div>
-			<h4 className="relative text-[12px] font-bold text-fg flex items-center gap-2 pe-12">
-				<span className={`w-2 h-2 rounded-full shrink-0 ${tint.dot}`} />
+			<h4 className="relative text-[11px] font-bold text-fg flex items-center gap-1.5 pe-9">
+				<span className={`w-1.5 h-1.5 rounded-full shrink-0 ${tint.dot}`} />
 				{tool.label}
 			</h4>
-			{/* `flex-1` pushes the buttons to the bottom so every card in the row
-			    lines its actions up, whatever the label wraps to. */}
-			<div className="relative flex-1 flex items-center">
-				<span
-					dir="ltr"
-					className={`block w-full text-xs font-semibold select-all truncate ${
-						tool.valueClass ?? "text-fgBody"
-					}`}
-				>
-					{value}
-				</span>
-			</div>
-			<div className="relative flex items-center gap-1.5">
-				<SmallBtn
-					className="flex-1 text-center"
-					onClick={() => onCopy(value, tool.copyLabel)}
-				>
-					کپی
-				</SmallBtn>
-				{reroll && (
-					<IconBtn onClick={reroll} title="تولید مجدد">
-						<Icons.refresh className="w-3.5 h-3.5" />
-					</IconBtn>
-				)}
-			</div>
+			{children}
 		</section>
+	);
+};
+
+/* The boxed value with its re-roll and copy buttons. Shared for the same
+   reason as `ToolShell`: the password card set the shape, the rest follow it.
+   `onReroll` absent means the value is not the user's to re-roll. */
+const ToolValueRow = ({
+	value,
+	valueClass = "text-fgBody",
+	ariaLabel,
+	onReroll,
+	onCopy,
+	className = "",
+}) => (
+	<div className={`relative flex items-center gap-1.5 ${className}`}>
+		<output
+			dir="ltr"
+			aria-label={ariaLabel}
+			className={`flex-1 min-w-0 block code-font text-xs font-semibold select-all truncate bg-canvas border border-borderDark rounded-xl px-2.5 py-1.5 ${valueClass}`}
+		>
+			{value}
+		</output>
+		{onReroll && (
+			<IconBtn onClick={onReroll} title="تولید مجدد">
+				<Icons.refresh className="w-3.5 h-3.5" />
+			</IconBtn>
+		)}
+		<SmallBtn onClick={onCopy}>کپی</SmallBtn>
+	</div>
+);
+
+function MicroToolCard({ tool, liveValue, onCopy }) {
+	const [value, reroll] = useToolValue(tool, liveValue);
+	return (
+		<ToolShell tool={tool}>
+			{/* `flex-1` on the only row below the title: the cards share one height,
+			    so a card with no controls centres its value in the space instead of
+			    leaving it all at the bottom. */}
+			<ToolValueRow
+				className="flex-1"
+				value={value}
+				valueClass={tool.valueClass}
+				ariaLabel={tool.label}
+				onReroll={reroll}
+				onCopy={() => onCopy(value, tool.copyLabel)}
+			/>
+		</ToolShell>
 	);
 }
 
@@ -959,7 +926,7 @@ const StrengthBar = ({ percent, label }) => (
 
 const OPTION_KEYS = CHARSETS.map((set) => set.key);
 
-function PasswordGenerator({ tool, view, onCopy }) {
+function PasswordGenerator({ tool, onCopy }) {
 	const { state } = useStore();
 	const fa = state.settings.faDigits;
 	const [options, setOptions] = useState(DEFAULT_OPTIONS);
@@ -978,125 +945,80 @@ function PasswordGenerator({ tool, view, onCopy }) {
 	};
 
 	const score = scorePassword(value, poolSize(options));
-	const { tint, icon: Icon } = tool;
 
+	/* One grid cell wide, like every other micro tool: the controls stack
+	   instead of sitting beside the meter, and the chips wrap under them. */
 	return (
-		<section
-			className={`relative flex flex-col overflow-hidden rounded-2xl border p-4 gap-3 ${tint.shell} ${
-				view === "grid" ? "sm:col-span-2 xl:col-span-3" : ""
-			}`}
-		>
-			<div
-				aria-hidden="true"
-				className={`pointer-events-none absolute -top-16 start-[-3rem] h-40 w-40 rounded-full blur-2xl ${tint.glow}`}
+		<ToolShell tool={tool}>
+			<ToolValueRow
+				value={value}
+				ariaLabel="رمز عبور تولیدشده"
+				onReroll={() => setValue(generatePassword(options))}
+				onCopy={() => onCopy(value, tool.copyLabel)}
 			/>
-			<div
-				className={`absolute top-0 end-0 flex items-center rounded-bl-2xl rounded-br-2xl px-2.5 py-1.5 ${tint.badge}`}
-			>
-				<Icon className="w-4 h-4" />
-			</div>
-
-			<h4 className="relative text-[12px] font-bold text-fg flex items-center gap-2 pe-12">
-				<span className={`w-2 h-2 rounded-full shrink-0 ${tint.dot}`} />
-				{tool.label}
-			</h4>
-
-			<div className="relative flex items-center gap-1.5">
-				<output
-					dir="ltr"
-					aria-label="رمز عبور تولیدشده"
-					className="flex-1 min-w-0 block text-sm font-mono font-semibold text-fgBody select-all truncate bg-canvas border border-borderDark rounded-xl px-3 py-2"
-				>
-					{value}
-				</output>
-				<IconBtn
-					onClick={() => setValue(generatePassword(options))}
-					title="تولید مجدد"
-				>
-					<Icons.refresh className="w-3.5 h-3.5" />
-				</IconBtn>
-				<SmallBtn onClick={() => onCopy(value, tool.copyLabel)}>کپی</SmallBtn>
-			</div>
 
 			{/* The meter, directly under the value it scores. */}
-			<div className="relative space-y-1.5">
+			<div className="relative space-y-1">
 				<StrengthBar percent={score.percent} label={score.label} />
-				<div className="flex items-center justify-between gap-2 text-[11px]">
+				<div className="flex items-center justify-between gap-2 text-[10px]">
 					<span className={`font-bold ${score.tone}`}>
 						{score.label} • {num(score.percent, fa)}٪
 					</span>
-					<span className="text-fgSubtle" dir="rtl">
-						{num(score.bits, fa)} بیت آنتروپی • شکستن: {crackTime(score.bits)}
+					<span className="text-fgSubtle truncate" dir="rtl">
+						{num(score.bits, fa)} بیت • شکستن: {crackTime(score.bits)}
 					</span>
 				</div>
 			</div>
 
-			<div className="relative flex flex-col sm:flex-row sm:items-center gap-3">
-				<label className="flex items-center gap-2 flex-1 min-w-0">
-					<span className="text-[11px] text-fgMuted shrink-0">طول</span>
-					<input
-						type="range"
-						min={MIN_LENGTH}
-						max={MAX_LENGTH}
-						value={options.length}
-						onChange={(e) => apply({ length: Number(e.target.value) })}
-						className="flex-1 accent-emerald-500 h-1.5 cursor-pointer"
-					/>
-					<span className="text-xs font-bold text-brand w-8 text-center shrink-0">
-						{num(options.length, fa)}
-					</span>
-				</label>
+			<label className="relative flex items-center gap-2 min-w-0">
+				<span className="text-[10px] text-fgMuted shrink-0">طول</span>
+				<input
+					type="range"
+					min={MIN_LENGTH}
+					max={MAX_LENGTH}
+					value={options.length}
+					onChange={(e) => apply({ length: Number(e.target.value) })}
+					className="flex-1 accent-emerald-500 h-1.5 cursor-pointer"
+				/>
+				<span className="text-[11px] font-bold text-brand w-6 text-center shrink-0">
+					{num(options.length, fa)}
+				</span>
+			</label>
 
-				<div className="flex flex-wrap items-center gap-1.5">
-					{CHARSETS.map((set) => (
-						<button
-							key={set.key}
-							type="button"
-							onClick={() => apply({ [set.key]: !options[set.key] })}
-							aria-pressed={Boolean(options[set.key])}
-							title={set.label}
-							className={`px-2.5 py-1 rounded-lg text-[11px] font-mono border transition ${
-								options[set.key]
-									? "bg-emerald-500/15 text-brand border-emerald-500/40"
-									: "bg-canvas text-fgSubtle border-borderDark hover:text-fgBody"
-							}`}
-						>
-							{set.sample}
-						</button>
-					))}
+			<div className="relative flex flex-wrap items-center gap-1">
+				{CHARSETS.map((set) => (
 					<button
+						key={set.key}
 						type="button"
-						onClick={() => apply({ avoidAmbiguous: !options.avoidAmbiguous })}
-						aria-pressed={options.avoidAmbiguous}
-						title="حذف نویسه‌های شبیه به هم مانند I، l، 1، O و 0"
-						className={`px-2.5 py-1 rounded-lg text-[11px] border transition ${
-							options.avoidAmbiguous
+						onClick={() => apply({ [set.key]: !options[set.key] })}
+						aria-pressed={Boolean(options[set.key])}
+						title={set.label}
+						className={`px-2 py-0.5 rounded-lg text-[10px] font-mono border transition ${
+							options[set.key]
 								? "bg-emerald-500/15 text-brand border-emerald-500/40"
 								: "bg-canvas text-fgSubtle border-borderDark hover:text-fgBody"
 						}`}
 					>
-						بدون نویسه مبهم
+						{set.sample}
 					</button>
-				</div>
+				))}
+				<button
+					type="button"
+					onClick={() => apply({ avoidAmbiguous: !options.avoidAmbiguous })}
+					aria-pressed={options.avoidAmbiguous}
+					title="حذف نویسه‌های شبیه به هم مانند I، l، 1، O و 0"
+					className={`px-2 py-0.5 rounded-lg text-[10px] border transition ${
+						options.avoidAmbiguous
+							? "bg-emerald-500/15 text-brand border-emerald-500/40"
+							: "bg-canvas text-fgSubtle border-borderDark hover:text-fgBody"
+					}`}
+				>
+					بدون نویسه مبهم
+				</button>
 			</div>
-		</section>
+		</ToolShell>
 	);
 }
-
-const Row = ({ label, value, valueClass = "text-fgBody", children }) => (
-	<div className="bg-canvas p-3 rounded-2xl border border-borderDark flex items-center justify-between gap-2">
-		<div className="min-w-0">
-			<span className="block text-[11px] text-fgMuted">{label}</span>
-			<span
-				dir="ltr"
-				className={`block  text-xs font-semibold select-all truncate ${valueClass}`}
-			>
-				{value}
-			</span>
-		</div>
-		<div className="flex items-center gap-1.5 shrink-0">{children}</div>
-	</div>
-);
 
 const IconBtn = ({ children, ...rest }) => (
 	<button
