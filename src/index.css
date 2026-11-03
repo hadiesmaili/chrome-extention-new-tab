@@ -269,9 +269,199 @@
 	--a-insight: 167 139 250;
 	--a-insight-soft: 139 92 246;
 
+	--a-primary: 49 220 126;
+	--a-primary-hover: 92 232 154;
+	--a-on-primary: 4 35 19;
+	--a-secondary: 39 49 44; /* #27312c */
+	--a-secondary-hover: 49 61 55; /* #313d37 */
+	--a-on-secondary: 198 232 210; /* #c6e8d2 — 10.2:1 */
+
 	--shadow-bento:
 		0 24px 48px -16px rgba(0, 0, 0, 0.55),
 		inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+}
+
+/* ---------------------------------------------- Material 3 Expressive set --
+   Four pastel light themes built on M3's tonal structure rather than on a flat
+   grey ramp: each one picks a source hue and tints every neutral with it, so
+   the page, the cards and the dividers are all the same colour at different
+   tones. The surface steps map onto M3's containers —
+
+     --c-canvas    surface            (tone ~96, the page)
+     --c-surface   surface-container-lowest (tone ~99, the card)
+     --c-elevated  surface-container-high   (tone ~90, a raised panel)
+     --c-border    outline-variant          (tone ~84)
+
+   — which is why the gap between canvas and card is small here and the card is
+   separated mostly by its outline and a soft, hue-tinted shadow. That shadow is
+   M3's elevation: a wide, low-opacity drop in the theme's own hue, not the
+   near-black one the dark themes use, which reads as grime on a pale canvas.
+
+   What is NOT borrowed from M3 is shape and motion: radii, type scale and
+   easing are the app's own and shared by every theme, so these four change
+   colour only.
+
+   The text ramp is compressed the same way «obsidian-light» compresses its
+   own: a true M3 `on-surface-variant` is too light to clear AA at the 9–11px
+   sizes this UI uses, so the two quietest tiers are darkened until the worst
+   case — hint text on `--c-elevated`, the lightest thing they ever sit on —
+   clears 4.5:1. Accent text is tone ~40 for the same reason, and each is
+   checked on the canvas, on the card and on its own `bg-<accent>-500/10` chip,
+   since those tints are hard-coded Tailwind values shared by every theme. */
+
+/* Clay — warm brown, M3 source hue ~50. */
+:root[data-theme="m3-clay"] {
+	--c-canvas: 248 239 231; /* #f8efe7 */
+	--c-surface: 255 251 247; /* #fffbf7 */
+	--c-card: 255 251 247;
+	--c-elevated: 239 225 212; /* #efe1d4 */
+	--c-border: 226 209 192; /* #e2d1c0 */
+
+	--c-fg: 34 26 19; /* #221a13 — 15.1:1 */
+	--c-fg-body: 75 59 46; /* #4b3b2e —  9.4:1 */
+	--c-fg-muted: 109 89 73; /* #6d5949 —  5.2:1 on elevated */
+	--c-fg-subtle: 117 98 80; /* #756250 —  4.5:1 on elevated */
+
+	--a-brand: 47 107 79; /* #2f6b4f —  5.1:1 on its chip */
+	--a-brand-soft: 36 82 57; /* #245239 */
+	--a-warn: 138 91 16; /* #8a5b10 —  4.8:1 */
+	--a-warn-soft: 111 71 8; /* #6f4708 */
+	--a-danger: 179 38 30; /* #b3261e — M3 error */
+	--a-danger-soft: 140 29 24; /* #8c1d18 */
+	--a-info: 15 107 122; /* #0f6b7a */
+	--a-info-soft: 11 82 96; /* #0b5260 */
+	--a-blue: 42 92 168; /* #2a5ca8 */
+	--a-blue-soft: 31 72 134; /* #1f4886 */
+	--a-insight: 106 75 168; /* #6a4ba8 */
+	--a-insight-soft: 84 58 134; /* #543a86 */
+
+	/* Primary is the source hue at tone 40 and secondary the same hue at ~90 —
+	   M3's own pairing, so the filled and the tonal button are two tones of one
+	   colour rather than two unrelated ones. */
+	--a-primary: 138 91 16; /* #8a5b10 — 5.9:1 under white */
+	--a-primary-hover: 111 71 8; /* #6f4708 */
+	--a-on-primary: 255 255 255;
+	--a-secondary: 239 224 203; /* #efe0cb */
+	--a-secondary-hover: 231 211 184; /* #e7d3b8 */
+	--a-on-secondary: 75 59 46; /* #4b3b2e — 8.2:1 */
+
+	--shadow-bento:
+		0 16px 32px -16px rgba(94, 66, 41, 0.28),
+		inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Sage — muted green, M3 source hue ~140. */
+:root[data-theme="m3-sage"] {
+	--c-canvas: 238 245 238; /* #eef5ee */
+	--c-surface: 251 253 250; /* #fbfdfa */
+	--c-card: 251 253 250;
+	--c-elevated: 223 235 223; /* #dfebdf */
+	--c-border: 207 222 207; /* #cfdecf */
+
+	--c-fg: 22 32 26; /* #16201a — 15.1:1 */
+	--c-fg-body: 58 74 62; /* #3a4a3e —  8.5:1 */
+	--c-fg-muted: 86 99 88; /* #566358 —  5.1:1 on elevated */
+	--c-fg-subtle: 94 107 96; /* #5e6b60 —  4.6:1 on elevated */
+
+	--a-brand: 36 107 76; /* #246b4c */
+	--a-brand-soft: 27 83 57; /* #1b5339 */
+	--a-warn: 128 89 15; /* #80590f */
+	--a-warn-soft: 104 70 7; /* #684607 */
+	--a-danger: 179 38 30; /* #b3261e */
+	--a-danger-soft: 140 29 24; /* #8c1d18 */
+	--a-info: 13 106 120; /* #0d6a78 */
+	--a-info-soft: 10 81 93; /* #0a515d */
+	--a-blue: 39 88 159; /* #27589f */
+	--a-blue-soft: 29 67 128; /* #1d4380 */
+	--a-insight: 100 72 159; /* #64489f */
+	--a-insight-soft: 79 56 128; /* #4f3880 */
+
+	--a-primary: 36 107 76; /* #246b4c — 6.4:1 under white */
+	--a-primary-hover: 27 83 57; /* #1b5339 */
+	--a-on-primary: 255 255 255;
+	--a-secondary: 215 232 218; /* #d7e8da */
+	--a-secondary-hover: 199 220 203; /* #c7dccb */
+	--a-on-secondary: 31 58 43; /* #1f3a2b — 9.7:1 */
+
+	--shadow-bento:
+		0 16px 32px -16px rgba(44, 74, 52, 0.26),
+		inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Mist — pale blue, M3 source hue ~230. */
+:root[data-theme="m3-mist"] {
+	--c-canvas: 236 242 250; /* #ecf2fa */
+	--c-surface: 250 252 255; /* #fafcff */
+	--c-card: 250 252 255;
+	--c-elevated: 220 231 245; /* #dce7f5 */
+	--c-border: 203 217 235; /* #cbd9eb */
+
+	--c-fg: 18 26 36; /* #121a24 — 15.6:1 */
+	--c-fg-body: 55 66 80; /* #374250 —  9.1:1 */
+	--c-fg-muted: 83 96 110; /* #53606e —  5.1:1 on elevated */
+	--c-fg-subtle: 90 103 117; /* #5a6775 —  4.6:1 on elevated */
+
+	--a-brand: 31 107 80; /* #1f6b50 */
+	--a-brand-soft: 23 82 60; /* #17523c */
+	--a-warn: 126 88 15; /* #7e580f */
+	--a-warn-soft: 102 70 7; /* #664607 */
+	--a-danger: 179 38 30; /* #b3261e */
+	--a-danger-soft: 140 29 24; /* #8c1d18 */
+	--a-info: 12 104 120; /* #0c6878 */
+	--a-info-soft: 9 80 93; /* #09505d */
+	--a-blue: 36 90 165; /* #245aa5 */
+	--a-blue-soft: 27 69 132; /* #1b4584 */
+	--a-insight: 98 70 159; /* #62469f */
+	--a-insight-soft: 77 55 128; /* #4d3780 */
+
+	--a-primary: 36 90 165; /* #245aa5 — 6.8:1 under white */
+	--a-primary-hover: 27 69 132; /* #1b4584 */
+	--a-on-primary: 255 255 255;
+	--a-secondary: 215 228 245; /* #d7e4f5 */
+	--a-secondary-hover: 197 215 238; /* #c5d7ee */
+	--a-on-secondary: 26 50 82; /* #1a3252 — 10.1:1 */
+
+	--shadow-bento:
+		0 16px 32px -16px rgba(36, 56, 86, 0.26),
+		inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Cream — warm yellow neutral, M3 source hue ~80. */
+:root[data-theme="m3-cream"] {
+	--c-canvas: 251 246 233; /* #fbf6e9 */
+	--c-surface: 255 253 246; /* #fffdf6 */
+	--c-card: 255 253 246;
+	--c-elevated: 242 234 213; /* #f2ead5 */
+	--c-border: 230 220 194; /* #e6dcc2 */
+
+	--c-fg: 31 28 18; /* #1f1c12 — 15.8:1 */
+	--c-fg-body: 71 66 49; /* #474231 —  9.3:1 */
+	--c-fg-muted: 106 99 73; /* #6a6349 —  5.0:1 on elevated */
+	--c-fg-subtle: 113 105 79; /* #71694f —  4.6:1 on elevated */
+
+	--a-brand: 44 106 74; /* #2c6a4a */
+	--a-brand-soft: 33 82 55; /* #215237 */
+	--a-warn: 134 89 14; /* #86590e */
+	--a-warn-soft: 108 71 7; /* #6c4707 */
+	--a-danger: 179 38 30; /* #b3261e */
+	--a-danger-soft: 140 29 24; /* #8c1d18 */
+	--a-info: 14 106 120; /* #0e6a78 */
+	--a-info-soft: 10 81 93; /* #0a515d */
+	--a-blue: 42 90 162; /* #2a5aa2 */
+	--a-blue-soft: 31 69 129; /* #1f4581 */
+	--a-insight: 104 74 159; /* #684a9f */
+	--a-insight-soft: 82 57 128; /* #523980 */
+
+	--a-primary: 134 89 14; /* #86590e — 6.1:1 under white */
+	--a-primary-hover: 108 71 7; /* #6c4707 */
+	--a-on-primary: 255 255 255;
+	--a-secondary: 240 230 205; /* #f0e6cd */
+	--a-secondary-hover: 230 217 185; /* #e6d9b9 */
+	--a-on-secondary: 74 64 39; /* #4a4027 — 8.2:1 */
+
+	--shadow-bento:
+		0 16px 32px -16px rgba(97, 83, 40, 0.26),
+		inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
 }
 
 /* Drives the browser's own rendering: <select> popups, checkbox chrome and the
@@ -280,7 +470,11 @@
 	color-scheme: dark;
 }
 :root[data-theme="obsidian-light"],
-:root[data-theme="sandstone"] {
+:root[data-theme="sandstone"],
+:root[data-theme="m3-clay"],
+:root[data-theme="m3-sage"],
+:root[data-theme="m3-mist"],
+:root[data-theme="m3-cream"] {
 	color-scheme: light;
 }
 
