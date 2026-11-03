@@ -420,6 +420,49 @@ input[type="range"] {
 	}
 }
 
+/* The Pomodoro dock. The timer's own column sits above the bottom-left corner,
+   so the pill drops in from above and scales up out of nothing: the eye reads
+   the card as having flown into the corner rather than as having been swapped
+   for a different widget. The panel it expands into grows from its own bottom
+   edge, which is where the pill is. */
+.dock-in {
+	animation: dockIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dock-pop {
+	animation: dockPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+	transform-origin: bottom left;
+}
+
+@keyframes dockIn {
+	from {
+		opacity: 0;
+		transform: translateY(-2.5rem) scale(0.8);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes dockPop {
+	from {
+		opacity: 0;
+		transform: translateY(0.75rem) scale(0.94);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dock-in,
+	.dock-pop {
+		animation-duration: 0.01s;
+	}
+}
+
 /* The lock screen slides in from the bottom edge and leaves the same way, so
    locking and unlocking read as one gesture reversed rather than two separate
    effects. Both halves share a duration and an easing curve; the exit curve is

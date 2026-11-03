@@ -38,6 +38,12 @@ export const defaultState = () => ({
 		// Which tab the next new tab opens on; written on every tab click.
 		activeTab: "dashboard",
 		focusTaskId: null,
+		// «تمرکز»: which layout the task card opens in — the linear list or the
+		// kanban board — and whether the Pomodoro card is collapsed into the
+		// corner dock. The board always docks it; this flag is what the linear
+		// view's collapse button writes.
+		tasksView: "list",
+		pomodoroDocked: false,
 		// «سررسید»: the unit amounts are labelled with, the view the tab reopens
 		// on, and the alert offset a new plan starts with. Amounts themselves are
 		// stored as plain numbers, so changing this only relabels them.

@@ -17,15 +17,20 @@ import {
 	emptySubtask,
 	emptyTask,
 	filterTasks,
+	groupByStage,
+	isView,
 	joinDueAt,
 	SORTS,
+	STAGES,
 	STATUS_FILTERS,
 	sortTasks,
 	subtaskStats,
+	taskStage,
 	timeInputValue,
 	toCsvExport,
 	toJsonExport,
 	toMarkdownExport,
+	VIEWS,
 } from "../lib/tasks";
 import { useStore } from "../store";
 import { useTasks } from "../tasks";
@@ -125,6 +130,84 @@ const ColorPicker = ({ value, onChange }) => (
 	</div>
 );
 
+/* ----------------------------------------------------------------- meta -- */
+
+/**
+ * The chip strip under a task's title: priority, project, due date, labels and
+ * the two reminders. Shared by the linear row and the board card so a chip
+ * added here shows up in both views.
+ */
+function TaskMeta({ task, labelMap, priorityMap, projectMap, fa }) {
+	const bucket = dueBucket(task);
+	const priority = task.priorityId ? priorityMap.get(task.priorityId) : null;
+	const project = task.projectId ? projectMap.get(task.projectId) : null;
+	const rowLabels = task.labelIds.map((id) => labelMap.get(id)).filter(Boolean);
+
+	return (
+		<>
+			{priority && (
+				<span
+					className={`text-[10px] px-2 py-0.5 rounded-full border flex items-center gap-1 ${accent(priority.color).pill}`}
+				>
+					<span
+						className={`w-1.5 h-1.5 rounded-full ${accent(priority.color).dot}`}
+					/>
+					{priority.name}
+				</span>
+			)}
+
+			{project && (
+				<span
+					className={`text-[10px] px-2 py-0.5 rounded-full ${accent(project.color).chip}`}
+				>
+					{project.name}
+				</span>
+			)}
+
+			{task.dueAt && (
+				<span
+					className={`text-[10px] px-2 py-0.5 rounded-full border ${accent(DUE_TONE[bucket] ?? "blue").pill}`}
+					title={bucket === "overdue" ? "سررسید گذشته" : "سررسید"}
+				>
+					{dueLabelFa(task, Date.now(), fa)}
+				</span>
+			)}
+
+			{rowLabels.map((l) => (
+				<span
+					key={l.id}
+					className={`text-[10px] px-2 py-0.5 rounded-full ${accent(l.color).chip}`}
+				>
+					{l.name}
+				</span>
+			))}
+
+			{task.recurrence && (
+				<span className="text-[10px] px-2 py-0.5 rounded-full bg-surface border border-borderDark text-fgMuted">
+					تکرارشونده
+				</span>
+			)}
+
+			{task.reminderAt && (
+				<span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-warnSoft">
+					یادآوری
+				</span>
+			)}
+
+			{task.focusSessions > 0 && (
+				<span
+					className="text-[10px] text-fgMuted flex items-center gap-1"
+					title="جلسه‌های تمرکز"
+				>
+					<Icons.timer className="w-3 h-3" />
+					{num(task.focusSessions, fa)} جلسه · {num(task.focusMinutes, fa)}{" "}
+					دقیقه
+				</span>
+			)}
+		</>
+	);
+}
+
 /* ------------------------------------------------------------------ row -- */
 
 function TaskRow({
@@ -145,10 +228,6 @@ function TaskRow({
 
 	const done = task.status === "done";
 	const stats = subtaskStats(task);
-	const bucket = dueBucket(task);
-	const priority = task.priorityId ? priorityMap.get(task.priorityId) : null;
-	const project = task.projectId ? projectMap.get(task.projectId) : null;
-	const rowLabels = task.labelIds.map((id) => labelMap.get(id)).filter(Boolean);
 	const expandable = stats.total > 0 || Boolean(task.notes.trim());
 
 	return (
@@ -222,65 +301,13 @@ function TaskRow({
 					</div>
 
 					<div className="flex items-center flex-wrap gap-1.5">
-						{priority && (
-							<span
-								className={`text-[10px] px-2 py-0.5 rounded-full border flex items-center gap-1 ${accent(priority.color).pill}`}
-							>
-								<span
-									className={`w-1.5 h-1.5 rounded-full ${accent(priority.color).dot}`}
-								/>
-								{priority.name}
-							</span>
-						)}
-
-						{project && (
-							<span
-								className={`text-[10px] px-2 py-0.5 rounded-full ${accent(project.color).chip}`}
-							>
-								{project.name}
-							</span>
-						)}
-
-						{task.dueAt && (
-							<span
-								className={`text-[10px] px-2 py-0.5 rounded-full border ${accent(DUE_TONE[bucket] ?? "blue").pill}`}
-								title={bucket === "overdue" ? "سررسید گذشته" : "سررسید"}
-							>
-								{dueLabelFa(task, Date.now(), fa)}
-							</span>
-						)}
-
-						{rowLabels.map((l) => (
-							<span
-								key={l.id}
-								className={`text-[10px] px-2 py-0.5 rounded-full ${accent(l.color).chip}`}
-							>
-								{l.name}
-							</span>
-						))}
-
-						{task.recurrence && (
-							<span className="text-[10px] px-2 py-0.5 rounded-full bg-surface border border-borderDark text-fgMuted">
-								تکرارشونده
-							</span>
-						)}
-
-						{task.reminderAt && (
-							<span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-warnSoft">
-								یادآوری
-							</span>
-						)}
-
-						{task.focusSessions > 0 && (
-							<span
-								className="text-[10px] text-fgMuted flex items-center gap-1"
-								title="جلسه‌های تمرکز"
-							>
-								<Icons.timer className="w-3 h-3" />
-								{num(task.focusSessions, fa)} جلسه ·{" "}
-								{num(task.focusMinutes, fa)} دقیقه
-							</span>
-						)}
+						<TaskMeta
+							task={task}
+							labelMap={labelMap}
+							priorityMap={priorityMap}
+							projectMap={projectMap}
+							fa={fa}
+						/>
 
 						{expandable && (
 							<button
@@ -342,6 +369,257 @@ function TaskRow({
 					)}
 				</div>
 			</div>
+		</div>
+	);
+}
+
+/* ----------------------------------------------------------------- board -- */
+
+/** The same task as `TaskRow`, laid out for a narrow kanban column. */
+function TaskBoardCard({
+	task,
+	labelMap,
+	priorityMap,
+	projectMap,
+	fa,
+	onEdit,
+	dragging,
+	onDragStart,
+	onDragEnter,
+	onDragEnd,
+}) {
+	const { toggleTask, removeTask } = useTasks();
+	const done = task.status === "done";
+	const stats = subtaskStats(task);
+
+	return (
+		// Every card on the board is draggable, in every sort mode: a drag across
+		// columns changes the task's stage rather than its position, so it is not
+		// the hand-made order the «دستی» sort owns. Reordering inside a column
+		// still is, which is why `onDragEnter` is only wired there.
+		// biome-ignore lint/a11y/noStaticElementInteractions: drag handlers on a card that already contains its own buttons
+		<div
+			draggable
+			onDragStart={onDragStart}
+			onDragEnter={onDragEnter}
+			onDragEnd={onDragEnd}
+			onDragOver={(e) => e.preventDefault()}
+			className={`rounded-2xl bg-canvas border border-borderDark hover:border-slate-500 transition group cursor-grab p-2.5 space-y-2 ${
+				dragging ? "opacity-40" : ""
+			}`}
+		>
+			<div className="flex items-start gap-2">
+				<input
+					type="checkbox"
+					checked={done}
+					onChange={() => toggleTask(task.id)}
+					aria-label={done ? "بازگشت به انجام‌نشده" : "انجام شد"}
+					className="mt-0.5 w-3.5 h-3.5 rounded text-brand bg-surface border-borderDark focus:ring-0 cursor-pointer shrink-0"
+				/>
+				<button
+					type="button"
+					onClick={() => onEdit(task)}
+					className="text-right min-w-0 flex-1"
+					title="ویرایش تسک"
+				>
+					<span
+						className={`block text-[11px] leading-relaxed break-words ${
+							done ? "text-fgSubtle line-through" : "text-fgBody"
+						}`}
+					>
+						{task.title}
+					</span>
+				</button>
+				<button
+					type="button"
+					onClick={() => removeTask(task.id)}
+					className="text-fgSubtle hover:text-danger transition p-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+					title="حذف"
+				>
+					<Icons.trash className="w-3 h-3" />
+				</button>
+			</div>
+
+			<div className="flex items-center flex-wrap gap-1">
+				<TaskMeta
+					task={task}
+					labelMap={labelMap}
+					priorityMap={priorityMap}
+					projectMap={projectMap}
+					fa={fa}
+				/>
+			</div>
+
+			{stats.total > 0 && (
+				<div className="flex items-center gap-1.5">
+					<div className="flex-1 bg-surface rounded-full h-1 overflow-hidden">
+						<div
+							className="bg-emerald-400/70 h-1 rounded-full transition-all duration-300"
+							style={{ width: `${stats.pct}%` }}
+						/>
+					</div>
+					<span className="text-[10px] text-fgSubtle shrink-0">
+						{num(stats.done, fa)}/{num(stats.total, fa)}
+					</span>
+				</div>
+			)}
+		</div>
+	);
+}
+
+/**
+ * Three columns over the same filtered list the linear view shows. A drop sets
+ * the task's stage — and «انجام‌شده» is `status`, so dropping there is exactly
+ * what the checkbox does, recurrence included.
+ */
+function KanbanBoard({
+	tasks,
+	labelMap,
+	priorityMap,
+	projectMap,
+	fa,
+	manual,
+	onEdit,
+	onQuickAdd,
+}) {
+	const { setTaskStage, reorderTasks } = useTasks();
+	const dragId = useRef(null);
+	const [draggingId, setDraggingId] = useState(null);
+	const [overStage, setOverStage] = useState(null);
+	const [adding, setAdding] = useState(null);
+	const [draft, setDraft] = useState("");
+
+	const columns = useMemo(() => groupByStage(tasks), [tasks]);
+
+	const drop = async (stage) => {
+		const id = dragId.current;
+		setOverStage(null);
+		if (!id) return;
+		await setTaskStage(id, stage);
+	};
+
+	// Live reorder while the pointer passes over a sibling, the same gesture the
+	// linear list uses — but only within one column and only under «دستی».
+	const hover = (task) => {
+		const from = dragId.current;
+		if (!manual || !from || from === task.id) return;
+		const column = columns[taskStage(task)];
+		if (!column.some((entry) => entry.id === from)) return;
+		reorderTasks(from, task.id, column);
+	};
+
+	// Enter adds and leaves the box open for the next card, so the field is
+	// cleared before the write rather than after it: otherwise a click away
+	// during the await blurs a box that still holds the title it just saved, and
+	// the blur adds it a second time.
+	const submit = async (stage) => {
+		const title = draft.trim();
+		if (!title) return setAdding(null);
+		setDraft("");
+		await onQuickAdd(title, stage);
+	};
+
+	return (
+		// Below `lg` the page stops handing the card a height, so the columns get
+		// a floor of their own rather than collapsing onto their content.
+		<div className="grid grid-cols-1 md:grid-cols-3 gap-3 flex-1 min-h-[22rem] lg:min-h-0">
+			{STAGES.map((stage) => {
+				const column = columns[stage.key];
+				const tone = accent(stage.tone);
+				return (
+					// biome-ignore lint/a11y/noStaticElementInteractions: the drop target is the column body; the cards inside carry their own controls
+					<div
+						key={stage.key}
+						onDragOver={(e) => {
+							e.preventDefault();
+							if (overStage !== stage.key) setOverStage(stage.key);
+						}}
+						onDragLeave={(e) => {
+							// Only the column itself leaving matters; moving between the cards
+							// inside it fires `dragleave` too.
+							if (!e.currentTarget.contains(e.relatedTarget))
+								setOverStage((current) =>
+									current === stage.key ? null : current,
+								);
+						}}
+						onDrop={() => drop(stage.key)}
+						className={`flex flex-col min-h-0 rounded-2xl border transition ${
+							overStage === stage.key
+								? "border-emerald-500/60 bg-emerald-500/5"
+								: "border-borderDark/60 bg-canvas/40"
+						}`}
+					>
+						<div className="flex items-center justify-between gap-2 px-2.5 py-2 border-b border-borderDark/60 shrink-0">
+							<div className="flex items-center gap-1.5 min-w-0">
+								<span className={`w-2 h-2 rounded-full shrink-0 ${tone.dot}`} />
+								<span className="text-[11px] font-bold text-fgBody truncate">
+									{stage.label}
+								</span>
+								<span className="text-[10px] text-fgSubtle shrink-0">
+									{num(column.length, fa)}
+								</span>
+							</div>
+							{stage.key !== "done" && (
+								<button
+									type="button"
+									onClick={() => {
+										setDraft("");
+										setAdding(stage.key);
+									}}
+									className="text-fgSubtle hover:text-brand transition p-0.5 shrink-0"
+									title={`افزودن تسک به «${stage.label}»`}
+								>
+									<Icons.plus className="w-3.5 h-3.5" />
+								</button>
+							)}
+						</div>
+
+						<div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-2">
+							{adding === stage.key && (
+								<Input
+									autoFocus
+									value={draft}
+									onChange={(e) => setDraft(e.target.value)}
+									onBlur={() => submit(stage.key)}
+									onKeyDown={(e) => {
+										if (e.key === "Enter") submit(stage.key);
+										if (e.key === "Escape") setAdding(null);
+									}}
+									placeholder="عنوان تسک…"
+									className="text-[11px]"
+								/>
+							)}
+							{column.map((task) => (
+								<TaskBoardCard
+									key={task.id}
+									task={task}
+									labelMap={labelMap}
+									priorityMap={priorityMap}
+									projectMap={projectMap}
+									fa={fa}
+									onEdit={onEdit}
+									dragging={draggingId === task.id}
+									onDragStart={() => {
+										dragId.current = task.id;
+										setDraggingId(task.id);
+									}}
+									onDragEnter={() => hover(task)}
+									onDragEnd={() => {
+										dragId.current = null;
+										setDraggingId(null);
+										setOverStage(null);
+									}}
+								/>
+							))}
+							{column.length === 0 && adding !== stage.key && (
+								<p className="text-[10px] text-fgSubtle text-center py-6">
+									{draggingId ? "رهایش کن…" : "خالی"}
+								</p>
+							)}
+						</div>
+					</div>
+				);
+			})}
 		</div>
 	);
 }
@@ -1181,7 +1459,7 @@ function ExportModal({ open, onClose }) {
 /* ------------------------------------------------------------------ card -- */
 
 export default function TasksCard({ className = "" }) {
-	const { state } = useStore();
+	const { state, setSettings } = useStore();
 	const {
 		tasks,
 		labels,
@@ -1195,6 +1473,11 @@ export default function TasksCard({ className = "" }) {
 	} = useTasks();
 	const toast = useToast();
 	const fa = state.settings.faDigits;
+	// The view lives in settings, not in local state: «تمرکز» reads it too, to
+	// decide whether the Pomodoro card keeps its own column or docks itself.
+	const view = isView(state.settings.tasksView)
+		? state.settings.tasksView
+		: "list";
 
 	const [filters, setFilters] = useState(emptyFilters);
 	const [sort, setSort] = useState("priority");
@@ -1354,6 +1637,12 @@ export default function TasksCard({ className = "" }) {
 			</div>
 
 			<div className="flex items-center gap-2 flex-wrap shrink-0">
+				<Segmented
+					options={VIEWS}
+					value={view}
+					onChange={(tasksView) => setSettings({ tasksView })}
+					className="shrink-0"
+				/>
 				<div className="flex-1 min-w-[10rem]">
 					<Input
 						value={filters.text}
@@ -1464,33 +1753,50 @@ export default function TasksCard({ className = "" }) {
 			)}
 
 			{/* The only part of the card that grows: on desktop the page gives the
-          card a fixed height, so the list takes what is left and scrolls. */}
-			<div className="space-y-2.5 flex-1 min-h-0 max-h-[32rem] lg:max-h-none overflow-y-auto pl-1">
-				{visible.map((task) => (
-					<TaskRow
-						key={task.id}
-						task={task}
-						labelMap={labelMap}
-						priorityMap={priorityMap}
-						projectMap={projectMap}
-						fa={fa}
-						onEdit={setEditing}
-						{...dragProps(task)}
-					/>
-				))}
-				{ready && visible.length === 0 && (
-					<p className="text-xs text-fgSubtle text-center py-8">
-						{tasks.length === 0
-							? "هنوز تسکی ندارید. اولینش را پایین اضافه کنید."
-							: "هیچ تسکی با این فیلترها پیدا نشد."}
-					</p>
-				)}
-				{!ready && (
-					<p className="text-xs text-fgSubtle text-center py-8">
-						در حال خواندن از IndexedDB…
-					</p>
-				)}
-			</div>
+          card a fixed height, so the list — or the board's columns — take what
+          is left and scroll inside themselves. */}
+			{view === "board" ? (
+				<KanbanBoard
+					tasks={visible}
+					labelMap={labelMap}
+					priorityMap={priorityMap}
+					projectMap={projectMap}
+					fa={fa}
+					manual={manual}
+					onEdit={setEditing}
+					onQuickAdd={async (title, stage) => {
+						await createTask({ title, stage });
+						toast("تسک جدید اضافه شد");
+					}}
+				/>
+			) : (
+				<div className="space-y-2.5 flex-1 min-h-0 max-h-[32rem] lg:max-h-none overflow-y-auto pl-1">
+					{visible.map((task) => (
+						<TaskRow
+							key={task.id}
+							task={task}
+							labelMap={labelMap}
+							priorityMap={priorityMap}
+							projectMap={projectMap}
+							fa={fa}
+							onEdit={setEditing}
+							{...dragProps(task)}
+						/>
+					))}
+					{ready && visible.length === 0 && (
+						<p className="text-xs text-fgSubtle text-center py-8">
+							{tasks.length === 0
+								? "هنوز تسکی ندارید. اولینش را پایین اضافه کنید."
+								: "هیچ تسکی با این فیلترها پیدا نشد."}
+						</p>
+					)}
+					{!ready && (
+						<p className="text-xs text-fgSubtle text-center py-8">
+							در حال خواندن از IndexedDB…
+						</p>
+					)}
+				</div>
+			)}
 
 			<div className="flex items-center gap-2 pt-3 border-t border-borderDark/50 shrink-0">
 				<Input
