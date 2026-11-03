@@ -1260,13 +1260,13 @@ function LockScreenSettings({ settings, setSettings }) {
 								aria-pressed={on}
 								className={`relative aspect-[4/3] rounded-xl overflow-hidden border transition ${
 									on
-										? "border-brand ring-2 ring-emerald-500/40"
+										? "border-brand ring-2 ring-primary/40"
 										: "border-borderDark hover:border-slate-500"
 								}`}
 								style={{ background: preset.css }}
 							>
 								{on && (
-									<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+									<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-primary text-onPrimary flex items-center justify-center">
 										<Icons.check className="w-3 h-3" />
 									</span>
 								)}
@@ -1294,7 +1294,7 @@ function LockScreenSettings({ settings, setSettings }) {
 								aria-pressed={draft?.id === singleImage.id}
 								className={`relative aspect-[4/3] rounded-xl overflow-hidden border transition ${
 									draft?.id === singleImage.id
-										? "border-brand ring-2 ring-emerald-500/40"
+										? "border-brand ring-2 ring-primary/40"
 										: "border-borderDark hover:border-slate-500"
 								}`}
 								style={{
@@ -1302,7 +1302,7 @@ function LockScreenSettings({ settings, setSettings }) {
 								}}
 							>
 								{draft?.id === singleImage.id && (
-									<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+									<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-primary text-onPrimary flex items-center justify-center">
 										<Icons.check className="w-3 h-3" />
 									</span>
 								)}
@@ -1357,7 +1357,7 @@ function LockScreenSettings({ settings, setSettings }) {
 											aria-pressed={on}
 											className={`relative aspect-[4/3] rounded-xl overflow-hidden border transition ${
 												on
-													? "border-brand ring-2 ring-emerald-500/40"
+													? "border-brand ring-2 ring-primary/40"
 													: "border-borderDark hover:border-slate-500"
 											}`}
 											style={{
@@ -1365,7 +1365,7 @@ function LockScreenSettings({ settings, setSettings }) {
 											}}
 										>
 											{on && (
-												<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+												<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-primary text-onPrimary flex items-center justify-center">
 													<Icons.check className="w-3 h-3" />
 												</span>
 											)}
@@ -1746,8 +1746,8 @@ function WidgetsSection({ s, setSettings }) {
 							className={`relative min-w-0 cursor-grab rounded-xl text-start transition ${
 								dragging?.id === widget.id
 									? "opacity-40"
-									: "hover:ring-2 hover:ring-emerald-400/60"
-							} ${editing === widget.id ? "ring-2 ring-emerald-400 ring-offset-2 ring-offset-slate-950" : ""}`}
+									: "hover:ring-2 hover:ring-primary/60"
+							} ${editing === widget.id ? "ring-2 ring-primary ring-offset-2 ring-offset-slate-950" : ""}`}
 							style={{ ...cellStyle(widget), touchAction: "none" }}
 						>
 							{/* The widget at its real size, scaled down whole. That is what
@@ -1875,7 +1875,7 @@ function SizeMatrix({ sizes, widget, onSize }) {
 							className={`h-5 w-5 rounded-sm border transition ${
 								offered
 									? lit
-										? "border-emerald-400 bg-emerald-500/60"
+										? "border-primary bg-primary/60"
 										: "border-borderDark bg-elevated/60 hover:border-emerald-500/60"
 									: "cursor-not-allowed border-borderDark/40 bg-elevated/20"
 							}`}
@@ -1980,7 +1980,7 @@ function WidgetEditor({ widget, onChange }) {
 								title={tone.label}
 								className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
 									on
-										? "border-emerald-400 ring-2 ring-emerald-500/40"
+										? "border-primary ring-2 ring-primary/40"
 										: "border-borderDark hover:border-emerald-500/60"
 								}`}
 							>
@@ -2018,7 +2018,7 @@ function WidgetEditor({ widget, onChange }) {
 								<span
 									className={`flex h-3.5 w-3.5 items-center justify-center rounded-[4px] border ${
 										on
-											? "border-emerald-400 bg-emerald-500 text-white"
+											? "border-primary bg-primary text-onPrimary"
 											: "border-borderDark bg-elevated"
 									}`}
 									aria-hidden="true"
@@ -2256,7 +2256,7 @@ function FontPicker({ value, setSettings }) {
 							type="button"
 							aria-pressed="true"
 							style={{ fontFamily: appFontCss(value) }}
-							className="rounded-xl px-3 py-2.5 text-right transition bg-surface ring-2 ring-emerald-500 border border-emerald-500"
+							className="rounded-xl px-3 py-2.5 text-right transition bg-surface ring-2 ring-primary border border-primary"
 						>
 							<span className="block text-xs truncate text-fg font-bold">
 								{value}
@@ -2277,7 +2277,7 @@ function FontPicker({ value, setSettings }) {
 								style={{ fontFamily: appFontCss(font.family) }}
 								className={`rounded-xl px-3 py-2.5 text-right transition bg-surface ${
 									on
-										? "ring-2 ring-emerald-500 border border-emerald-500"
+										? "ring-2 ring-primary border border-primary"
 										: "border border-borderDark hover:border-fgSubtle"
 								}`}
 							>
@@ -2340,7 +2340,7 @@ function AppearanceSection({ s, setSettings }) {
 								aria-pressed={on}
 								className={`rounded-xl overflow-hidden text-right transition ${
 									on
-										? "ring-2 ring-emerald-500 border border-emerald-500"
+										? "ring-2 ring-primary border border-primary"
 										: "border border-borderDark hover:border-fgSubtle"
 								}`}
 							>
@@ -2768,7 +2768,7 @@ export default function Settings() {
 								on
 									? item.danger
 										? "bg-rose-500 text-white font-bold shadow-sm"
-										: "bg-emerald-500 text-white font-bold shadow-sm"
+										: "bg-primary text-onPrimary font-bold shadow-sm"
 									: `${item.danger ? "text-dangerSoft" : "text-fgMuted"} hover:text-fg hover:bg-elevated`
 							}`}
 						>

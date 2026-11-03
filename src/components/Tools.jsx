@@ -105,7 +105,7 @@ const JsonIconBtn = ({
 		aria-pressed={active === undefined ? undefined : active}
 		className={`w-7 h-7 grid place-items-center rounded-lg border transition shrink-0 ${
 			active
-				? "bg-emerald-500 border-emerald-500 text-white"
+				? "bg-primary border-primary text-onPrimary"
 				: tone === "danger"
 					? "bg-surface/90 border-borderDark text-fgMuted hover:text-danger hover:border-rose-500/40"
 					: tone === "brand"
@@ -608,7 +608,7 @@ function LoremTool() {
 								onClick={() => setLang(key)}
 								className={`px-2.5 py-1 rounded-lg transition ${
 									lang === key
-										? "bg-emerald-500 text-white font-bold"
+										? "bg-primary text-onPrimary font-bold"
 										: "text-fgMuted hover:text-fg"
 								}`}
 							>
@@ -1172,7 +1172,7 @@ export default function Tools() {
 							title={`${item.label} — ${item.hint}`}
 							className={`flex items-center h-11 gap-2 px-3 sm:px-4 py-1.5 rounded-2xl transition whitespace-nowrap ${
 								on
-									? "bg-emerald-500 text-white font-bold shadow-sm"
+									? "bg-primary text-onPrimary font-bold shadow-sm"
 									: "text-fgMuted hover:text-fg hover:bg-elevated"
 							}`}
 						>

@@ -594,7 +594,7 @@ export default function LocalAI() {
 									e.currentTarget.form.requestSubmit();
 								}
 							}}
-							className="flex-1 resize-none bg-canvas border border-borderDark rounded-2xl text-xs text-fg px-3.5 py-3 leading-relaxed focus:outline-none focus:border-emerald-500 placeholder:text-fgSubtle transition max-h-44"
+							className="flex-1 resize-none bg-canvas border border-borderDark rounded-2xl text-xs text-fg px-3.5 py-3 leading-relaxed focus:outline-none focus:border-primary placeholder:text-fgSubtle transition max-h-44"
 						/>
 						<Button
 							variant="primary"
@@ -702,7 +702,7 @@ export default function LocalAI() {
 								onChange={(e) =>
 									setForm({ ...form, systemPrompt: e.target.value })
 								}
-								className="w-full bg-canvas border border-borderDark rounded-xl text-xs text-fgBody px-3 py-2.5 leading-relaxed focus:outline-none focus:border-emerald-500 resize-y"
+								className="w-full bg-canvas border border-borderDark rounded-xl text-xs text-fgBody px-3 py-2.5 leading-relaxed focus:outline-none focus:border-primary resize-y"
 							/>
 						</Field>
 

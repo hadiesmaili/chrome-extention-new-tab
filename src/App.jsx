@@ -217,7 +217,7 @@ function Shell() {
 
 	return (
 		<>
-			<div className="min-h-screen flex flex-col antialiased selection:bg-emerald-500 selection:text-white">
+			<div className="min-h-screen flex flex-col antialiased selection:bg-primary selection:text-onPrimary">
 				<Welcome />
 				<header className="w-full px-4 sm:px-8 py-3.5 flex items-center justify-between gap-3 border-b border-borderDark/80 sticky top-0 z-40 bg-canvas/90 backdrop-blur-xl">
 					<button
@@ -251,7 +251,7 @@ function Shell() {
 									aria-current={on ? "page" : undefined}
 									className={`relative flex items-center h-11 gap-1.5 px-3 sm:px-4 py-1.5 rounded-full transition whitespace-nowrap ${
 										on
-											? "bg-emerald-500 text-white font-bold shadow-sm"
+											? "bg-primary text-onPrimary font-bold shadow-sm"
 											: "text-fgMuted hover:text-fg hover:bg-elevated"
 									}`}
 								>

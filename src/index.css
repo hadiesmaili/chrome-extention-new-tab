@@ -26,7 +26,18 @@
                -soft companion used on its own tinted background
    Accent *backgrounds* stay as Tailwind alpha tints (bg-emerald-500/10 …),
    which read correctly over both light and dark canvases; only accent *text*
-   needs the per-theme shift, because -400 on white is unreadable. */
+   needs the per-theme shift, because -400 on white is unreadable.
+
+   On top of that contract sit the two button roles, which every theme also
+   fills (Material 3 names them primary / secondary-container):
+     --a-primary / -hover   the filled button, and what every «selected» pill,
+                            checkbox and toggle in the app is painted with
+     --a-on-primary         text and icons on that fill
+     --a-secondary / -hover the quiet tonal button — the default `ghost`
+     --a-on-secondary       text on that one
+   Each `on-` colour is the one that actually clears 4.5:1 against its own
+   fill, which is why the dark themes carry near-black text on their bright
+   primaries rather than the white that used to sit there at 2.2:1. */
 :root,
 :root[data-theme="obsidian"] {
 	--c-canvas: 18 22 26;
@@ -53,6 +64,13 @@
 	--a-insight: 192 132 252;
 	--a-insight-soft: 216 180 254;
 
+	--a-primary: 16 185 129; /* #10b981 */
+	--a-primary-hover: 52 211 153; /* #34d399 */
+	--a-on-primary: 4 35 26; /* #04231a — 6.6:1 on the fill */
+	--a-secondary: 36 55 50; /* #243732 */
+	--a-secondary-hover: 45 65 57; /* #2d4139 */
+	--a-on-secondary: 200 230 217; /* #c8e6d9 — 9.5:1 */
+
 	--shadow-bento:
 		0 20px 40px -15px rgba(0, 0, 0, 0.4),
 		inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
@@ -69,6 +87,15 @@
 	--c-fg-body: 216 222 233;
 	--c-fg-muted: 160 174 192;
 	--c-fg-subtle: 123 135 148;
+
+	/* Nordic inherits the base emerald accents, but its own identity is Frost —
+	   so that, not the green, is what its buttons are painted with. */
+	--a-primary: 136 192 208; /* #88c0d0 */
+	--a-primary-hover: 163 210 223; /* #a3d2df */
+	--a-on-primary: 13 42 51; /* #0d2a33 — 7.5:1 */
+	--a-secondary: 59 66 82; /* #3b4252 — Nord polar night */
+	--a-secondary-hover: 69 77 97; /* #454d61 */
+	--a-on-secondary: 216 222 233; /* #d8dee9 — 7.5:1 */
 }
 
 :root[data-theme="oled"] {
@@ -82,6 +109,12 @@
 	--c-fg-body: 226 232 240;
 	--c-fg-muted: 148 163 184;
 	--c-fg-subtle: 100 116 139;
+
+	/* Same emerald primary as the base; only the tonal button is pulled down,
+	   so a quiet button still reads as near-black against a black page. */
+	--a-secondary: 19 32 29; /* #13201d */
+	--a-secondary-hover: 27 43 39; /* #1b2b27 */
+	--a-on-secondary: 200 230 217; /* #c8e6d9 — 12.6:1 */
 
 	--shadow-bento:
 		0 20px 40px -15px rgba(0, 0, 0, 0.7),
@@ -113,6 +146,13 @@
 	--a-blue-soft: 22 119 255;
 	--a-insight: 167 139 250; /* status-insight-fg   #a78bfa */
 	--a-insight-soft: 139 92 246;
+
+	--a-primary: 49 220 126; /* #31dc7e */
+	--a-primary-hover: 92 232 154; /* #5ce89a */
+	--a-on-primary: 4 35 19; /* #042313 — 9.3:1 */
+	--a-secondary: 31 47 38; /* #1f2f26 */
+	--a-secondary-hover: 40 59 49; /* #283b31 */
+	--a-on-secondary: 198 232 210; /* #c6e8d2 — 10.6:1 */
 
 	--shadow-bento:
 		0 20px 40px -15px rgba(0, 0, 0, 0.5),
@@ -151,6 +191,15 @@
 	--a-insight: 124 58 237; /* #7c3aed —  5.6:1 */
 	--a-insight-soft: 109 40 217; /* #6d28d9 —  7.2:1 */
 
+	/* Light scheme, so the roles invert: a dark primary carrying white text,
+	   and a pale tonal button carrying dark text. */
+	--a-primary: 4 120 87; /* #047857 — 5.5:1 under white */
+	--a-primary-hover: 6 95 70; /* #065f46 */
+	--a-on-primary: 255 255 255;
+	--a-secondary: 215 234 226; /* #d7eae2 */
+	--a-secondary-hover: 199 224 214; /* #c7e0d6 */
+	--a-on-secondary: 11 59 43; /* #0b3b2b — 10.0:1 */
+
 	--shadow-bento:
 		0 18px 36px -18px rgba(17, 20, 23, 0.18),
 		inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
@@ -182,6 +231,15 @@
 	--a-blue-soft: 30 64 175; /* #1e40af */
 	--a-insight: 124 58 237; /* #7c3aed */
 	--a-insight-soft: 109 40 217; /* #6d28d9 */
+
+	/* The warm neutral is this theme's whole point, so its buttons are amber
+	   rather than the green its status accents keep for «success». */
+	--a-primary: 154 99 16; /* #9a6310 — 5.0:1 under white */
+	--a-primary-hover: 124 78 10; /* #7c4e0a */
+	--a-on-primary: 255 255 255;
+	--a-secondary: 239 225 205; /* #efe1cd */
+	--a-secondary-hover: 230 212 186; /* #e6d4ba */
+	--a-on-secondary: 74 51 19; /* #4a3313 — 9.2:1 */
 
 	--shadow-bento:
 		0 18px 36px -18px rgba(68, 54, 40, 0.22),
@@ -225,6 +283,15 @@
 	--a-blue-soft: 147 197 253;
 	--a-insight: 192 132 252;
 	--a-insight-soft: 216 180 254;
+
+	/* No outline to lean on, so the tonal button has to separate itself from the
+	   card by fill alone — it sits a step above this theme's `--c-elevated`. */
+	--a-primary: 16 185 129;
+	--a-primary-hover: 52 211 153;
+	--a-on-primary: 4 35 26;
+	--a-secondary: 43 54 64; /* #2b3640 */
+	--a-secondary-hover: 53 66 78; /* #35424e */
+	--a-on-secondary: 214 230 224; /* #d6e6e0 — 9.5:1 */
 
 	--shadow-bento:
 		0 24px 48px -16px rgba(0, 0, 0, 0.55),

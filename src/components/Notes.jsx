@@ -271,8 +271,8 @@ function NoteCard({
 				if (selectMode) onToggleSelect();
 				else onOpen();
 			}}
-			className={`group relative text-right rounded-2xl border p-3.5 flex flex-col gap-2 cursor-pointer transition hover:-translate-y-0.5 hover:shadow-bento focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${
-				selected ? "ring-2 ring-emerald-500" : ""
+			className={`group relative text-right rounded-2xl border p-3.5 flex flex-col gap-2 cursor-pointer transition hover:-translate-y-0.5 hover:shadow-bento focus:outline-none focus:ring-2 focus:ring-primary/50 ${
+				selected ? "ring-2 ring-primary" : ""
 			} ${dragging ? "opacity-40" : ""}`}
 			style={{ backgroundColor: color.bg, borderColor: color.border }}
 		>
@@ -280,7 +280,7 @@ function NoteCard({
 				<span
 					className={`absolute top-2 left-2 w-5 h-5 rounded-md border flex items-center justify-center ${
 						selected
-							? "bg-emerald-500 border-emerald-500 text-white"
+							? "bg-primary border-primary text-onPrimary"
 							: "bg-canvas/70 border-borderDark"
 					}`}
 				>
@@ -320,7 +320,7 @@ function NoteCard({
 								aria-pressed={item.done}
 								className={`mt-0.5 w-3.5 h-3.5 shrink-0 rounded border flex items-center justify-center transition ${
 									item.done
-										? "bg-emerald-500 border-emerald-500 text-white"
+										? "bg-primary border-primary text-onPrimary"
 										: "border-borderDark hover:border-emerald-500"
 								}`}
 							>
@@ -803,7 +803,7 @@ function NoteEditor({
 				onKeyUp={syncMarks}
 				onMouseUp={syncMarks}
 				onPaste={onPaste}
-				className="rich-note min-h-[14rem] max-h-[50vh] overflow-y-auto bg-canvas border border-borderDark rounded-2xl px-3.5 py-3 text-fgBody leading-relaxed focus:outline-none focus:border-emerald-500 transition"
+				className="rich-note min-h-[14rem] max-h-[50vh] overflow-y-auto bg-canvas border border-borderDark rounded-2xl px-3.5 py-3 text-fgBody leading-relaxed focus:outline-none focus:border-primary transition"
 				style={{ fontFamily: fontCss(note.font), fontSize: sizeCss(note.size) }}
 			/>
 			<p className="text-[10px] text-fgSubtle">
@@ -1165,7 +1165,7 @@ export default function Notes() {
 								}}
 								className={`px-3 py-1.5 rounded-full text-[11px] transition ${
 									shelf === s.key
-										? "bg-emerald-500 text-white font-bold"
+										? "bg-primary text-onPrimary font-bold"
 										: "text-fgMuted hover:text-fg"
 								}`}
 							>
