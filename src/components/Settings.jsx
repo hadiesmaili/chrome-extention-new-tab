@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+	faviconUrl,
 	hasPermission,
 	isExtension,
 	LOCALHOST_ORIGINS,
+	listBookmarks,
+	listOpenTabs,
+	listTopSites,
 	removePermission,
 	requestPermission,
 } from "../lib/browser";
@@ -2042,9 +2046,323 @@ function WidgetEditor({ widget, onChange }) {
 	);
 }
 
+/* The three lists «مدیریت تب‌ها» shows, offered here as link sources so a
+   favourite can be picked instead of typed. Each list sits behind its own
+   optional permission, which the picker asks for only once that source is
+   opened — picking a bookmark never costs the tabs permission. */
+const LINK_SOURCES = [
+	{
+		key: "tabs",
+		label: "تب‌های باز",
+		icon: "tab",
+		permission: "tabs",
+		load: () => listOpenTabs(),
+		locked: "برای خواندن تب‌های باز مرورگر، اجازه دسترسی لازم است.",
+		empty: "تب بازی نیست.",
+		search: "جست‌وجو در تب‌های باز…",
+	},
+	{
+		key: "bookmarks",
+		label: "نشانک‌ها",
+		icon: "bookmark",
+		permission: "bookmarks",
+		load: () => listBookmarks(60),
+		locked: "برای خواندن نشانک‌های مرورگر، اجازه دسترسی لازم است.",
+		empty: "نشانکی یافت نشد.",
+		search: "جست‌وجو در نشانک‌ها…",
+	},
+	{
+		key: "topSites",
+		label: "پربازدیدها",
+		icon: "chart",
+		permission: "topSites",
+		load: () => listTopSites(30),
+		locked: "برای خواندن سایت‌های پربازدید، اجازه دسترسی لازم است.",
+		empty: "موردی یافت نشد.",
+		search: "جست‌وجو در پربازدیدها…",
+	},
+];
+
+/* A link's name is shown on one tile of the strip, so the picker trims a long
+   page title to the same length the «نام» box accepts. */
+const pickedLabel = (item, url) =>
+	(item.title || "").trim().slice(0, 24) || hostLabel(url);
+
+/* Picks links out of the browser's own lists instead of typing them.
+   `mode` is "add" — several rows at once, capped by `remaining` — or "edit",
+   where one click returns a single link and closes the dialog.
+   `taken` holds the URLs the widget already has: those rows stay visible but
+   unselectable, so the same site is never added twice. */
+function LinkPicker({ open, mode, remaining, taken, onClose, onPick }) {
+	const [sourceKey, setSourceKey] = useState(LINK_SOURCES[0].key);
+	const [granted, setGranted] = useState(false);
+	const [checking, setChecking] = useState(true);
+	const [items, setItems] = useState([]);
+	const [loading, setLoading] = useState(false);
+	const [query, setQuery] = useState("");
+	const [picked, setPicked] = useState([]);
+	const source =
+		LINK_SOURCES.find((item) => item.key === sourceKey) ?? LINK_SOURCES[0];
+
+	const refresh = useCallback(async (src) => {
+		setLoading(true);
+		try {
+			setItems(await src.load());
+		} catch (error) {
+			console.error("Unable to read the browser link list", error);
+			setItems([]);
+		} finally {
+			setLoading(false);
+		}
+	}, []);
+
+	// Re-runs whenever the dialog opens or the source tab changes, so each
+	// source is read fresh — an open tab list goes stale in seconds.
+	useEffect(() => {
+		if (!open) return;
+		let alive = true;
+		setItems([]);
+		setQuery("");
+		setChecking(true);
+		hasPermission({ permissions: [source.permission] }).then((ok) => {
+			if (!alive) return;
+			setGranted(ok);
+			setChecking(false);
+			if (ok) refresh(source);
+		});
+		return () => {
+			alive = false;
+		};
+	}, [open, source, refresh]);
+
+	// The selection belongs to one visit of the dialog; a cancelled pick must
+	// not come back the next time it opens.
+	useEffect(() => {
+		if (!open) setPicked([]);
+	}, [open]);
+
+	const grant = async () => {
+		const ok = await requestPermission({ permissions: [source.permission] });
+		setGranted(ok);
+		if (ok) refresh(source);
+	};
+
+	// One row per distinct safe URL: an open tab list repeats the same page in
+	// several windows, and `javascript:` rows are dropped here rather than at
+	// the moment of adding.
+	const rows = useMemo(() => {
+		const seen = new Set();
+		const out = [];
+		for (const item of items) {
+			const url = safeUrl(item.url);
+			if (!url || seen.has(url)) continue;
+			seen.add(url);
+			out.push({ url, label: pickedLabel(item, url) });
+		}
+		const needle = query.trim().toLowerCase();
+		if (!needle) return out;
+		return out.filter((row) =>
+			`${row.label} ${row.url}`.toLowerCase().includes(needle),
+		);
+	}, [items, query]);
+
+	const isPicked = (url) => picked.some((row) => row.url === url);
+
+	const toggle = (row) => {
+		if (mode === "edit") {
+			onPick([row]);
+			return;
+		}
+		if (isPicked(row.url)) {
+			setPicked(picked.filter((item) => item.url !== row.url));
+			return;
+		}
+		if (picked.length >= remaining) return;
+		setPicked([...picked, row]);
+	};
+
+	const full = mode === "add" && picked.length >= remaining;
+
+	return (
+		<Modal
+			open={open}
+			onClose={onClose}
+			size="lg"
+			title={
+				mode === "edit" ? "انتخاب نشانی از مرورگر" : "افزودن لینک از مرورگر"
+			}
+			footer={
+				mode === "edit" ? (
+					<Button onClick={onClose}>بستن</Button>
+				) : (
+					<>
+						<span className="me-auto text-[11px] text-fgSubtle">
+							{picked.length
+								? `${toFa(picked.length)} لینک انتخاب شده`
+								: `تا ${toFa(remaining)} لینک می‌توانید انتخاب کنید`}
+						</span>
+						<Button onClick={onClose}>انصراف</Button>
+						<Button
+							variant="primary"
+							disabled={picked.length === 0}
+							onClick={() => onPick(picked)}
+						>
+							<Icons.plus className="w-4 h-4" />
+							افزودن
+						</Button>
+					</>
+				)
+			}
+		>
+			{/* The source is a row of chips rather than a dropdown: there are three,
+			    and switching between them is the main move inside this dialog. */}
+			<div className="flex flex-wrap gap-1.5">
+				{LINK_SOURCES.map((item) => {
+					const on = item.key === source.key;
+					const Glyph = Icons[item.icon];
+					return (
+						<button
+							key={item.key}
+							type="button"
+							onClick={() => setSourceKey(item.key)}
+							aria-pressed={on}
+							className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
+								on
+									? "border-primary bg-primary/15 text-fg"
+									: "border-borderDark bg-canvas text-fgMuted hover:border-primary/50 hover:text-fg"
+							}`}
+						>
+							<Glyph className="w-3.5 h-3.5" />
+							{item.label}
+						</button>
+					);
+				})}
+			</div>
+
+			{!isExtension ? (
+				<p className="rounded-xl border border-borderDark bg-canvas px-3 py-6 text-center text-[11px] text-fgSubtle leading-relaxed">
+					این فهرست‌ها فقط وقتی افزونه در مرورگر نصب باشد خوانده می‌شوند. فعلاً
+					نشانی را دستی وارد کنید.
+				</p>
+			) : checking ? (
+				<p className="px-3 py-6 text-center text-[11px] text-fgSubtle">
+					در حال بررسی دسترسی…
+				</p>
+			) : !granted ? (
+				<div className="flex flex-col items-center gap-2 rounded-xl border border-borderDark bg-canvas px-3 py-6 text-center">
+					<Icons.lock className="w-5 h-5 text-fgSubtle" />
+					<p className="text-[11px] text-fgSubtle leading-relaxed">
+						{source.locked}
+					</p>
+					<Button onClick={grant}>اجازه دادن</Button>
+				</div>
+			) : (
+				<div className="space-y-2">
+					<div className="flex items-center gap-2">
+						<Input
+							value={query}
+							placeholder={source.search}
+							onChange={(event) => setQuery(event.target.value)}
+						/>
+						<Button onClick={() => refresh(source)} title="بازخوانی">
+							<Icons.refresh
+								className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+							/>
+						</Button>
+					</div>
+
+					{mode === "add" && full && (
+						<p className="text-[10px] text-amber-300">
+							به سقف {toFa(MAX_LINKS)} لینک رسیدید؛ برای انتخاب بیشتر، یکی را از
+							حالت انتخاب خارج کنید.
+						</p>
+					)}
+
+					{rows.length === 0 ? (
+						<p className="px-3 py-6 text-center text-[11px] text-fgSubtle">
+							{loading
+								? "در حال خواندن…"
+								: items.length === 0
+									? source.empty
+									: "با این جست‌وجو چیزی نبود."}
+						</p>
+					) : (
+						<ul className="max-h-72 space-y-1.5 overflow-y-auto pe-1">
+							{rows.map((row) => {
+								const already = taken.includes(row.url);
+								const on = isPicked(row.url);
+								return (
+									<li key={row.url}>
+										<button
+											type="button"
+											onClick={() => toggle(row)}
+											disabled={already || (!on && full)}
+											aria-pressed={on}
+											className={`flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-right transition disabled:cursor-not-allowed disabled:opacity-40 ${
+												on
+													? "border-primary bg-primary/10"
+													: "border-borderDark bg-canvas hover:border-primary/50"
+											}`}
+										>
+											<img
+												src={faviconUrl(row.url, 32)}
+												alt=""
+												width={16}
+												height={16}
+												className="h-4 w-4 shrink-0 rounded"
+												onError={(event) => {
+													event.currentTarget.style.visibility = "hidden";
+												}}
+											/>
+											<span className="min-w-0 flex-1">
+												<span className="block truncate text-xs font-bold text-fg">
+													{row.label}
+												</span>
+												<span
+													className="block truncate text-[10px] text-fgSubtle"
+													dir="ltr"
+												>
+													{row.url}
+												</span>
+											</span>
+											{already ? (
+												<span className="shrink-0 text-[10px] text-fgSubtle">
+													افزوده شده
+												</span>
+											) : mode === "edit" ? (
+												<Icons.check className="w-3.5 h-3.5 shrink-0 text-fgSubtle" />
+											) : (
+												<span
+													className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border ${
+														on
+															? "border-primary bg-primary text-onPrimary"
+															: "border-borderDark bg-elevated"
+													}`}
+													aria-hidden="true"
+												>
+													{on && <Icons.check className="h-2.5 w-2.5" />}
+												</span>
+											)}
+										</button>
+									</li>
+								);
+							})}
+						</ul>
+					)}
+				</div>
+			)}
+		</Modal>
+	);
+}
+
 /* The link list of one «لینک‌های مورد علاقه» widget. A row is only written
    once its URL passes `safeUrl`, so a half-typed address never reaches the
    lock screen, and `javascript:` never reaches it at all.
+
+   A row is filled in either way: typed into the two boxes, or picked out of
+   the browser's own tab, bookmark and top-site lists through `LinkPicker`.
+   An existing row opens the same two boxes in place, with the picker beside
+   them, so a wrong address is corrected rather than deleted and retyped.
 
    Rows are reordered by dragging; the order is the display order on the lock
    screen, so the move is written to the widget props straight away. */
@@ -2055,6 +2373,15 @@ function LinksWidgetEditor({ widget, onChange }) {
 	const [url, setUrl] = useState("");
 	const dragId = useRef(null);
 	const [dragging, setDragging] = useState(null);
+	// The row being edited in place, with its own draft so a cancelled edit
+	// leaves the saved row untouched.
+	const [editId, setEditId] = useState(null);
+	const [draft, setDraft] = useState({ label: "", url: "" });
+	// "add" picks several links for the end of the list; "edit" picks one
+	// address for the row being edited.
+	const [picker, setPicker] = useState(null);
+	const remaining = MAX_LINKS - links.length;
+	const takenUrls = links.map((link) => link.url);
 
 	// Moves the dragged row to the hovered row's slot. Dropping on itself or
 	// on an unknown id is a no-op, so a stray dragover cannot drop a link.
@@ -2076,6 +2403,8 @@ function LinksWidgetEditor({ widget, onChange }) {
 		// so a tenth link would be added and never seen.
 		if (links.length >= MAX_LINKS)
 			return toast(`حداکثر ${toFa(MAX_LINKS)} لینک`, "error");
+		if (takenUrls.includes(safe))
+			return toast("این نشانی از قبل در فهرست است", "error");
 		onChange({
 			title,
 			links: [
@@ -2085,6 +2414,55 @@ function LinksWidgetEditor({ widget, onChange }) {
 		});
 		setLabel("");
 		setUrl("");
+	};
+
+	// Appends what the picker returned. The picker already caps the selection
+	// at `remaining` and hides the URLs already present, so this only has to
+	// re-check both before writing.
+	const addPicked = (rows) => {
+		const fresh = rows.filter((row) => !takenUrls.includes(row.url));
+		if (fresh.length === 0) return setPicker(null);
+		onChange({
+			title,
+			links: [
+				...links,
+				...fresh
+					.slice(0, remaining)
+					.map((row) => ({ id: nanoId(), label: row.label, url: row.url })),
+			],
+		});
+		setPicker(null);
+		toast(`${toFa(Math.min(fresh.length, remaining))} لینک افزوده شد`);
+	};
+
+	const startEdit = (link) => {
+		setEditId(link.id);
+		setDraft({ label: link.label, url: link.url });
+	};
+
+	const cancelEdit = () => {
+		setEditId(null);
+		setDraft({ label: "", url: "" });
+	};
+
+	const saveEdit = () => {
+		const safe = safeUrl(draft.url);
+		if (!safe) return toast("نشانی باید با http یا https باشد", "error");
+		if (links.some((link) => link.id !== editId && link.url === safe))
+			return toast("این نشانی از قبل در فهرست است", "error");
+		onChange({
+			title,
+			links: links.map((link) =>
+				link.id === editId
+					? {
+							...link,
+							label: draft.label.trim() || hostLabel(safe),
+							url: safe,
+						}
+					: link,
+			),
+		});
+		cancelEdit();
 	};
 
 	return (
@@ -2103,54 +2481,118 @@ function LinksWidgetEditor({ widget, onChange }) {
 					</p>
 				) : (
 					<ul className="space-y-1.5">
-						{links.map((link) => (
-							<li
-								key={link.id}
-								draggable
-								onDragStart={(event) => {
-									dragId.current = link.id;
-									setDragging(link.id);
-									event.dataTransfer.effectAllowed = "move";
-								}}
-								onDragOver={(event) => {
-									event.preventDefault();
-									moveOver(link.id);
-								}}
-								onDragEnd={() => {
-									dragId.current = null;
-									setDragging(null);
-								}}
-								className={`flex items-center gap-2 rounded-lg bg-canvas border border-borderDark px-2.5 py-1.5 ${
-									dragging === link.id ? "opacity-40" : ""
-								}`}
-							>
-								<Icons.grip className="w-3.5 h-3.5 shrink-0 cursor-grab text-fgSubtle" />
-								<span className="flex-1 min-w-0">
-									<span className="block text-xs text-fg font-bold truncate">
-										{link.label}
-									</span>
-									<span className="block text-[10px] text-fgSubtle truncate">
-										{link.url}
-									</span>
-								</span>
-								<Button
-									variant="danger"
-									onClick={() =>
-										onChange({
-											title,
-											links: links.filter((item) => item.id !== link.id),
-										})
-									}
-									title="حذف لینک"
+						{links.map((link) =>
+							link.id === editId ? (
+								/* The row turns into its own form in place, so the list keeps
+								   its order and nothing jumps while an address is corrected. */
+								<li
+									key={link.id}
+									className="space-y-2 rounded-lg border border-primary bg-canvas px-2.5 py-2"
 								>
-									<Icons.trash className="w-3.5 h-3.5" />
-								</Button>
-							</li>
-						))}
+									<div className="flex flex-wrap items-end gap-2">
+										<Field label="نام">
+											<Input
+												value={draft.label}
+												maxLength={24}
+												onChange={(event) =>
+													setDraft({ ...draft, label: event.target.value })
+												}
+											/>
+										</Field>
+										<Field label="نشانی">
+											<Input
+												value={draft.url}
+												dir="ltr"
+												onChange={(event) =>
+													setDraft({ ...draft, url: event.target.value })
+												}
+												onKeyDown={(event) => {
+													if (event.key === "Enter") saveEdit();
+													if (event.key === "Escape") cancelEdit();
+												}}
+											/>
+										</Field>
+									</div>
+									<div className="flex flex-wrap items-center gap-2">
+										<Button variant="primary" onClick={saveEdit}>
+											<Icons.check className="w-3.5 h-3.5" />
+											ذخیره
+										</Button>
+										<Button onClick={() => setPicker("edit")}>
+											<Icons.bookmark className="w-3.5 h-3.5" />
+											انتخاب از مرورگر
+										</Button>
+										<Button onClick={cancelEdit}>انصراف</Button>
+									</div>
+								</li>
+							) : (
+								<li
+									key={link.id}
+									draggable
+									onDragStart={(event) => {
+										dragId.current = link.id;
+										setDragging(link.id);
+										event.dataTransfer.effectAllowed = "move";
+									}}
+									onDragOver={(event) => {
+										event.preventDefault();
+										moveOver(link.id);
+									}}
+									onDragEnd={() => {
+										dragId.current = null;
+										setDragging(null);
+									}}
+									className={`flex items-center gap-2 rounded-lg bg-canvas border border-borderDark px-2.5 py-1.5 ${
+										dragging === link.id ? "opacity-40" : ""
+									}`}
+								>
+									<Icons.grip className="w-3.5 h-3.5 shrink-0 cursor-grab text-fgSubtle" />
+									<img
+										src={faviconUrl(link.url, 32)}
+										alt=""
+										width={16}
+										height={16}
+										className="h-4 w-4 shrink-0 rounded"
+										onError={(event) => {
+											event.currentTarget.style.visibility = "hidden";
+										}}
+									/>
+									<span className="flex-1 min-w-0">
+										<span className="block text-xs text-fg font-bold truncate">
+											{link.label}
+										</span>
+										<span
+											className="block text-[10px] text-fgSubtle truncate"
+											dir="ltr"
+										>
+											{link.url}
+										</span>
+									</span>
+									<Button onClick={() => startEdit(link)} title="ویرایش لینک">
+										<Icons.pencil className="w-3.5 h-3.5" />
+									</Button>
+									<Button
+										variant="danger"
+										onClick={() =>
+											onChange({
+												title,
+												links: links.filter((item) => item.id !== link.id),
+											})
+										}
+										title="حذف لینک"
+									>
+										<Icons.trash className="w-3.5 h-3.5" />
+									</Button>
+								</li>
+							),
+						)}
 					</ul>
 				)}
 			</div>
 
+			{/* Two ways to fill one row, side by side rather than behind a mode
+			    switch: the boxes for an address at hand, the picker for one that
+			    is already open in the browser. */}
 			<div className="space-y-2.5 border-t border-borderDark/70 pt-2.5">
 				<div className="flex flex-wrap items-end gap-2">
 					<Field label="نام">
@@ -2170,16 +2612,55 @@ function LinksWidgetEditor({ widget, onChange }) {
 							onKeyDown={(event) => event.key === "Enter" && addLink()}
 						/>
 					</Field>
-					<Button variant="primary" onClick={addLink}>
+					<Button variant="primary" onClick={addLink} disabled={remaining <= 0}>
 						<Icons.plus className="w-4 h-4" />
 						افزودن
 					</Button>
+					<Button
+						onClick={() => setPicker("add")}
+						disabled={remaining <= 0}
+						title="انتخاب از تب‌های باز، نشانک‌ها و پربازدیدها"
+					>
+						<Icons.bookmark className="w-4 h-4" />
+						انتخاب از مرورگر
+					</Button>
 				</div>
+				{remaining <= 0 && (
+					<p className="text-[10px] text-amber-300">
+						فهرست پر است؛ برای افزودن لینک تازه یکی را حذف کنید.
+					</p>
+				)}
 				<p className="text-[10px] text-fgSubtle leading-relaxed">
 					آیکون هر سایت از سرویس فاوآیکون گوگل گرفته می‌شود؛ یعنی دامنهٔ هر لینک
 					به گوگل فرستاده می‌شود. اگر دریافت نشود، حرف اول نام نمایش داده می‌شود.
 				</p>
 			</div>
+
+			{/* In "edit" mode the picked row only replaces the draft, so the edit
+			    is still saved — or dropped — by the row's own buttons. */}
+			<LinkPicker
+				open={picker !== null}
+				mode={picker ?? "add"}
+				remaining={remaining}
+				taken={
+					picker === "edit"
+						? links.filter((link) => link.id !== editId).map((link) => link.url)
+						: takenUrls
+				}
+				onClose={() => setPicker(null)}
+				onPick={(rows) => {
+					if (picker === "edit") {
+						const [row] = rows;
+						setDraft((current) => ({
+							label: current.label.trim() || row.label,
+							url: row.url,
+						}));
+						setPicker(null);
+						return;
+					}
+					addPicked(rows);
+				}}
+			/>
 		</div>
 	);
 }
