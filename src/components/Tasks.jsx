@@ -491,9 +491,34 @@ function KanbanBoard({
 
 	const columns = useMemo(() => groupByStage(tasks), [tasks]);
 
+	const clearDrag = () => {
+		dragId.current = null;
+		setDraggingId(null);
+		setOverStage(null);
+	};
+
+	// A card that changes column is re-parented by the render, so the node the
+	// browser is dragging is unmounted and its `dragend` never fires. The drag
+	// state has to be cleared here, and by the document listener below for the
+	// gestures that end without a drop on a column.
+	useEffect(() => {
+		if (!draggingId) return;
+		const end = () => {
+			dragId.current = null;
+			setDraggingId(null);
+			setOverStage(null);
+		};
+		document.addEventListener("dragend", end);
+		document.addEventListener("drop", end);
+		return () => {
+			document.removeEventListener("dragend", end);
+			document.removeEventListener("drop", end);
+		};
+	}, [draggingId]);
+
 	const drop = async (stage) => {
 		const id = dragId.current;
-		setOverStage(null);
+		clearDrag();
 		if (!id) return;
 		await setTaskStage(id, stage);
 	};
