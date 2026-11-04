@@ -115,6 +115,7 @@ import {
 	Card,
 	CardHead,
 	Field,
+	GitHubGlyph,
 	GoogleGlyph,
 	Icons,
 	Input,
@@ -353,11 +354,25 @@ function StorageCard({ title, subtitle, tint, badge, children }) {
 				<p className="text-[11px] text-fgMuted leading-relaxed">{subtitle}</p>
 			</div>
 			{/* `flex-1` lets the taller card set the pair's height while this one's
-			    own rows stay at their natural size — the slack collects at the
-			    bottom rather than stretching every row inside the short card. */}
-			<div className="relative flex-1 space-y-4">{children}</div>
+			    own rows stay at their natural size. A column rather than a stack
+			    of margins, so the slack a short card has left over can be sent
+			    somewhere deliberate — see `CardActions`. */}
+			<div className="relative flex flex-1 flex-col gap-4">{children}</div>
 		</section>
 	);
+}
+
+/**
+ * The buttons at the foot of a storage card.
+ *
+ * `mt-auto` drops this to the bottom of the card's column, which puts the
+ * slack of the shorter card *above* the buttons instead of under them. Two
+ * cards sit side by side in each row and one is always taller; without this
+ * their button rows land at different heights, and the pair reads as two
+ * unrelated cards rather than a choice between two.
+ */
+function CardActions({ children }) {
+	return <div className="mt-auto space-y-2">{children}</div>;
 }
 
 /**
@@ -750,26 +765,28 @@ function BackupCard() {
 				<span>سررسیدها در IndexedDB</span>
 				<span className="text-brand">{toFa(planCount)} طرح</span>
 			</div>
-			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-				<Button variant="primary" onClick={() => setExportOpen(true)}>
-					<Icons.download className="w-3.5 h-3.5" />
-					خروجی رمزنگاری‌شده
-				</Button>
-				<Button onClick={() => fileRef.current?.click()}>
-					<Icons.upload className="w-3.5 h-3.5" />
-					بازیابی از فایل
-				</Button>
-			</div>
-			<input
-				ref={fileRef}
-				type="file"
-				accept={`.${FILE_EXT}`}
-				className="hidden"
-				onChange={pickFile}
-			/>
-			<p className="text-[10px] text-fgSubtle " dir="ltr">
-				export-YYYY-MM-DD_HH-mm-ss.{FILE_EXT}
-			</p>
+			<CardActions>
+				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+					<Button variant="primary" onClick={() => setExportOpen(true)}>
+						<Icons.download className="w-3.5 h-3.5" />
+						خروجی رمزنگاری‌شده
+					</Button>
+					<Button onClick={() => fileRef.current?.click()}>
+						<Icons.upload className="w-3.5 h-3.5" />
+						بازیابی از فایل
+					</Button>
+				</div>
+				<input
+					ref={fileRef}
+					type="file"
+					accept={`.${FILE_EXT}`}
+					className="hidden"
+					onChange={pickFile}
+				/>
+				<p className="text-[10px] text-fgSubtle" dir="ltr">
+					export-YYYY-MM-DD_HH-mm-ss.{FILE_EXT}
+				</p>
+			</CardActions>
 
 			<Modal
 				open={exportOpen}
@@ -1009,22 +1026,24 @@ function CloudSyncCard() {
 				/>
 			</div>
 
-			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-				<Button variant="primary" onClick={doPush} disabled={Boolean(busy)}>
-					<Icons.cloud className="w-3.5 h-3.5" />
-					{busy === "push" ? "در حال ذخیره…" : "ذخیره در فضای مشترک"}
-				</Button>
-				<Button onClick={() => setPullOpen(true)} disabled={Boolean(busy)}>
-					<Icons.refresh className="w-3.5 h-3.5" />
-					بازیابی از فضای مشترک
-				</Button>
-			</div>
+			<CardActions>
+				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+					<Button variant="primary" onClick={doPush} disabled={Boolean(busy)}>
+						<Icons.cloud className="w-3.5 h-3.5" />
+						{busy === "push" ? "در حال ذخیره…" : "ذخیره در فضای مشترک"}
+					</Button>
+					<Button onClick={() => setPullOpen(true)} disabled={Boolean(busy)}>
+						<Icons.refresh className="w-3.5 h-3.5" />
+						بازیابی از فضای مشترک
+					</Button>
+				</div>
 
-			{!canCloudSync && (
-				<p className="text-[11px] text-warnSoft/90">
-					این بخش فقط وقتی اکستنشن در کروم نصب شده باشد کار می‌کند.
-				</p>
-			)}
+				{!canCloudSync && (
+					<p className="text-[11px] text-warnSoft/90">
+						این بخش فقط وقتی اکستنشن در کروم نصب شده باشد کار می‌کند.
+					</p>
+				)}
+			</CardActions>
 
 			<Modal
 				open={pullOpen}
@@ -1274,56 +1293,58 @@ function DriveBackupCard() {
 				</span>
 			</div>
 
-			{!connected ? (
-				<Button
-					variant="primary"
-					onClick={doConnect}
-					disabled={Boolean(busy) || !canDriveBackup}
-				>
-					<GoogleGlyph className="w-3.5 h-3.5" />
-					{busy === "connect" ? "در حال اتصال…" : "اتصال به حساب گوگل"}
-				</Button>
-			) : (
-				<>
-					<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-						<Button
-							variant="primary"
-							onClick={doBackup}
-							disabled={Boolean(busy)}
-						>
-							<Icons.upload className="w-3.5 h-3.5" />
-							{busy === "backup" ? "در حال ذخیره…" : "پشتیبان‌گیری"}
-						</Button>
-						<Button
-							onClick={() => setRestoreOpen(true)}
-							disabled={Boolean(busy) || !remote}
-						>
-							<Icons.download className="w-3.5 h-3.5" />
-							بازیابی
-						</Button>
-					</div>
-					<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-						<Button onClick={doDisconnect} disabled={Boolean(busy)}>
-							<Icons.close className="w-3.5 h-3.5" />
-							قطع اتصال
-						</Button>
-						<Button
-							variant="danger"
-							onClick={doDelete}
-							disabled={Boolean(busy) || !remote}
-						>
-							<Icons.trash className="w-3.5 h-3.5" />
-							حذف پشتیبان
-						</Button>
-					</div>
-				</>
-			)}
+			<CardActions>
+				{!connected ? (
+					<Button
+						variant="primary"
+						onClick={doConnect}
+						disabled={Boolean(busy) || !canDriveBackup}
+					>
+						<GoogleGlyph className="w-3.5 h-3.5" />
+						{busy === "connect" ? "در حال اتصال…" : "اتصال به حساب گوگل"}
+					</Button>
+				) : (
+					<>
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+							<Button
+								variant="primary"
+								onClick={doBackup}
+								disabled={Boolean(busy)}
+							>
+								<Icons.upload className="w-3.5 h-3.5" />
+								{busy === "backup" ? "در حال ذخیره…" : "پشتیبان‌گیری"}
+							</Button>
+							<Button
+								onClick={() => setRestoreOpen(true)}
+								disabled={Boolean(busy) || !remote}
+							>
+								<Icons.download className="w-3.5 h-3.5" />
+								بازیابی
+							</Button>
+						</div>
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+							<Button onClick={doDisconnect} disabled={Boolean(busy)}>
+								<Icons.close className="w-3.5 h-3.5" />
+								قطع اتصال
+							</Button>
+							<Button
+								variant="danger"
+								onClick={doDelete}
+								disabled={Boolean(busy) || !remote}
+							>
+								<Icons.trash className="w-3.5 h-3.5" />
+								حذف پشتیبان
+							</Button>
+						</div>
+					</>
+				)}
 
-			{!canDriveBackup && (
-				<p className="text-[11px] text-warnSoft/90">
-					این بخش فقط وقتی اکستنشن در کروم نصب شده باشد کار می‌کند.
-				</p>
-			)}
+				{!canDriveBackup && (
+					<p className="text-[11px] text-warnSoft/90">
+						این بخش فقط وقتی اکستنشن در کروم نصب شده باشد کار می‌کند.
+					</p>
+				)}
+			</CardActions>
 
 			<Modal
 				open={restoreOpen}
@@ -1536,7 +1557,14 @@ function GistSyncCard() {
 			tint={GIST_TINT}
 			title="همگام‌سازی با گیست گیت‌هاب"
 			subtitle="یک گیست محرمانه روی حساب گیت‌هاب شما — بدون سقف حجم و بدون هیچ هزینه‌ای."
-			badge={<Icons.braces className="w-4 h-4" />}
+			// `dir="ltr"` for the same reason the Drive card's badge has it: the
+			// pair is a logo, not a sentence, and RTL would put the braces first.
+			badge={
+				<span dir="ltr" className="flex items-center gap-1.5">
+					<GitHubGlyph className="w-4 h-4" />
+					<Icons.braces className="w-4 h-4" />
+				</span>
+			}
 		>
 			<p className="text-[11px] text-fgMuted leading-relaxed">
 				یک توکن شخصی با دامنهٔ <span dir="ltr">gist</span> بسازید و اینجا وارد
@@ -1577,14 +1605,16 @@ function GistSyncCard() {
 						</span>
 						. فقط تیک <span dir="ltr">gist</span> را بزنید.
 					</p>
-					<Button
-						variant="primary"
-						onClick={doSaveToken}
-						disabled={Boolean(busy)}
-					>
-						<Icons.key className="w-3.5 h-3.5" />
-						{busy === "token" ? "در حال بررسی…" : "ذخیره و اتصال"}
-					</Button>
+					<CardActions>
+						<Button
+							variant="primary"
+							onClick={doSaveToken}
+							disabled={Boolean(busy)}
+						>
+							<Icons.key className="w-3.5 h-3.5" />
+							{busy === "token" ? "در حال بررسی…" : "ذخیره و اتصال"}
+						</Button>
+					</CardActions>
 				</>
 			) : (
 				<>
@@ -1609,37 +1639,39 @@ function GistSyncCard() {
 						</span>
 					</div>
 
-					<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-						<Button
-							variant="primary"
-							onClick={doBackup}
-							disabled={Boolean(busy)}
-						>
-							<Icons.upload className="w-3.5 h-3.5" />
-							{busy === "backup" ? "در حال ذخیره…" : "پشتیبان‌گیری"}
-						</Button>
-						<Button
-							onClick={() => setRestoreOpen(true)}
-							disabled={Boolean(busy) || !remote}
-						>
-							<Icons.download className="w-3.5 h-3.5" />
-							بازیابی
-						</Button>
-					</div>
-					<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-						<Button onClick={doDisconnect} disabled={Boolean(busy)}>
-							<Icons.close className="w-3.5 h-3.5" />
-							پاک‌کردن توکن
-						</Button>
-						<Button
-							variant="danger"
-							onClick={doDelete}
-							disabled={Boolean(busy) || !remote}
-						>
-							<Icons.trash className="w-3.5 h-3.5" />
-							حذف گیست
-						</Button>
-					</div>
+					<CardActions>
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+							<Button
+								variant="primary"
+								onClick={doBackup}
+								disabled={Boolean(busy)}
+							>
+								<Icons.upload className="w-3.5 h-3.5" />
+								{busy === "backup" ? "در حال ذخیره…" : "پشتیبان‌گیری"}
+							</Button>
+							<Button
+								onClick={() => setRestoreOpen(true)}
+								disabled={Boolean(busy) || !remote}
+							>
+								<Icons.download className="w-3.5 h-3.5" />
+								بازیابی
+							</Button>
+						</div>
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+							<Button onClick={doDisconnect} disabled={Boolean(busy)}>
+								<Icons.close className="w-3.5 h-3.5" />
+								پاک‌کردن توکن
+							</Button>
+							<Button
+								variant="danger"
+								onClick={doDelete}
+								disabled={Boolean(busy) || !remote}
+							>
+								<Icons.trash className="w-3.5 h-3.5" />
+								حذف گیست
+							</Button>
+						</div>
+					</CardActions>
 				</>
 			)}
 
@@ -1882,51 +1914,53 @@ function FolderSyncCard() {
 						</div>
 					)}
 
-					<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-						<Button
-							variant={handle ? "ghost" : "primary"}
-							onClick={doPick}
-							disabled={Boolean(busy)}
-						>
-							<Icons.disk className="w-3.5 h-3.5" />
-							{handle ? "تغییر پوشه" : "انتخاب پوشه"}
-						</Button>
-						{handle && !granted ? (
-							<Button
-								variant="primary"
-								onClick={doGrant}
-								disabled={Boolean(busy)}
-							>
-								<Icons.unlock className="w-3.5 h-3.5" />
-								اجازهٔ دسترسی
-							</Button>
-						) : (
-							<Button onClick={doForget} disabled={Boolean(busy) || !handle}>
-								<Icons.close className="w-3.5 h-3.5" />
-								فراموش‌کردن پوشه
-							</Button>
-						)}
-					</div>
-
-					{handle && granted && (
+					<CardActions>
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 							<Button
-								variant="primary"
-								onClick={doBackup}
+								variant={handle ? "ghost" : "primary"}
+								onClick={doPick}
 								disabled={Boolean(busy)}
 							>
-								<Icons.upload className="w-3.5 h-3.5" />
-								{busy === "backup" ? "در حال ذخیره…" : "پشتیبان‌گیری"}
+								<Icons.disk className="w-3.5 h-3.5" />
+								{handle ? "تغییر پوشه" : "انتخاب پوشه"}
 							</Button>
-							<Button
-								onClick={() => setRestoreOpen(true)}
-								disabled={Boolean(busy) || !file}
-							>
-								<Icons.download className="w-3.5 h-3.5" />
-								بازیابی
-							</Button>
+							{handle && !granted ? (
+								<Button
+									variant="primary"
+									onClick={doGrant}
+									disabled={Boolean(busy)}
+								>
+									<Icons.unlock className="w-3.5 h-3.5" />
+									اجازهٔ دسترسی
+								</Button>
+							) : (
+								<Button onClick={doForget} disabled={Boolean(busy) || !handle}>
+									<Icons.close className="w-3.5 h-3.5" />
+									فراموش‌کردن پوشه
+								</Button>
+							)}
 						</div>
-					)}
+
+						{handle && granted && (
+							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+								<Button
+									variant="primary"
+									onClick={doBackup}
+									disabled={Boolean(busy)}
+								>
+									<Icons.upload className="w-3.5 h-3.5" />
+									{busy === "backup" ? "در حال ذخیره…" : "پشتیبان‌گیری"}
+								</Button>
+								<Button
+									onClick={() => setRestoreOpen(true)}
+									disabled={Boolean(busy) || !file}
+								>
+									<Icons.download className="w-3.5 h-3.5" />
+									بازیابی
+								</Button>
+							</div>
+						)}
+					</CardActions>
 				</>
 			)}
 
