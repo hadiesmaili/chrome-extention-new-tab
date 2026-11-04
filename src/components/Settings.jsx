@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BACKUP_FILE_NAME } from "../lib/backupenvelope";
 import {
 	faviconUrl,
 	hasPermission,
@@ -29,11 +30,47 @@ import {
 } from "../lib/crypto";
 import { relativeFa, toFa } from "../lib/datetime";
 import {
+	backupToDrive,
+	canDriveBackup,
+	deleteDriveBackup,
+	disconnectDrive,
+	findBackupFile,
+	getLastDrive,
+	isDriveConnected,
+	markDriveRestored,
+	restoreFromDrive,
+} from "../lib/drivebackup";
+import {
+	backupToFolder,
+	clearBackupFolder,
+	ensureBackupPermission,
+	getLastFolder,
+	loadBackupFolder,
+	markFolderRestored,
+	pickBackupFolder,
+	readFolderFileInfo,
+	restoreFromFolder,
+	supportsFolderBackup,
+} from "../lib/foldersync";
+import {
 	appFontCss,
 	canQueryLocalFonts,
 	detectFonts,
 	queryInstalledFonts,
 } from "../lib/fonts";
+import {
+	backupToGist,
+	deleteGist,
+	disconnectGist,
+	findGist,
+	GIST_ORIGINS,
+	getLastGist,
+	gistAccount,
+	hasGistToken,
+	markGistRestored,
+	restoreFromGist,
+	setGistToken,
+} from "../lib/gistsync";
 import {
 	clearLockWallpaper,
 	ensureFolderPermission,
@@ -783,8 +820,850 @@ function CloudSyncCard() {
 	);
 }
 
+/* --------------------------------------------------- drive backup card -- */
+
 /**
- * Both storage cards, side by side.
+ * Green rather than Google's blue: the card beside it is already blue, and two
+ * adjacent Google-branded cards in the same hue read as one feature split in
+ * half instead of the two separate choices they are.
+ */
+const DRIVE_TINT = {
+	shell: "bg-emerald-500/[0.04] border-emerald-500/40",
+	glow: "bg-emerald-400/20",
+	badge: "bg-emerald-500/20 text-brandSoft",
+	dot: "bg-emerald-400",
+};
+
+/**
+ * Manual backup and restore through Google Drive's application data folder.
+ *
+ * The card beside this one is Chrome's own sync: continuous, but capped at
+ * 102,400 bytes and propagated whenever Chrome feels like it. This one is a
+ * button the user presses, with no practical size limit, which is what makes
+ * it the answer for a profile that has outgrown the sync quota.
+ */
+function DriveBackupCard() {
+	const { state, replaceAll } = useStore();
+	const { snapshot, replaceAll: replaceTasks } = useTasks();
+	const { snapshot: scheduleSnapshot, replaceAll: replaceSchedules } =
+		useSchedules();
+	const toast = useToast();
+	const [busy, setBusy] = useState("");
+	const [connected, setConnected] = useState(false);
+	const [last, setLast] = useState(null);
+	const [remote, setRemote] = useState(null);
+	const [restoreOpen, setRestoreOpen] = useState(false);
+
+	/**
+	 * Re-reads the local note and, only when a token is already granted, the
+	 * remote file's metadata. The connection check is deliberately silent:
+	 * opening Settings must never raise Google's account chooser.
+	 */
+	const refresh = useCallback(async () => {
+		if (!canDriveBackup) return;
+		const [online, record] = await Promise.all([
+			isDriveConnected(),
+			getLastDrive(),
+		]);
+		setConnected(online);
+		setLast(record);
+		if (!online) {
+			setRemote(null);
+			return;
+		}
+		try {
+			setRemote(await findBackupFile());
+		} catch {
+			// A metadata read that fails is not worth a toast on mount — the
+			// push or pull the user actually asks for will report it properly.
+			setRemote(null);
+		}
+	}, []);
+
+	useEffect(() => {
+		refresh();
+	}, [refresh]);
+
+	const doBackup = async () => {
+		setBusy("backup");
+		try {
+			const result = await backupToDrive({
+				state,
+				tasks: snapshot(),
+				schedules: scheduleSnapshot(),
+			});
+			toast(
+				`در گوگل درایو ذخیره شد — ${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت`,
+			);
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doRestore = async () => {
+		setBusy("restore");
+		try {
+			const result = await restoreFromDrive();
+			if (!result) {
+				toast("هنوز پشتیبانی در گوگل درایو ذخیره نشده است", "error");
+				return;
+			}
+			const { payload, updatedAt } = result;
+			replaceAll(payload.state ?? payload);
+			if (payload.tasks) await replaceTasks(payload.tasks);
+			if (payload.schedules) await replaceSchedules(payload.schedules);
+			await markDriveRestored(updatedAt);
+			toast("داده‌ها از گوگل درایو بازیابی شد");
+			setRestoreOpen(false);
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doConnect = async () => {
+		setBusy("connect");
+		try {
+			// `findBackupFile` goes through the interactive token path, so this
+			// both signs in and tells the user whether anything is already there
+			// — which is the question someone on a second machine is asking.
+			const file = await findBackupFile();
+			setRemote(file);
+			setConnected(true);
+			toast(
+				file
+					? "به گوگل درایو وصل شد — یک پشتیبان موجود پیدا شد"
+					: "به گوگل درایو وصل شد — هنوز پشتیبانی ذخیره نشده است",
+			);
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doDisconnect = async () => {
+		setBusy("disconnect");
+		try {
+			await disconnectDrive();
+			toast("اتصال این مرورگر به گوگل درایو قطع شد");
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doDelete = async () => {
+		setBusy("delete");
+		try {
+			const removed = await deleteDriveBackup();
+			toast(
+				removed ? "فایل پشتیبان از گوگل درایو حذف شد" : "فایلی برای حذف نبود",
+			);
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	return (
+		<StorageCard
+			tint={DRIVE_TINT}
+			title="پشتیبان‌گیری در گوگل درایو"
+			subtitle="یک فایل پشتیبان در فضای اختصاصی افزونه روی درایو شما — بدون محدودیت ۱۰۰ کیلوبایتی."
+			badge={
+				<span dir="ltr" className="flex items-center gap-1.5">
+					<GoogleGlyph className="w-4 h-4" />
+					<Icons.archive className="w-4 h-4" />
+				</span>
+			}
+		>
+			<p className="text-[11px] text-fgMuted leading-relaxed">
+				همهٔ تنظیمات، نشانک‌ها، تسک‌ها و سررسیدها در یک فایل JSON داخل پوشهٔ
+				<span dir="ltr" className="px-1 font-mono">
+					appDataFolder
+				</span>
+				حساب گوگل شما ذخیره می‌شوند. این پوشه در رابط عادی گوگل درایو دیده نمی‌شود
+				و فقط همین افزونه به آن دسترسی دارد.
+			</p>
+			<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
+				<Icons.shield className="w-4 h-4 shrink-0 mt-0.5" />
+				<span>
+					فایل رمزنگاری نمی‌شود و کلید آن دست گوگل است؛ پس مثل فضای مشترک،
+					گفت‌وگوهای هوش مصنوعی و دادهٔ رمزنگاری‌شده در آن قرار نمی‌گیرند.
+				</span>
+			</div>
+
+			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+				<span>وضعیت اتصال</span>
+				<span className={connected ? "text-brand" : "text-fgMuted"}>
+					{connected ? "متصل به حساب گوگل" : "متصل نیست"}
+				</span>
+			</div>
+			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+				<span>پشتیبان روی درایو</span>
+				<span className="text-brand">
+					{remote
+						? `${relativeFa(Date.parse(remote.modifiedTime))} — ${toFa(((Number(remote.size) || 0) / 1024).toFixed(1))} کیلوبایت`
+						: "یافت نشد"}
+				</span>
+			</div>
+			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+				<span>آخرین کار این دستگاه</span>
+				<span className="text-brand">
+					{last?.at
+						? `${relativeFa(last.at)}${last.direction === "pull" ? " (بازیابی)" : ""}`
+						: "هنوز انجام نشده"}
+				</span>
+			</div>
+
+			{!connected ? (
+				<Button
+					variant="primary"
+					onClick={doConnect}
+					disabled={Boolean(busy) || !canDriveBackup}
+				>
+					<GoogleGlyph className="w-3.5 h-3.5" />
+					{busy === "connect" ? "در حال اتصال…" : "اتصال به حساب گوگل"}
+				</Button>
+			) : (
+				<>
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+						<Button
+							variant="primary"
+							onClick={doBackup}
+							disabled={Boolean(busy)}
+						>
+							<Icons.upload className="w-3.5 h-3.5" />
+							{busy === "backup" ? "در حال ذخیره…" : "پشتیبان‌گیری"}
+						</Button>
+						<Button
+							onClick={() => setRestoreOpen(true)}
+							disabled={Boolean(busy) || !remote}
+						>
+							<Icons.download className="w-3.5 h-3.5" />
+							بازیابی
+						</Button>
+					</div>
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+						<Button onClick={doDisconnect} disabled={Boolean(busy)}>
+							<Icons.close className="w-3.5 h-3.5" />
+							قطع اتصال
+						</Button>
+						<Button
+							variant="danger"
+							onClick={doDelete}
+							disabled={Boolean(busy) || !remote}
+						>
+							<Icons.trash className="w-3.5 h-3.5" />
+							حذف پشتیبان
+						</Button>
+					</div>
+				</>
+			)}
+
+			{!canDriveBackup && (
+				<p className="text-[11px] text-warnSoft/90">
+					این بخش فقط وقتی اکستنشن در کروم نصب شده باشد کار می‌کند.
+				</p>
+			)}
+
+			<Modal
+				open={restoreOpen}
+				title="بازیابی از گوگل درایو"
+				onClose={() => setRestoreOpen(false)}
+				footer={
+					<>
+						<Button onClick={() => setRestoreOpen(false)}>انصراف</Button>
+						<Button
+							variant="primary"
+							onClick={doRestore}
+							disabled={Boolean(busy)}
+						>
+							{busy === "restore" ? "در حال بازیابی…" : "بازیابی و جایگزینی"}
+						</Button>
+					</>
+				}
+			>
+				<div className="text-[11px] text-dangerSoft bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
+					داده‌های این مرورگر با فایل پشتیبان گوگل درایو جایگزین می‌شود. اگر
+					تغییرات این دستگاه تازه‌تر است، اول «پشتیبان‌گیری» را بزنید.
+				</div>
+			</Modal>
+		</StorageCard>
+	);
+}
+
+/* ----------------------------------------------------- gist sync card -- */
+
+const GIST_TINT = {
+	shell: "bg-violet-500/[0.04] border-violet-500/40",
+	glow: "bg-violet-400/20",
+	badge: "bg-violet-500/20 text-insightSoft",
+	dot: "bg-violet-400",
+};
+
+/**
+ * Backup and restore through a secret GitHub Gist.
+ *
+ * The only cloud path here that costs the person shipping the extension
+ * nothing at all: no OAuth client, no Cloud project, no verification review.
+ * The price is a token the user makes by hand, which is a fair ask of the
+ * audience a developer new-tab page has.
+ */
+function GistSyncCard() {
+	const { state, replaceAll } = useStore();
+	const { snapshot, replaceAll: replaceTasks } = useTasks();
+	const { snapshot: scheduleSnapshot, replaceAll: replaceSchedules } =
+		useSchedules();
+	const toast = useToast();
+	const [busy, setBusy] = useState("");
+	const [token, setToken] = useState("");
+	const [connected, setConnected] = useState(false);
+	const [account, setAccount] = useState(null);
+	const [remote, setRemote] = useState(null);
+	const [last, setLast] = useState(null);
+	const [restoreOpen, setRestoreOpen] = useState(false);
+
+	const refresh = useCallback(async () => {
+		const [stored, record] = await Promise.all([hasGistToken(), getLastGist()]);
+		setConnected(stored);
+		setLast(record);
+		if (!stored) {
+			setAccount(null);
+			setRemote(null);
+			return;
+		}
+		// A stored token is not the same as a working one, so the account read
+		// doubles as the liveness check. Failing it only clears the badges —
+		// the error belongs to the button the user actually presses.
+		try {
+			setAccount(await gistAccount());
+			setRemote(await findGist());
+		} catch {
+			setAccount(null);
+			setRemote(null);
+		}
+	}, []);
+
+	useEffect(() => {
+		refresh();
+	}, [refresh]);
+
+	const doSaveToken = async () => {
+		const trimmed = token.trim();
+		if (!trimmed) {
+			toast("توکن را وارد کنید", "error");
+			return;
+		}
+		setBusy("token");
+		try {
+			// The host permission is asked for here rather than at install time,
+			// so somebody who never uses this card is never prompted for GitHub
+			// access. The request must stay inside the click to be allowed.
+			const granted = await requestPermission(GIST_ORIGINS);
+			if (!granted) {
+				toast("دسترسی به api.github.com داده نشد", "error");
+				return;
+			}
+			await setGistToken(trimmed);
+			const who = await gistAccount();
+			setAccount(who);
+			setConnected(true);
+			setToken("");
+			toast(`به گیت‌هاب وصل شد — ${who.login}`);
+			await refresh();
+		} catch (err) {
+			// A token that does not work must not stay stored, or every later
+			// action fails against a credential the user thinks was accepted.
+			await setGistToken("");
+			setConnected(false);
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doBackup = async () => {
+		setBusy("backup");
+		try {
+			const result = await backupToGist({
+				state,
+				tasks: snapshot(),
+				schedules: scheduleSnapshot(),
+			});
+			toast(
+				`در گیست ذخیره شد — ${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت`,
+			);
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doRestore = async () => {
+		setBusy("restore");
+		try {
+			const result = await restoreFromGist();
+			if (!result) {
+				toast("هنوز پشتیبانی در گیست ذخیره نشده است", "error");
+				return;
+			}
+			const { payload, updatedAt } = result;
+			replaceAll(payload.state ?? payload);
+			if (payload.tasks) await replaceTasks(payload.tasks);
+			if (payload.schedules) await replaceSchedules(payload.schedules);
+			await markGistRestored(updatedAt);
+			toast("داده‌ها از گیست بازیابی شد");
+			setRestoreOpen(false);
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doDisconnect = async () => {
+		setBusy("disconnect");
+		try {
+			await disconnectGist();
+			toast("توکن از این مرورگر پاک شد — گیست روی گیت‌هاب دست‌نخورده ماند");
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doDelete = async () => {
+		setBusy("delete");
+		try {
+			const removed = await deleteGist();
+			toast(removed ? "گیست پشتیبان حذف شد" : "گیستی برای حذف نبود");
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	return (
+		<StorageCard
+			tint={GIST_TINT}
+			title="همگام‌سازی با گیست گیت‌هاب"
+			subtitle="یک گیست محرمانه روی حساب گیت‌هاب شما — بدون سقف حجم و بدون هیچ هزینه‌ای."
+			badge={<Icons.braces className="w-4 h-4" />}
+		>
+			<p className="text-[11px] text-fgMuted leading-relaxed">
+				یک توکن شخصی با دامنهٔ <span dir="ltr">gist</span> بسازید و اینجا وارد
+				کنید. افزونه یک گیست محرمانه به نام{" "}
+				<span dir="ltr" className="font-mono">
+					{BACKUP_FILE_NAME}
+				</span>{" "}
+				می‌سازد و از آن به بعد همان را به‌روز می‌کند. روی سیستم دوم فقط همین توکن
+				را وارد کنید تا پشتیبان پیدا شود.
+			</p>
+			<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
+				<Icons.shield className="w-4 h-4 shrink-0 mt-0.5" />
+				<span>
+					«محرمانه» یعنی فهرست‌نشده، نه خصوصی: هرکس نشانی گیست را بداند می‌تواند
+					بخواند. به توکن فقط دامنهٔ <span dir="ltr">gist</span> را بدهید و نه
+					چیز دیگری — همین دامنه به مخازن شما دسترسی ندارد.
+				</span>
+			</div>
+
+			{!connected ? (
+				<>
+					<Field label="توکن شخصی گیت‌هاب">
+						<Input
+							type="password"
+							dir="ltr"
+							placeholder="ghp_…"
+							value={token}
+							onChange={(event) => setToken(event.target.value)}
+						/>
+					</Field>
+					<p className="text-[11px] text-fgMuted leading-relaxed">
+						ساخت توکن:{" "}
+						<span dir="ltr">
+							github.com ← Settings ← Developer settings ← Personal access
+							tokens ← Tokens (classic) ← Generate new token
+						</span>
+						. فقط تیک <span dir="ltr">gist</span> را بزنید.
+					</p>
+					<Button
+						variant="primary"
+						onClick={doSaveToken}
+						disabled={Boolean(busy)}
+					>
+						<Icons.key className="w-3.5 h-3.5" />
+						{busy === "token" ? "در حال بررسی…" : "ذخیره و اتصال"}
+					</Button>
+				</>
+			) : (
+				<>
+					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+						<span>حساب گیت‌هاب</span>
+						<span dir="ltr" className="text-brand">
+							{account?.login ?? "بررسی نشد"}
+						</span>
+					</div>
+					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+						<span>گیست پشتیبان</span>
+						<span className="text-brand">
+							{remote ? relativeFa(Date.parse(remote.updated_at)) : "یافت نشد"}
+						</span>
+					</div>
+					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+						<span>آخرین کار این دستگاه</span>
+						<span className="text-brand">
+							{last?.at
+								? `${relativeFa(last.at)}${last.direction === "pull" ? " (بازیابی)" : ""}`
+								: "هنوز انجام نشده"}
+						</span>
+					</div>
+
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+						<Button
+							variant="primary"
+							onClick={doBackup}
+							disabled={Boolean(busy)}
+						>
+							<Icons.upload className="w-3.5 h-3.5" />
+							{busy === "backup" ? "در حال ذخیره…" : "پشتیبان‌گیری"}
+						</Button>
+						<Button
+							onClick={() => setRestoreOpen(true)}
+							disabled={Boolean(busy) || !remote}
+						>
+							<Icons.download className="w-3.5 h-3.5" />
+							بازیابی
+						</Button>
+					</div>
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+						<Button onClick={doDisconnect} disabled={Boolean(busy)}>
+							<Icons.close className="w-3.5 h-3.5" />
+							پاک‌کردن توکن
+						</Button>
+						<Button
+							variant="danger"
+							onClick={doDelete}
+							disabled={Boolean(busy) || !remote}
+						>
+							<Icons.trash className="w-3.5 h-3.5" />
+							حذف گیست
+						</Button>
+					</div>
+				</>
+			)}
+
+			<Modal
+				open={restoreOpen}
+				title="بازیابی از گیست"
+				onClose={() => setRestoreOpen(false)}
+				footer={
+					<>
+						<Button onClick={() => setRestoreOpen(false)}>انصراف</Button>
+						<Button
+							variant="primary"
+							onClick={doRestore}
+							disabled={Boolean(busy)}
+						>
+							{busy === "restore" ? "در حال بازیابی…" : "بازیابی و جایگزینی"}
+						</Button>
+					</>
+				}
+			>
+				<div className="text-[11px] text-dangerSoft bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
+					داده‌های این مرورگر با محتوای گیست جایگزین می‌شود. اگر تغییرات این
+					دستگاه تازه‌تر است، اول «پشتیبان‌گیری» را بزنید.
+				</div>
+			</Modal>
+		</StorageCard>
+	);
+}
+
+/* --------------------------------------------------- folder sync card -- */
+
+const FOLDER_TINT = {
+	shell: "bg-orange-500/[0.04] border-orange-500/40",
+	glow: "bg-orange-400/20",
+	badge: "bg-orange-500/20 text-warnSoft",
+	dot: "bg-orange-400",
+};
+
+/**
+ * Backup into a folder that some other program keeps in sync.
+ *
+ * The extension only writes a file; Google Drive for desktop, Dropbox,
+ * Nextcloud or Syncthing does the carrying. That is what makes this the one
+ * path with no account, no token and no network code at all — and the one
+ * that works for whichever service the user already happens to run.
+ */
+function FolderSyncCard() {
+	const { state, replaceAll } = useStore();
+	const { snapshot, replaceAll: replaceTasks } = useTasks();
+	const { snapshot: scheduleSnapshot, replaceAll: replaceSchedules } =
+		useSchedules();
+	const toast = useToast();
+	const [busy, setBusy] = useState("");
+	const [handle, setHandle] = useState(null);
+	const [permission, setPermission] = useState("prompt");
+	const [file, setFile] = useState(null);
+	const [last, setLast] = useState(null);
+	const [restoreOpen, setRestoreOpen] = useState(false);
+
+	const refresh = useCallback(async () => {
+		if (!supportsFolderBackup) return;
+		const [stored, record] = await Promise.all([
+			loadBackupFolder(),
+			getLastFolder(),
+		]);
+		setHandle(stored);
+		setLast(record);
+		// Silent: a permission prompt outside a click is rejected by the
+		// browser anyway, so "prompt" here is the honest answer, not a failure.
+		setPermission(
+			stored ? await ensureBackupPermission(stored, false) : "prompt",
+		);
+		setFile(await readFolderFileInfo(stored));
+	}, []);
+
+	useEffect(() => {
+		refresh();
+	}, [refresh]);
+
+	const doPick = async () => {
+		setBusy("pick");
+		try {
+			await pickBackupFolder();
+			toast("پوشه انتخاب شد");
+			await refresh();
+		} catch (err) {
+			// An abort is the user closing the picker, which is not an error.
+			if (err.name !== "AbortError") toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doGrant = async () => {
+		setBusy("grant");
+		try {
+			const granted = await ensureBackupPermission(handle, true);
+			if (granted !== "granted") toast("دسترسی داده نشد", "error");
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doBackup = async () => {
+		setBusy("backup");
+		try {
+			const result = await backupToFolder(handle, {
+				state,
+				tasks: snapshot(),
+				schedules: scheduleSnapshot(),
+			});
+			toast(
+				`در پوشه ذخیره شد — ${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت`,
+			);
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doRestore = async () => {
+		setBusy("restore");
+		try {
+			const result = await restoreFromFolder(handle);
+			if (!result) {
+				toast("در این پوشه فایل پشتیبانی نیست", "error");
+				return;
+			}
+			const { payload, updatedAt } = result;
+			replaceAll(payload.state ?? payload);
+			if (payload.tasks) await replaceTasks(payload.tasks);
+			if (payload.schedules) await replaceSchedules(payload.schedules);
+			await markFolderRestored(updatedAt);
+			toast("داده‌ها از پوشه بازیابی شد");
+			setRestoreOpen(false);
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doForget = async () => {
+		setBusy("forget");
+		try {
+			await clearBackupFolder();
+			toast("پوشه فراموش شد — فایل روی دیسک دست‌نخورده ماند");
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const granted = permission === "granted";
+
+	return (
+		<StorageCard
+			tint={FOLDER_TINT}
+			title="پشتیبان در پوشهٔ همگام‌شده"
+			subtitle="فایل پشتیبان در پوشه‌ای که خودتان انتخاب می‌کنید — بدون هیچ حساب و توکنی."
+			badge={<Icons.disk className="w-4 h-4" />}
+		>
+			<p className="text-[11px] text-fgMuted leading-relaxed">
+				افزونه فقط فایل{" "}
+				<span dir="ltr" className="font-mono">
+					{BACKUP_FILE_NAME}
+				</span>{" "}
+				را در پوشهٔ انتخابی می‌نویسد؛ رساندن آن به سیستم دوم کار همان همگام‌سازی
+				است که از قبل دارید — Google Drive، Dropbox، OneDrive، Nextcloud یا
+				Syncthing. روی سیستم دوم همان پوشه را انتخاب کنید و «بازیابی» را بزنید.
+			</p>
+
+			{!supportsFolderBackup ? (
+				<p className="text-[11px] text-warnSoft/90">
+					این مرورگر از انتخاب پوشه پشتیبانی نمی‌کند.
+				</p>
+			) : (
+				<>
+					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+						<span>پوشهٔ انتخابی</span>
+						<span dir="ltr" className={handle ? "text-brand" : ""}>
+							{handle?.name ?? "انتخاب نشده"}
+						</span>
+					</div>
+					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+						<span>فایل پشتیبان در پوشه</span>
+						<span className="text-brand">
+							{file
+								? `${relativeFa(file.at)} — ${toFa((file.bytes / 1024).toFixed(1))} کیلوبایت`
+								: "یافت نشد"}
+						</span>
+					</div>
+					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+						<span>آخرین کار این دستگاه</span>
+						<span className="text-brand">
+							{last?.at
+								? `${relativeFa(last.at)}${last.direction === "pull" ? " (بازیابی)" : ""}`
+								: "هنوز انجام نشده"}
+						</span>
+					</div>
+
+					{handle && !granted && (
+						<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
+							<Icons.unlock className="w-4 h-4 shrink-0 mt-0.5" />
+							<span>
+								کروم اجازهٔ پوشه را بعد از بستن مرورگر نگه نمی‌دارد. یک‌بار روی
+								«اجازهٔ دسترسی» بزنید — پوشه فراموش نشده است.
+							</span>
+						</div>
+					)}
+
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+						<Button
+							variant={handle ? "ghost" : "primary"}
+							onClick={doPick}
+							disabled={Boolean(busy)}
+						>
+							<Icons.disk className="w-3.5 h-3.5" />
+							{handle ? "تغییر پوشه" : "انتخاب پوشه"}
+						</Button>
+						{handle && !granted ? (
+							<Button
+								variant="primary"
+								onClick={doGrant}
+								disabled={Boolean(busy)}
+							>
+								<Icons.unlock className="w-3.5 h-3.5" />
+								اجازهٔ دسترسی
+							</Button>
+						) : (
+							<Button onClick={doForget} disabled={Boolean(busy) || !handle}>
+								<Icons.close className="w-3.5 h-3.5" />
+								فراموش‌کردن پوشه
+							</Button>
+						)}
+					</div>
+
+					{handle && granted && (
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+							<Button
+								variant="primary"
+								onClick={doBackup}
+								disabled={Boolean(busy)}
+							>
+								<Icons.upload className="w-3.5 h-3.5" />
+								{busy === "backup" ? "در حال ذخیره…" : "پشتیبان‌گیری"}
+							</Button>
+							<Button
+								onClick={() => setRestoreOpen(true)}
+								disabled={Boolean(busy) || !file}
+							>
+								<Icons.download className="w-3.5 h-3.5" />
+								بازیابی
+							</Button>
+						</div>
+					)}
+				</>
+			)}
+
+			<Modal
+				open={restoreOpen}
+				title="بازیابی از پوشه"
+				onClose={() => setRestoreOpen(false)}
+				footer={
+					<>
+						<Button onClick={() => setRestoreOpen(false)}>انصراف</Button>
+						<Button
+							variant="primary"
+							onClick={doRestore}
+							disabled={Boolean(busy)}
+						>
+							{busy === "restore" ? "در حال بازیابی…" : "بازیابی و جایگزینی"}
+						</Button>
+					</>
+				}
+			>
+				<div className="text-[11px] text-dangerSoft bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
+					داده‌های این مرورگر با فایل داخل پوشه جایگزین می‌شود. اگر تغییرات این
+					دستگاه تازه‌تر است، اول «پشتیبان‌گیری» را بزنید.
+				</div>
+			</Modal>
+		</StorageCard>
+	);
+}
+
+/**
+ * All five storage cards.
  *
  * One tab rather than two: the choice between them is the actual decision a
  * reader comes here to make, and that choice cannot be made from inside either
@@ -796,9 +1675,15 @@ function StorageSection() {
 		// `items-stretch` rather than `items-start`: the two cards hold different
 		// amounts of content, and letting the shorter one stop halfway makes the
 		// pair read as one card plus an afterthought instead of two choices.
-		<div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
+		<div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-4 items-stretch">
+			{/* Order is by how little the reader has to set up: the local file
+			    and Chrome's own sync need nothing, the Gist needs a token, the
+			    folder needs a sync client, and Drive needs a Cloud project. */}
 			<BackupCard />
 			<CloudSyncCard />
+			<GistSyncCard />
+			<FolderSyncCard />
+			<DriveBackupCard />
 		</div>
 	);
 }
