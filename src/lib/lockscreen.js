@@ -15,15 +15,46 @@ const PREVIEW_MAX_EDGE = 1920;
    the write failing. */
 const PREVIEW_MAX_CHARS = 2_500_000;
 
-/* The lock state is shared so that locking in one open tab locks the others. It
-   is not a startup state: every new tab opens locked regardless of what is
-   stored here (see App.jsx), which is why there is no synchronous read of it. */
+/* The lock state is shared so that locking in one open tab locks the others.
+   Whether it is also a *startup* state is a setting: with
+   `lockScreen.lockOnOpen` on — the default — every new tab opens locked and
+   this value has no say over it; with it off, the tab reopens however the last
+   one was left.
+
+   It is mirrored into localStorage even under the extension, where
+   chrome.storage.local is the real store, because that second reading has to be
+   synchronous: `paintLockBackdrop` runs before React and before any async
+   storage can answer, and a backdrop painted for a tab that then opens unlocked
+   would cover the app with nothing to take it down. */
 export async function saveLockedState(locked) {
-	if (chromeStorage) {
-		await chromeStorage.set({ [LOCK_KEY]: Boolean(locked) });
-		return;
+	const value = Boolean(locked);
+	mirrorLockedState(value);
+	// Under the extension chrome.storage.local is the real store — it is what
+	// `subscribeLockedState` listens on, and what reaches the other open tabs.
+	if (chromeStorage) await chromeStorage.set({ [LOCK_KEY]: value });
+}
+
+function mirrorLockedState(locked) {
+	try {
+		localStorage.setItem(LOCK_KEY, String(Boolean(locked)));
+	} catch {
+		/* A full or blocked store costs the first paint, never the lock itself. */
 	}
-	localStorage.setItem(LOCK_KEY, String(Boolean(locked)));
+}
+
+/**
+ * The last lock state this browser saw, read synchronously.
+ *
+ * Defaults to locked: an install that has never locked or unlocked anything —
+ * or one whose localStorage was cleared — is safer opening on the lock screen
+ * than opening on the dashboard.
+ */
+export function readLockedStateSync() {
+	try {
+		return localStorage.getItem(LOCK_KEY) !== "false";
+	} catch {
+		return true;
+	}
 }
 
 export function subscribeLockedState(listener) {
@@ -195,6 +226,11 @@ function readLockPaint() {
 export function paintLockBackdrop() {
 	if (document.getElementById(BACKDROP_ID)) return;
 	const paint = readLockPaint();
+	// A tab that is not going to open locked must not be covered for a frame.
+	// `lockOnOpen` rides in the paint record because this runs before the store
+	// is readable; absent — an install from before the setting — means locked,
+	// which is what every tab did then.
+	if (paint?.lockOnOpen === false && !readLockedStateSync()) return;
 	const preview = readLockWallpaperPreview();
 	const background = preview
 		? `url("${preview}") center / cover`

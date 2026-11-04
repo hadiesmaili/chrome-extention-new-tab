@@ -56,6 +56,11 @@ export const defaultState = () => ({
 		schedulesView: "cards",
 		dueAlertDefault: { days: 3, hour: 10, minute: 0 },
 		lockScreen: {
+			// Whether a new tab always opens on the lock screen, or reopens
+			// however the last tab was left. On by default, which is what every
+			// tab did before the switch existed; off makes the stored lock state
+			// a startup state as well as a shared one (see lib/lockscreen.js).
+			lockOnOpen: true,
 			wallpaper: DEFAULT_WALLPAPER,
 			// The weather chip on the clock card. Turning it off stops the
 			// network call too. `weatherCoords` is set when the city came from
@@ -168,6 +173,8 @@ const normalizeLockScreenSettings = (value, defaults) => {
 	if (!isWallpaperPreset(settings.wallpaper))
 		settings.wallpaper = defaults.wallpaper;
 	settings.showWeather = settings.showWeather !== false;
+	// Absent in a backup from before the switch, which is the behaviour it had.
+	settings.lockOnOpen = settings.lockOnOpen !== false;
 	settings.weatherCity =
 		typeof settings.weatherCity === "string" && settings.weatherCity.trim()
 			? settings.weatherCity.trim()

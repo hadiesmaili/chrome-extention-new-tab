@@ -342,7 +342,7 @@ function StorageCard({ title, subtitle, tint, badge, children }) {
 			    the inner corner is rounded — the outer two are the card's own, and
 			    rounding them again would leave a notch against the border. */}
 			<div
-				className={`absolute top-0 end-0 flex items-center gap-1.5 rounded-bl-2xl rounded-br-2xl px-2.5 py-1.5 ${tint.badge}`}
+				className={`absolute top-0 end-0 flex items-center gap-1.5 rounded-br-2xl px-2.5 py-1.5 ${tint.badge}`}
 			>
 				{badge}
 			</div>
@@ -765,6 +765,9 @@ function BackupCard() {
 				<span>سررسیدها در IndexedDB</span>
 				<span className="text-brand">{toFa(planCount)} طرح</span>
 			</div>
+			<p className="text-[10px] text-fgSubtle" dir="ltr">
+				export-YYYY-MM-DD_HH-mm-ss.{FILE_EXT}
+			</p>
 			<CardActions>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 					<Button variant="primary" onClick={() => setExportOpen(true)}>
@@ -783,9 +786,6 @@ function BackupCard() {
 					className="hidden"
 					onChange={pickFile}
 				/>
-				<p className="text-[10px] text-fgSubtle" dir="ltr">
-					export-YYYY-MM-DD_HH-mm-ss.{FILE_EXT}
-				</p>
 			</CardActions>
 
 			<Modal
@@ -1026,6 +1026,11 @@ function CloudSyncCard() {
 				/>
 			</div>
 
+			{!canCloudSync && (
+				<p className="text-[11px] text-warnSoft/90">
+					این بخش فقط وقتی اکستنشن در کروم نصب شده باشد کار می‌کند.
+				</p>
+			)}
 			<CardActions>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 					<Button variant="primary" onClick={doPush} disabled={Boolean(busy)}>
@@ -1037,12 +1042,6 @@ function CloudSyncCard() {
 						بازیابی از فضای مشترک
 					</Button>
 				</div>
-
-				{!canCloudSync && (
-					<p className="text-[11px] text-warnSoft/90">
-						این بخش فقط وقتی اکستنشن در کروم نصب شده باشد کار می‌کند.
-					</p>
-				)}
 			</CardActions>
 
 			<Modal
@@ -1293,6 +1292,11 @@ function DriveBackupCard() {
 				</span>
 			</div>
 
+			{!canDriveBackup && (
+				<p className="text-[11px] text-warnSoft/90">
+					این بخش فقط وقتی اکستنشن در کروم نصب شده باشد کار می‌کند.
+				</p>
+			)}
 			<CardActions>
 				{!connected ? (
 					<Button
@@ -1337,12 +1341,6 @@ function DriveBackupCard() {
 							</Button>
 						</div>
 					</>
-				)}
-
-				{!canDriveBackup && (
-					<p className="text-[11px] text-warnSoft/90">
-						این بخش فقط وقتی اکستنشن در کروم نصب شده باشد کار می‌کند.
-					</p>
 				)}
 			</CardActions>
 
@@ -2605,6 +2603,27 @@ function LockScreenSettings({ settings, setSettings }) {
 					</div>
 				)}
 			</Modal>
+
+			{/* Two defensible answers, so it is a switch rather than a decision
+			    made for the user: a shared machine wants the lock on every new
+			    tab, and a personal one wants to stop unlocking it all day. */}
+			<div className="rounded-2xl bg-elevated/60 border border-borderDark/70 px-4 py-4 space-y-3">
+				<Switch
+					label="قفل در هر تب جدید"
+					hint="با هر تب جدید صفحهٔ قفل باز می‌شود"
+					checked={settings.lockOnOpen !== false}
+					onChange={(checked) =>
+						setSettings({
+							lockScreen: { ...settings, lockOnOpen: checked },
+						})
+					}
+				/>
+				<p className="text-[10px] text-fgSubtle leading-relaxed">
+					خاموش که باشد، تب جدید همان‌طور باز می‌شود که آخرین تب را رها کرده‌اید:
+					اگر قفل کرده بودید قفل است، اگر باز بود باز. روشن که باشد — حالت
+					پیش‌فرض — هر تب جدید قفل است و باز کردن قفل فقط به همان تب مربوط می‌شود.
+				</p>
+			</div>
 
 			{/* The one part of the app that talks to the network, so the trade-off
 			    is spelled out next to the switch that enables it. */}
