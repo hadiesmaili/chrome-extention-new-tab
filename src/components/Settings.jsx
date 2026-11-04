@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BACKUP_FILE_NAME } from "../lib/backupenvelope";
+import { applyExtras, collectExtras } from "../lib/backupextras";
 import {
 	faviconUrl,
 	hasPermission,
@@ -385,6 +386,209 @@ const CLOUD_TINT = {
 	dot: "bg-blue-400",
 };
 
+/* ------------------------------------------------- shared backup plumbing -- */
+
+/**
+ * The four sources a backup is assembled from, and the four it is applied to.
+ *
+ * Settings live in the store, tasks and «سررسید» in an IndexedDB database
+ * each, and the binaries — the «کلیپ‌بورد» history and the lock-screen photo —
+ * in two more (see lib/backupextras.js). Every backend needs all four, so
+ * collecting them lives here rather than four times over.
+ */
+function useBackupTransfer() {
+	const { state, replaceAll } = useStore();
+	const { snapshot, replaceAll: replaceTasks } = useTasks();
+	const { snapshot: scheduleSnapshot, replaceAll: replaceSchedules } =
+		useSchedules();
+
+	/** The profile as a backend wants it, plus whatever had to be left behind. */
+	const collect = useCallback(async () => {
+		const { extras, notes } = await collectExtras();
+		return {
+			parts: {
+				state,
+				tasks: snapshot(),
+				schedules: scheduleSnapshot(),
+				extras,
+			},
+			notes,
+		};
+	}, [state, snapshot, scheduleSnapshot]);
+
+	/**
+	 * Replaces the local profile with a restored one.
+	 *
+	 * Settings first, then the databases: `replaceAll` is synchronous state and
+	 * the rest are awaited writes, so a failure in one of them leaves the
+	 * settings already restored rather than nothing at all. `extras` is applied
+	 * last because it is the only part an old backup can legitimately lack.
+	 */
+	const apply = useCallback(
+		async ({ payload, extras }) => {
+			replaceAll(payload.state ?? payload);
+			if (payload.tasks) await replaceTasks(payload.tasks);
+			if (payload.schedules) await replaceSchedules(payload.schedules);
+			return applyExtras(extras);
+		},
+		[replaceAll, replaceTasks, replaceSchedules],
+	);
+
+	return { collect, apply };
+}
+
+/**
+ * The secure/normal switch, shared by all three cloud backends.
+ *
+ * One setting rather than one per backend: it is a statement about how much the
+ * user trusts whatever holds their backup, not about Drive versus Gist, and a
+ * profile where two of the three are sealed is a profile with a hole in it.
+ *
+ * Sync storage is deliberately not covered — see the note on the sync card.
+ */
+function SecureBackupSwitch({ settings, setSettings }) {
+	return (
+		<div className="space-y-2 bg-surface border border-borderDark rounded-xl px-3 py-2.5">
+			<Switch
+				checked={Boolean(settings.backupSecure)}
+				onChange={(value) => setSettings({ backupSecure: value })}
+				label="حالت امن (رمزنگاری با رمز عبور)"
+				hint={
+					settings.backupSecure
+						? "هر پشتیبان‌گیری و هر بازیابی رمز عبور می‌پرسد. فایل با AES-256-GCM رمز می‌شود و میزبان آن نمی‌تواند محتوایش را بخواند."
+						: "فایل پشتیبان به‌صورت JSON خوانا ذخیره می‌شود — میزبان آن (گوگل، گیت‌هاب یا سرویس همگام‌سازی پوشه) می‌تواند یادداشت‌ها و تنظیمات را بخواند."
+				}
+			/>
+		</div>
+	);
+}
+
+/**
+ * The password prompt both directions share.
+ *
+ * `mode: "seal"` asks twice, because a typo in a password that is never stored
+ * anywhere produces a backup nobody can open — including the person who just
+ * made it. `mode: "open"` asks once: a wrong one is caught by the GCM tag and
+ * reported, so there is nothing a confirmation field would add.
+ */
+function BackupPasswordModal({ open, mode, busy, onClose, onSubmit }) {
+	const [password, setPassword] = useState("");
+	const [confirm, setConfirm] = useState("");
+
+	// Cleared on every open rather than on close, so a cancelled prompt cannot
+	// leave the previous password sitting in a React state for the next one.
+	useEffect(() => {
+		if (open) {
+			setPassword("");
+			setConfirm("");
+		}
+	}, [open]);
+
+	const sealing = mode === "seal";
+	const ready = sealing
+		? password.length >= 4 && password === confirm
+		: password.length > 0;
+	const submit = () => ready && !busy && onSubmit(password);
+
+	return (
+		<Modal
+			open={open}
+			title={sealing ? "رمز عبور پشتیبان" : "این پشتیبان رمزنگاری شده است"}
+			onClose={onClose}
+			footer={
+				<>
+					<Button onClick={onClose}>انصراف</Button>
+					<Button variant="primary" onClick={submit} disabled={!ready || busy}>
+						{busy
+							? sealing
+								? "در حال رمزنگاری…"
+								: "در حال بازگشایی…"
+							: sealing
+								? "رمزنگاری و ذخیره"
+								: "بازگشایی و بازیابی"}
+					</Button>
+				</>
+			}
+		>
+			{sealing ? (
+				<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
+					<Icons.lock className="w-4 h-4 shrink-0 mt-0.5" />
+					<span>
+						این رمز هیچ‌جا ذخیره نمی‌شود. اگر آن را فراموش کنید، این پشتیبان قابل
+						بازیابی نیست — حتی توسط ما.
+					</span>
+				</div>
+			) : (
+				<p className="text-[11px] text-fgMuted leading-relaxed">
+					این پشتیبان در حالت امن ساخته شده است. همان رمزی را وارد کنید که هنگام
+					پشتیبان‌گیری انتخاب کرده بودید.
+				</p>
+			)}
+			<Field
+				label="رمز عبور"
+				hint={
+					sealing ? "حداقل ۴ کاراکتر — ترجیحاً عبارت بلند و یکتا." : undefined
+				}
+			>
+				<Input
+					type="password"
+					autoFocus
+					dir="ltr"
+					value={password}
+					onChange={(e) => setPassword(e.target.value)}
+					onKeyDown={(e) => e.key === "Enter" && !sealing && submit()}
+				/>
+			</Field>
+			{sealing && (
+				<Field label="تکرار رمز عبور">
+					<Input
+						type="password"
+						dir="ltr"
+						value={confirm}
+						onChange={(e) => setConfirm(e.target.value)}
+						onKeyDown={(e) => e.key === "Enter" && submit()}
+					/>
+				</Field>
+			)}
+		</Modal>
+	);
+}
+
+/**
+ * Drives the two password prompts a backend needs.
+ *
+ * A push in secure mode has to ask before it runs; a pull has to ask only once
+ * it has seen that the remote file is sealed, which it cannot know in advance —
+ * a second machine may have pushed in either mode. So the pull runs
+ * optimistically, and `BackupLockedError` is the signal to prompt and retry
+ * rather than an error to report.
+ */
+function usePasswordGate() {
+	const [prompt, setPrompt] = useState(null);
+
+	/** Runs `job(password)`, asking for a password first when sealing. */
+	const push = useCallback((secure, job) => {
+		if (!secure) return job("");
+		setPrompt({ mode: "seal", job });
+		return undefined;
+	}, []);
+
+	/** Runs `job(password)`, asking only if the remote turns out to be sealed. */
+	const pull = useCallback(async (job) => {
+		try {
+			return await job("");
+		} catch (err) {
+			if (!err?.locked) throw err;
+			setPrompt({ mode: "open", job });
+			return undefined;
+		}
+	}, []);
+
+	const close = useCallback(() => setPrompt(null), []);
+
+	return { prompt, push, pull, close };
+}
+
 function BackupCard() {
 	const { state, replaceAll } = useStore();
 	// Tasks are no longer part of `state`, so the envelope has to collect them
@@ -421,6 +625,9 @@ function BackupCard() {
 			return toast("رمز عبور و تکرار آن یکسان نیستند", "error");
 		setBusy(true);
 		try {
+			// The binaries — clipboard history and the lock-screen photo — are
+			// read here rather than taken from `state`, which holds neither.
+			const { extras, notes } = await collectExtras();
 			const file = await encryptBackup(
 				{
 					app: "DevTab",
@@ -428,11 +635,17 @@ function BackupCard() {
 					state,
 					tasks: snapshot(),
 					schedules: scheduleSnapshot(),
+					extras,
 				},
 				password,
 			);
 			downloadText(backupFileName(), file);
-			toast("فایل پشتیبان رمزنگاری‌شده ساخته شد");
+			toast(
+				notes.length
+					? `فایل پشتیبان ساخته شد — ${notes.join("، ")}`
+					: "فایل پشتیبان رمزنگاری‌شده ساخته شد",
+				notes.length ? "info" : "ok",
+			);
 			setExportOpen(false);
 			setPassword("");
 			setConfirmPw("");
@@ -481,8 +694,16 @@ function BackupCard() {
 			if (payload?.schedules) {
 				await replaceSchedules(payload.schedules);
 			}
+			// Also absent from an older backup, in which case the clipboard and
+			// the lock-screen photo already on this device are left alone.
+			const notes = await applyExtras(payload?.extras);
 
-			toast("اطلاعات با موفقیت بازیابی شد");
+			toast(
+				notes.length
+					? `بازیابی انجام شد — ${notes.join("، ")}`
+					: "اطلاعات با موفقیت بازیابی شد",
+				notes.length ? "info" : "ok",
+			);
 			setImportOpen(false);
 			setPendingFile(null);
 			setPassword("");
@@ -509,6 +730,11 @@ function BackupCard() {
 				خروجی با الگوریتم <span className=" ">AES-256-GCM</span> و کلید مشتق‌شده
 				از رمز عبور شما (<span className=" ">PBKDF2-SHA256</span>، ۳۱۰٬۰۰۰
 				تکرار) رمز می‌شود. بدون رمز عبور، فایل قابل بازگشایی نیست — حتی توسط ما.
+			</p>
+			<p className="text-[11px] text-fgMuted leading-relaxed">
+				محتوای فایل: همهٔ تنظیمات، تم و فونت، سرویس‌های محلی، یادداشت‌ها، تسک‌ها و
+				سررسیدها، لاک‌اسکرین با همهٔ ویجت‌هایش (ساعت و لینک‌ها) و عکس انتخابی‌اش، و
+				تاریخچهٔ کلیپ‌بورد. گفت‌وگوهای هوش مصنوعی روی همین دستگاه می‌مانند.
 			</p>
 			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
 				<span>حجم تنظیمات و نشانک‌ها</span>
@@ -745,7 +971,9 @@ function CloudSyncCard() {
 				تنظیمات، نشانک‌ها، تسک‌ها و سررسیدها در فضای همگام‌سازی حساب گوگل ذخیره
 				می‌شوند. داده‌ها برای جا شدن در سهمیهٔ{" "}
 				<span dir="ltr">{toFa(SYNC_QUOTA_BYTES / 1024)}</span> کیلوبایتی گوگل
-				فشرده و تکه‌تکه ذخیره می‌شوند.
+				فشرده و تکه‌تکه ذخیره می‌شوند. همین سهمیه است که تاریخچهٔ کلیپ‌بورد و عکس
+				لاک‌اسکرین را از این مسیر بیرون می‌گذارد — یک تصویر از کل سهمیه بزرگ‌تر
+				است؛ آن‌ها فقط در پشتیبان فایلی و سه مسیر ابری پایین می‌آیند.
 			</p>
 			<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
 				<Icons.shield className="w-4 h-4 shrink-0 mt-0.5" />
@@ -843,10 +1071,10 @@ const DRIVE_TINT = {
  * it the answer for a profile that has outgrown the sync quota.
  */
 function DriveBackupCard() {
-	const { state, replaceAll } = useStore();
-	const { snapshot, replaceAll: replaceTasks } = useTasks();
-	const { snapshot: scheduleSnapshot, replaceAll: replaceSchedules } =
-		useSchedules();
+	const { state, setSettings } = useStore();
+	const { collect, apply } = useBackupTransfer();
+	const gate = usePasswordGate();
+	const secure = Boolean(state.settings.backupSecure);
 	const toast = useToast();
 	const [busy, setBusy] = useState("");
 	const [connected, setConnected] = useState(false);
@@ -884,17 +1112,19 @@ function DriveBackupCard() {
 		refresh();
 	}, [refresh]);
 
-	const doBackup = async () => {
+	const push = async (password) => {
 		setBusy("backup");
 		try {
-			const result = await backupToDrive({
-				state,
-				tasks: snapshot(),
-				schedules: scheduleSnapshot(),
-			});
+			const { parts, notes } = await collect();
+			const result = await backupToDrive({ ...parts, password });
+			const size = `${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت`;
 			toast(
-				`در گوگل درایو ذخیره شد — ${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت`,
+				notes.length
+					? `در گوگل درایو ذخیره شد (${size}) — ${notes.join("، ")}`
+					: `در گوگل درایو ذخیره شد — ${size}`,
+				notes.length ? "info" : "ok",
 			);
+			gate.close();
 			await refresh();
 		} catch (err) {
 			toast(err.message, "error");
@@ -903,28 +1133,42 @@ function DriveBackupCard() {
 		}
 	};
 
-	const doRestore = async () => {
+	const pull = async (password) => {
 		setBusy("restore");
 		try {
-			const result = await restoreFromDrive();
+			const result = await restoreFromDrive(password);
 			if (!result) {
 				toast("هنوز پشتیبانی در گوگل درایو ذخیره نشده است", "error");
 				return;
 			}
-			const { payload, updatedAt } = result;
-			replaceAll(payload.state ?? payload);
-			if (payload.tasks) await replaceTasks(payload.tasks);
-			if (payload.schedules) await replaceSchedules(payload.schedules);
-			await markDriveRestored(updatedAt);
-			toast("داده‌ها از گوگل درایو بازیابی شد");
+			const notes = await apply(result);
+			await markDriveRestored(result.updatedAt);
+			toast(
+				notes.length
+					? `بازیابی از گوگل درایو انجام شد — ${notes.join("، ")}`
+					: "داده‌ها از گوگل درایو بازیابی شد",
+				notes.length ? "info" : "ok",
+			);
+			gate.close();
 			setRestoreOpen(false);
 			await refresh();
 		} catch (err) {
+			// A locked file is not a failure: `gate.pull` turns it into the
+			// password prompt, so it has to travel out of here untouched. The
+			// confirmation modal closes on the way, or the prompt would open
+			// over it and the page would carry two stacked dialogs.
+			if (err?.locked) {
+				setRestoreOpen(false);
+				throw err;
+			}
 			toast(err.message, "error");
 		} finally {
 			setBusy("");
 		}
 	};
+
+	const doBackup = () => gate.push(secure, push);
+	const doRestore = () => gate.pull(pull);
 
 	const doConnect = async () => {
 		setBusy("connect");
@@ -996,13 +1240,16 @@ function DriveBackupCard() {
 				حساب گوگل شما ذخیره می‌شوند. این پوشه در رابط عادی گوگل درایو دیده نمی‌شود
 				و فقط همین افزونه به آن دسترسی دارد.
 			</p>
-			<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
-				<Icons.shield className="w-4 h-4 shrink-0 mt-0.5" />
-				<span>
-					فایل رمزنگاری نمی‌شود و کلید آن دست گوگل است؛ پس مثل فضای مشترک،
-					گفت‌وگوهای هوش مصنوعی و دادهٔ رمزنگاری‌شده در آن قرار نمی‌گیرند.
-				</span>
-			</div>
+			{!secure && (
+				<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
+					<Icons.shield className="w-4 h-4 shrink-0 mt-0.5" />
+					<span>
+						در حالت معمولی فایل رمزنگاری نمی‌شود و کلید آن دست گوگل است؛ پس
+						گفت‌وگوهای هوش مصنوعی و دادهٔ رمزنگاری‌شده در آن قرار نمی‌گیرند.
+					</span>
+				</div>
+			)}
+			<SecureBackupSwitch settings={state.settings} setSettings={setSettings} />
 
 			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
 				<span>وضعیت اتصال</span>
@@ -1100,6 +1347,14 @@ function DriveBackupCard() {
 					تغییرات این دستگاه تازه‌تر است، اول «پشتیبان‌گیری» را بزنید.
 				</div>
 			</Modal>
+
+			<BackupPasswordModal
+				open={Boolean(gate.prompt)}
+				mode={gate.prompt?.mode}
+				busy={Boolean(busy)}
+				onClose={gate.close}
+				onSubmit={(password) => gate.prompt?.job(password)}
+			/>
 		</StorageCard>
 	);
 }
@@ -1122,10 +1377,10 @@ const GIST_TINT = {
  * audience a developer new-tab page has.
  */
 function GistSyncCard() {
-	const { state, replaceAll } = useStore();
-	const { snapshot, replaceAll: replaceTasks } = useTasks();
-	const { snapshot: scheduleSnapshot, replaceAll: replaceSchedules } =
-		useSchedules();
+	const { state, setSettings } = useStore();
+	const { collect, apply } = useBackupTransfer();
+	const gate = usePasswordGate();
+	const secure = Boolean(state.settings.backupSecure);
 	const toast = useToast();
 	const [busy, setBusy] = useState("");
 	const [token, setToken] = useState("");
@@ -1194,17 +1449,19 @@ function GistSyncCard() {
 		}
 	};
 
-	const doBackup = async () => {
+	const push = async (password) => {
 		setBusy("backup");
 		try {
-			const result = await backupToGist({
-				state,
-				tasks: snapshot(),
-				schedules: scheduleSnapshot(),
-			});
+			const { parts, notes } = await collect();
+			const result = await backupToGist({ ...parts, password });
+			const size = `${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت`;
 			toast(
-				`در گیست ذخیره شد — ${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت`,
+				notes.length
+					? `در گیست ذخیره شد (${size}) — ${notes.join("، ")}`
+					: `در گیست ذخیره شد — ${size}`,
+				notes.length ? "info" : "ok",
 			);
+			gate.close();
 			await refresh();
 		} catch (err) {
 			toast(err.message, "error");
@@ -1213,28 +1470,40 @@ function GistSyncCard() {
 		}
 	};
 
-	const doRestore = async () => {
+	const pull = async (password) => {
 		setBusy("restore");
 		try {
-			const result = await restoreFromGist();
+			const result = await restoreFromGist(password);
 			if (!result) {
 				toast("هنوز پشتیبانی در گیست ذخیره نشده است", "error");
 				return;
 			}
-			const { payload, updatedAt } = result;
-			replaceAll(payload.state ?? payload);
-			if (payload.tasks) await replaceTasks(payload.tasks);
-			if (payload.schedules) await replaceSchedules(payload.schedules);
-			await markGistRestored(updatedAt);
-			toast("داده‌ها از گیست بازیابی شد");
+			const notes = await apply(result);
+			await markGistRestored(result.updatedAt);
+			toast(
+				notes.length
+					? `بازیابی از گیست انجام شد — ${notes.join("، ")}`
+					: "داده‌ها از گیست بازیابی شد",
+				notes.length ? "info" : "ok",
+			);
+			gate.close();
 			setRestoreOpen(false);
 			await refresh();
 		} catch (err) {
+			// See the Drive card: a locked file has to reach `gate.pull`, and the
+			// confirmation modal closes before the prompt opens.
+			if (err?.locked) {
+				setRestoreOpen(false);
+				throw err;
+			}
 			toast(err.message, "error");
 		} finally {
 			setBusy("");
 		}
 	};
+
+	const doBackup = () => gate.push(secure, push);
+	const doRestore = () => gate.pull(pull);
 
 	const doDisconnect = async () => {
 		setBusy("disconnect");
@@ -1284,8 +1553,10 @@ function GistSyncCard() {
 					«محرمانه» یعنی فهرست‌نشده، نه خصوصی: هرکس نشانی گیست را بداند می‌تواند
 					بخواند. به توکن فقط دامنهٔ <span dir="ltr">gist</span> را بدهید و نه
 					چیز دیگری — همین دامنه به مخازن شما دسترسی ندارد.
+					{!secure && " روی این مسیر، حالت امن را روشن کنید."}
 				</span>
 			</div>
+			<SecureBackupSwitch settings={state.settings} setSettings={setSettings} />
 
 			{!connected ? (
 				<>
@@ -1394,6 +1665,14 @@ function GistSyncCard() {
 					دستگاه تازه‌تر است، اول «پشتیبان‌گیری» را بزنید.
 				</div>
 			</Modal>
+
+			<BackupPasswordModal
+				open={Boolean(gate.prompt)}
+				mode={gate.prompt?.mode}
+				busy={Boolean(busy)}
+				onClose={gate.close}
+				onSubmit={(password) => gate.prompt?.job(password)}
+			/>
 		</StorageCard>
 	);
 }
@@ -1416,10 +1695,10 @@ const FOLDER_TINT = {
  * that works for whichever service the user already happens to run.
  */
 function FolderSyncCard() {
-	const { state, replaceAll } = useStore();
-	const { snapshot, replaceAll: replaceTasks } = useTasks();
-	const { snapshot: scheduleSnapshot, replaceAll: replaceSchedules } =
-		useSchedules();
+	const { state, setSettings } = useStore();
+	const { collect, apply } = useBackupTransfer();
+	const gate = usePasswordGate();
+	const secure = Boolean(state.settings.backupSecure);
 	const toast = useToast();
 	const [busy, setBusy] = useState("");
 	const [handle, setHandle] = useState(null);
@@ -1475,17 +1754,19 @@ function FolderSyncCard() {
 		}
 	};
 
-	const doBackup = async () => {
+	const push = async (password) => {
 		setBusy("backup");
 		try {
-			const result = await backupToFolder(handle, {
-				state,
-				tasks: snapshot(),
-				schedules: scheduleSnapshot(),
-			});
+			const { parts, notes } = await collect();
+			const result = await backupToFolder(handle, { ...parts, password });
+			const size = `${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت`;
 			toast(
-				`در پوشه ذخیره شد — ${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت`,
+				notes.length
+					? `در پوشه ذخیره شد (${size}) — ${notes.join("، ")}`
+					: `در پوشه ذخیره شد — ${size}`,
+				notes.length ? "info" : "ok",
 			);
+			gate.close();
 			await refresh();
 		} catch (err) {
 			toast(err.message, "error");
@@ -1494,28 +1775,40 @@ function FolderSyncCard() {
 		}
 	};
 
-	const doRestore = async () => {
+	const pull = async (password) => {
 		setBusy("restore");
 		try {
-			const result = await restoreFromFolder(handle);
+			const result = await restoreFromFolder(handle, password);
 			if (!result) {
 				toast("در این پوشه فایل پشتیبانی نیست", "error");
 				return;
 			}
-			const { payload, updatedAt } = result;
-			replaceAll(payload.state ?? payload);
-			if (payload.tasks) await replaceTasks(payload.tasks);
-			if (payload.schedules) await replaceSchedules(payload.schedules);
-			await markFolderRestored(updatedAt);
-			toast("داده‌ها از پوشه بازیابی شد");
+			const notes = await apply(result);
+			await markFolderRestored(result.updatedAt);
+			toast(
+				notes.length
+					? `بازیابی از پوشه انجام شد — ${notes.join("، ")}`
+					: "داده‌ها از پوشه بازیابی شد",
+				notes.length ? "info" : "ok",
+			);
+			gate.close();
 			setRestoreOpen(false);
 			await refresh();
 		} catch (err) {
+			// See the Drive card: a locked file has to reach `gate.pull`, and the
+			// confirmation modal closes before the prompt opens.
+			if (err?.locked) {
+				setRestoreOpen(false);
+				throw err;
+			}
 			toast(err.message, "error");
 		} finally {
 			setBusy("");
 		}
 	};
+
+	const doBackup = () => gate.push(secure, push);
+	const doRestore = () => gate.pull(pull);
 
 	const doForget = async () => {
 		setBusy("forget");
@@ -1548,6 +1841,7 @@ function FolderSyncCard() {
 				است که از قبل دارید — Google Drive، Dropbox، OneDrive، Nextcloud یا
 				Syncthing. روی سیستم دوم همان پوشه را انتخاب کنید و «بازیابی» را بزنید.
 			</p>
+			<SecureBackupSwitch settings={state.settings} setSettings={setSettings} />
 
 			{!supportsFolderBackup ? (
 				<p className="text-[11px] text-warnSoft/90">
@@ -1658,6 +1952,14 @@ function FolderSyncCard() {
 					دستگاه تازه‌تر است، اول «پشتیبان‌گیری» را بزنید.
 				</div>
 			</Modal>
+
+			<BackupPasswordModal
+				open={Boolean(gate.prompt)}
+				mode={gate.prompt?.mode}
+				busy={Boolean(busy)}
+				onClose={gate.close}
+				onSubmit={(password) => gate.prompt?.job(password)}
+			/>
 		</StorageCard>
 	);
 }

@@ -14,8 +14,8 @@
 
 import {
 	BACKUP_FILE_NAME,
-	buildEnvelope,
-	parseEnvelope,
+	readBackup,
+	serializeBackup,
 } from "./backupenvelope.js";
 
 const api = typeof chrome !== "undefined" ? chrome : undefined;
@@ -214,12 +214,23 @@ export async function findGist() {
 	return found ?? null;
 }
 
-/** Writes the profile to the gist, creating it on the first push. */
-export async function backupToGist({ state, tasks, schedules }) {
-	const json = JSON.stringify(
-		buildEnvelope({ state, tasks, schedules }),
-		null,
-		2,
+/**
+ * Writes the profile to the gist, creating it on the first push.
+ *
+ * A non-empty `password` seals the file before it leaves the browser. A
+ * private gist is private, not secret — GitHub can read it, and anyone with
+ * the URL can too — so the secure mode matters most on this backend.
+ */
+export async function backupToGist({
+	state,
+	tasks,
+	schedules,
+	extras = null,
+	password = "",
+}) {
+	const json = await serializeBackup(
+		{ state, tasks, schedules, extras },
+		password,
 	);
 	const existing = await findGist();
 	const body = JSON.stringify({
@@ -246,8 +257,12 @@ export async function backupToGist({ state, tasks, schedules }) {
 	return { ...record, id: saved.id, url: saved.html_url };
 }
 
-/** Reads the backup back, or null when this token has never pushed one. */
-export async function restoreFromGist() {
+/**
+ * Reads the backup back, or null when this token has never pushed one.
+ *
+ * Throws `BackupLockedError` when the file is sealed and no password came in.
+ */
+export async function restoreFromGist(password = "") {
 	const gist = await findGist();
 	const file = gist?.files?.[BACKUP_FILE_NAME];
 	if (!file) return null;
@@ -259,7 +274,7 @@ export async function restoreFromGist() {
 		? await fetch(file.raw_url).then((response) => response.text())
 		: file.content;
 
-	const parsed = parseEnvelope(text);
+	const parsed = await readBackup(text, password);
 	return {
 		...parsed,
 		updatedAt: parsed.updatedAt ?? gist.updated_at ?? null,

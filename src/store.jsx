@@ -34,6 +34,11 @@ export const defaultState = () => ({
 		focusMode: true,
 		faDigits: true,
 		autoProbePorts: true,
+		// Whether the three cloud backup paths seal their file with a password
+		// (lib/backupenvelope.js). Off by default, which is the behaviour every
+		// install had before the switch existed; the password itself is never
+		// stored, so turning this on means being asked on every push and pull.
+		backupSecure: false,
 		pomodoro: { focus: 25, short: 5, long: 15 },
 		// Which tab the next new tab opens on; written on every tab click.
 		activeTab: "dashboard",

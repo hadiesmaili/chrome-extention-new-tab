@@ -15,8 +15,8 @@
 
 import {
 	BACKUP_FILE_NAME,
-	buildEnvelope,
-	parseEnvelope,
+	readBackup,
+	serializeBackup,
 } from "./backupenvelope.js";
 
 const api = typeof chrome !== "undefined" ? chrome : undefined;
@@ -138,13 +138,21 @@ export async function readFolderFileInfo(handle) {
 	}
 }
 
-/** Writes the profile into the folder, replacing any earlier backup. */
-export async function backupToFolder(handle, { state, tasks, schedules }) {
+/**
+ * Writes the profile into the folder, replacing any earlier backup.
+ *
+ * A non-empty `password` seals the file; the other machine's restore detects
+ * that from the bytes and asks for it. The sync service the folder sits in
+ * sees only the sealed text, which is the point of the secure mode here.
+ */
+export async function backupToFolder(
+	handle,
+	{ state, tasks, schedules, extras = null, password = "" },
+) {
 	await requireGranted(handle, true);
-	const json = JSON.stringify(
-		buildEnvelope({ state, tasks, schedules }),
-		null,
-		2,
+	const json = await serializeBackup(
+		{ state, tasks, schedules, extras },
+		password,
 	);
 	const fileHandle = await handle.getFileHandle(BACKUP_FILE_NAME, {
 		create: true,
@@ -165,8 +173,13 @@ export async function backupToFolder(handle, { state, tasks, schedules }) {
 	return record;
 }
 
-/** Reads the backup back, or null when the folder holds none. */
-export async function restoreFromFolder(handle) {
+/**
+ * Reads the backup back, or null when the folder holds none.
+ *
+ * Throws `BackupLockedError` when the file is sealed and no password came in,
+ * which is the restore screen's cue to prompt and call again.
+ */
+export async function restoreFromFolder(handle, password = "") {
 	await requireGranted(handle, true);
 	let file;
 	try {
@@ -174,7 +187,7 @@ export async function restoreFromFolder(handle) {
 	} catch {
 		return null;
 	}
-	const parsed = parseEnvelope(await file.text());
+	const parsed = await readBackup(await file.text(), password);
 	return {
 		...parsed,
 		updatedAt: parsed.updatedAt ?? new Date(file.lastModified).toISOString(),

@@ -15,7 +15,7 @@ const ITERATIONS = 310000;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-function toB64(bytes) {
+export function toB64(bytes) {
 	let s = "";
 	const arr = new Uint8Array(bytes);
 	for (let i = 0; i < arr.length; i += 0x8000) {
@@ -24,7 +24,7 @@ function toB64(bytes) {
 	return btoa(s);
 }
 
-function fromB64(b64) {
+export function fromB64(b64) {
 	const bin = atob(b64);
 	const out = new Uint8Array(bin.length);
 	for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -110,6 +110,24 @@ export async function decryptBackup(fileText, password) {
 		throw new Error("رمز عبور نادرست است یا فایل دستکاری شده.");
 	}
 	return JSON.parse(dec.decode(plain));
+}
+
+/**
+ * Whether a backup file's text is one of the encrypted containers above.
+ *
+ * A cloud backend holds whichever of the two shapes the machine that pushed it
+ * chose, so a restore has to look before it parses: the plain envelope is JSON
+ * with a `data` object, the encrypted one carries the magic and a base64
+ * string. Anything unparseable answers `false` and is left to the plain parser
+ * to reject with its own message.
+ */
+export function isEncryptedBackup(text) {
+	if (typeof text !== "string") return text?.magic === MAGIC;
+	try {
+		return JSON.parse(text)?.magic === MAGIC;
+	} catch {
+		return false;
+	}
 }
 
 /** export-2026-10-09_17-42-05.he-tlg */

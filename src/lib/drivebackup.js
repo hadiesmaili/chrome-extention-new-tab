@@ -19,8 +19,8 @@
 
 import {
 	BACKUP_FILE_NAME,
-	buildEnvelope,
-	parseEnvelope,
+	readBackup,
+	serializeBackup,
 } from "./backupenvelope.js";
 
 const api = typeof chrome !== "undefined" ? chrome : undefined;
@@ -178,10 +178,21 @@ export async function findBackupFile() {
  * an update — Drive rejects a `parents` field in an update body, and the file
  * cannot leave the folder it was created in anyway.
  */
-export async function backupToDrive({ state, tasks, schedules }) {
+export async function backupToDrive({
+	state,
+	tasks,
+	schedules,
+	extras = null,
+	password = "",
+}) {
 	requireDrive();
-	const envelope = buildEnvelope({ state, tasks, schedules });
-	const json = JSON.stringify(envelope);
+	// A non-empty password seals the file before it is uploaded, so the copy in
+	// `appDataFolder` is unreadable to Google as well as to this extension
+	// without it.
+	const json = await serializeBackup(
+		{ state, tasks, schedules, extras },
+		password,
+	);
 	const existing = await findBackupFile();
 
 	const metadata = existing
@@ -228,8 +239,10 @@ export async function backupToDrive({ state, tasks, schedules }) {
  * The envelope is validated before it reaches the caller: a restore replaces
  * every local note and task, so a truncated or foreign file has to fail here
  * rather than halfway through overwriting the profile.
+ *
+ * Throws `BackupLockedError` when the file is sealed and no password came in.
  */
-export async function restoreFromDrive() {
+export async function restoreFromDrive(password = "") {
 	requireDrive();
 	const file = await findBackupFile();
 	if (!file) return null;
@@ -237,7 +250,7 @@ export async function restoreFromDrive() {
 	const response = await driveFetch(
 		`${DRIVE_FILES}/${file.id}?alt=media&spaces=appDataFolder`,
 	);
-	const parsed = parseEnvelope(await response.text());
+	const parsed = await readBackup(await response.text(), password);
 	return {
 		...parsed,
 		updatedAt: parsed.updatedAt ?? file.modifiedTime ?? null,

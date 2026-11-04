@@ -116,7 +116,9 @@ test("stripState drops device-local and secret fields", () => {
 		ollama: { endpoint: "http://localhost:11434", history: [{ role: "user" }] },
 	});
 	assert.equal(stripped.timer, undefined);
-	assert.deepEqual(stripped.ollama.history, []);
-	assert.equal(stripped.ollama.endpoint, "http://localhost:11434");
+	// The whole `ollama` branch goes, transcript and settings alike: the local
+	// model feature is not wired into anything, and its `history` was the
+	// conversation itself.
+	assert.equal(stripped.ollama, undefined);
 	assert.deepEqual(stripped.settings, { theme: "obsidian" });
 });

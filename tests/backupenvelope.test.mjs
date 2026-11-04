@@ -4,7 +4,10 @@ import {
 	BACKUP_FILE_NAME,
 	BACKUP_VERSION,
 	buildEnvelope,
+	isEncryptedBackup,
 	parseEnvelope,
+	readBackup,
+	serializeBackup,
 } from "../src/lib/backupenvelope.js";
 
 /**
@@ -38,15 +41,15 @@ test("the envelope carries the metadata a restore screen shows", () => {
 
 test("device-local fields never reach the wire", () => {
 	// `timer` is a countdown belonging to the machine that started it, and the
-	// Ollama transcript is the conversation itself. Both are stripped by
-	// `buildPayload`; this asserts the envelope does not put them back.
+	// `ollama` branch is a dead local-model experiment whose `history` was the
+	// conversation itself. Both are stripped by `buildPayload`; this asserts the
+	// envelope does not put them back.
 	const envelope = buildEnvelope({
 		...profile,
 		state: { ...profile.state, ollama: { model: "llama3", history: [1, 2] } },
 	});
 	assert.equal(envelope.data.state.timer, undefined);
-	assert.deepEqual(envelope.data.state.ollama.history, []);
-	assert.equal(envelope.data.state.ollama.model, "llama3");
+	assert.equal(envelope.data.state.ollama, undefined);
 });
 
 test("parseEnvelope rejects anything that is not a DevTab backup", () => {
@@ -71,4 +74,67 @@ test("an already-parsed object is accepted as well as text", () => {
 
 test("every backend agrees on one file name", () => {
 	assert.equal(BACKUP_FILE_NAME, "devtab-backup.json");
+});
+
+/* --------------------------------------------------- extras and sealing -- */
+
+// The clipboard history and the lock-screen photo ride in `extras` rather than
+// in the payload, because the payload is also what goes to `chrome.storage.sync`
+// and one base64 screenshot is many times its 102,400-byte total.
+const extras = {
+	version: 1,
+	clipboard: { clips: [{ id: "c1", kind: "text", text: "سلام" }], skipped: 0 },
+	wallpaper: { mime: "image/webp", data: "AAEC" },
+};
+
+test("extras travel beside the payload, not inside it", () => {
+	const envelope = buildEnvelope({ ...profile, extras });
+	assert.equal(envelope.data.extras, undefined);
+	assert.deepEqual(envelope.extras, extras);
+});
+
+test("a backup written before extras existed restores as null", () => {
+	const { extras: none } = parseEnvelope(
+		JSON.stringify(buildEnvelope(profile)),
+	);
+	// Null rather than an empty block: `applyExtras` leaves the local clipboard
+	// alone for this, instead of clearing it on behalf of a backup that never
+	// knew about it.
+	assert.equal(none, null);
+});
+
+test("a normal backup is readable with no password at all", async () => {
+	const text = await serializeBackup({ ...profile, extras });
+	assert.equal(isEncryptedBackup(text), false);
+	const read = await readBackup(text);
+	assert.equal(read.encrypted, false);
+	assert.deepEqual(read.extras, extras);
+	assert.equal(read.payload.state.theme, "dusk");
+});
+
+test("a sealed backup round-trips through the right password", async () => {
+	const text = await serializeBackup({ ...profile, extras }, "گذرواژهٔ بلند");
+	assert.equal(isEncryptedBackup(text), true);
+	// Nothing of the profile is left in the clear — not the theme name, not a
+	// clip's text.
+	assert.ok(!text.includes("dusk"));
+	assert.ok(!text.includes("سلام"));
+
+	const read = await readBackup(text, "گذرواژهٔ بلند");
+	assert.equal(read.encrypted, true);
+	assert.deepEqual(read.extras, extras);
+	assert.deepEqual(read.payload.tasks, profile.tasks);
+});
+
+test("a sealed backup asks for a password instead of failing", async () => {
+	const text = await serializeBackup(profile, "رمز درست");
+	await assert.rejects(
+		() => readBackup(text),
+		(err) => err.locked === true,
+	);
+});
+
+test("a wrong password fails loudly rather than restoring garbage", async () => {
+	const text = await serializeBackup(profile, "رمز درست");
+	await assert.rejects(() => readBackup(text, "رمز غلط"), /رمز عبور نادرست/);
 });
