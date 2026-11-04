@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { notify } from "../lib/browser";
 import { mmss, toFa } from "../lib/datetime";
+import { isView } from "../lib/tasks";
 import { useStore } from "../store";
 import { useTasks } from "../tasks";
 import TasksCard from "./Tasks";
@@ -16,7 +18,18 @@ const MODES = [
 	{ key: "long", label: "استراحت طولانی", badge: "Long Break" },
 ];
 
-function Pomodoro() {
+/**
+ * The timer, in one of two shapes.
+ *
+ * As a card it owns a column of the page. Docked, it shrinks to a pill in the
+ * corner that expands into the same controls as a floating panel — which is
+ * what the kanban board needs, since a board wants the whole width.
+ *
+ * Both shapes are one component rather than two: the countdown effect must run
+ * exactly once, and `finish` counts a session, so a second mounted copy would
+ * count every session twice.
+ */
+function Pomodoro({ docked, onDock, onUndock }) {
 	const { state, update } = useStore();
 	const { tasks, recordFocusSession } = useTasks();
 	const toast = useToast();
@@ -25,6 +38,13 @@ function Pomodoro() {
 	const activeTask = tasks.find(
 		(task) => task.id === state.settings.focusTaskId && task.status === "open",
 	);
+
+	// Whether the docked pill is showing its floating panel. Putting the dock
+	// away closes the panel, so coming back to it starts collapsed.
+	const [open, setOpen] = useState(false);
+	useEffect(() => {
+		if (!docked) setOpen(false);
+	}, [docked]);
 
 	const chooseTask = useCallback(
 		(id) =>
@@ -165,22 +185,21 @@ function Pomodoro() {
 		};
 	}, [state.settings.focusMode, running]);
 
-	return (
-		<Card className="p-6 lg:p-7 flex flex-col justify-between relative overflow-hidden z-10 shrink-0">
-			<div className="absolute -top-24 -left-24 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+	/* The controls, identical in the column card and in the floating panel;
+	   `actions` is the only difference — which corner button each one offers. */
+	const controls = (actions) => (
+		<>
 			<div className="space-y-4 relative z-10">
-				<div className="flex items-center justify-between pb-3 border-b border-borderDark/60">
-					<div className="flex items-center gap-2">
+				<div className="flex items-center justify-between gap-2 pb-3 border-b border-borderDark/60">
+					<div className="flex items-center gap-2 min-w-0">
 						<span
-							className={`w-2.5 h-2.5 rounded-full bg-amber-400 ${running ? "animate-pulse" : ""}`}
+							className={`w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0 ${running ? "animate-pulse" : ""}`}
 						/>
-						<span className="text-xs font-bold text-fgBody">
+						<span className="text-xs font-bold text-fgBody truncate">
 							تایمر پومودورو — {current.label}
 						</span>
 					</div>
-					{/* <span className="text-[10px] bg-amber-500/10 text-warn border border-amber-500/30  px-2 py-0.5 rounded-full">
-						{current.badge}
-					</span> */}
+					{actions}
 				</div>
 
 				<div className="text-center py-2">
@@ -251,13 +270,113 @@ function Pomodoro() {
 					بازنشانی
 				</Button>
 			</div>
-		</Card>
+		</>
+	);
+
+	if (!docked) {
+		return (
+			<Card className="p-6 lg:p-7 flex flex-col justify-between relative overflow-hidden z-10 shrink-0 fade-in">
+				<div className="absolute -top-24 -left-24 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+				{controls(
+					onDock && (
+						<button
+							type="button"
+							onClick={onDock}
+							className="text-fgSubtle hover:text-brand transition p-1 shrink-0"
+							title="جمع‌کردن در گوشهٔ صفحه"
+						>
+							<Icons.collapse className="w-3.5 h-3.5" />
+						</button>
+					),
+				)}
+			</Card>
+		);
+	}
+
+	// Through a portal, like the modals: the page's `fade-in` keeps a transform
+	// on the tab wrapper even once it has finished, and a transformed ancestor
+	// is what `position: fixed` resolves against — so a dock rendered in place
+	// would hang off the grid instead of off the viewport. Being outside the
+	// tab also keeps it clear of `.focus-dim`.
+	return createPortal(
+		// One fixed stack in the bottom corner: the pill in flow, the panel
+		// absolutely placed above it. The panel is pinned to the physical left
+		// edge rather than laid out by a flex column, whose cross-axis start is
+		// the right-hand side under RTL. Below the toast (z-60) and the modals
+		// (z-70), above the page.
+		<div className="fixed bottom-4 left-4 z-[55] print:hidden">
+			{open && (
+				<div className="dock-pop absolute bottom-full left-0 mb-2 w-[19rem] max-w-[calc(100vw-2rem)] glass-card rounded-3xl shadow-bento p-4 flex flex-col">
+					{controls(
+						<div className="flex items-center shrink-0">
+							{onUndock && (
+								<button
+									type="button"
+									onClick={onUndock}
+									className="text-fgSubtle hover:text-brand transition p-1"
+									title="بازگشت به ستون کنار فهرست"
+								>
+									<Icons.expand className="w-3.5 h-3.5" />
+								</button>
+							)}
+							<button
+								type="button"
+								onClick={() => setOpen(false)}
+								className="text-fgSubtle hover:text-fg transition p-1"
+								title="بستن"
+							>
+								<Icons.close className="w-3.5 h-3.5" />
+							</button>
+						</div>,
+					)}
+				</div>
+			)}
+
+			<div className="dock-in w-fit flex items-center gap-1 glass-card rounded-full shadow-bento ps-2.5 pe-1.5 py-1.5">
+				<button
+					type="button"
+					onClick={() => setOpen((v) => !v)}
+					aria-expanded={open}
+					className="flex items-center gap-2 pe-1"
+					title={`${current.label} — برای کنترل کامل کلیک کنید`}
+				>
+					<span
+						className={`w-2 h-2 rounded-full bg-amber-400 shrink-0 ${running ? "animate-pulse" : ""}`}
+					/>
+					<span className="text-sm font-black text-warn tabular-nums tracking-wide">
+						{mmss(left)}
+					</span>
+				</button>
+				<button
+					type="button"
+					onClick={toggle}
+					className="w-7 h-7 rounded-full bg-primary hover:bg-primaryHover text-onPrimary flex items-center justify-center transition shrink-0"
+					title={running ? "توقف موقت" : "شروع"}
+				>
+					{running ? (
+						<Icons.pause className="w-3 h-3" />
+					) : (
+						<Icons.play className="w-3 h-3" />
+					)}
+				</button>
+			</div>
+		</div>,
+		document.body,
 	);
 }
 
 /* ------------------------------------------------------------------ tab -- */
 
 export default function Focus() {
+	const { state, setSettings } = useStore();
+	const board =
+		(isView(state.settings.tasksView) ? state.settings.tasksView : "list") ===
+		"board";
+	// The board takes the full width, so there is no column left to hold the
+	// timer: it docks itself, and the collapse button it would offer instead
+	// has nowhere to put it back to.
+	const docked = board || state.settings.pomodoroDocked;
+
 	return (
 		// On desktop the two columns share one fixed, viewport-tall row, so the
 		// task list scrolls inside its own card instead of stretching the page and
@@ -268,10 +387,23 @@ export default function Focus() {
 		// «یادداشت‌ها» tab, so the timer is alone in the side column.
 		<div className="grid grid-cols-1 lg:grid-cols-12 gap-6 fade-in lg:h-[calc(100vh-9rem)] lg:min-h-[34rem]">
 			{/* Minimal mode (تنظیمات) dims the task list; only the timer stays lit. */}
-			<TasksCard className="lg:col-span-7 focus-dim min-h-0" />
-			<div className="lg:col-span-5 flex flex-col gap-6 min-h-0">
-				<Pomodoro />
-			</div>
+			<TasksCard
+				className={`focus-dim min-h-0 ${docked ? "lg:col-span-12" : "lg:col-span-7"}`}
+			/>
+			{!docked && (
+				<div className="lg:col-span-5 flex flex-col gap-6 min-h-0">
+					<Pomodoro
+						docked={false}
+						onDock={() => setSettings({ pomodoroDocked: true })}
+					/>
+				</div>
+			)}
+			{docked && (
+				<Pomodoro
+					docked
+					onUndock={board ? null : () => setSettings({ pomodoroDocked: false })}
+				/>
+			)}
 		</div>
 	);
 }

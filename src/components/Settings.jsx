@@ -1,8 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BACKUP_FILE_NAME } from "../lib/backupenvelope";
+import { applyExtras, collectExtras } from "../lib/backupextras";
 import {
+	faviconUrl,
 	hasPermission,
 	isExtension,
 	LOCALHOST_ORIGINS,
+	listBookmarks,
+	listOpenTabs,
+	listTopSites,
 	removePermission,
 	requestPermission,
 } from "../lib/browser";
@@ -25,11 +31,47 @@ import {
 } from "../lib/crypto";
 import { relativeFa, toFa } from "../lib/datetime";
 import {
+	backupToDrive,
+	canDriveBackup,
+	deleteDriveBackup,
+	disconnectDrive,
+	findBackupFile,
+	getLastDrive,
+	isDriveConnected,
+	markDriveRestored,
+	restoreFromDrive,
+} from "../lib/drivebackup";
+import {
+	backupToFolder,
+	clearBackupFolder,
+	ensureBackupPermission,
+	getLastFolder,
+	loadBackupFolder,
+	markFolderRestored,
+	pickBackupFolder,
+	readFolderFileInfo,
+	restoreFromFolder,
+	supportsFolderBackup,
+} from "../lib/foldersync";
+import {
 	appFontCss,
 	canQueryLocalFonts,
 	detectFonts,
 	queryInstalledFonts,
 } from "../lib/fonts";
+import {
+	backupToGist,
+	deleteGist,
+	disconnectGist,
+	findGist,
+	GIST_ORIGINS,
+	getLastGist,
+	gistAccount,
+	hasGistToken,
+	markGistRestored,
+	restoreFromGist,
+	setGistToken,
+} from "../lib/gistsync";
 import {
 	clearLockWallpaper,
 	ensureFolderPermission,
@@ -73,6 +115,7 @@ import {
 	Card,
 	CardHead,
 	Field,
+	GitHubGlyph,
 	GoogleGlyph,
 	Icons,
 	Input,
@@ -85,6 +128,9 @@ import {
 
 // `swatch` previews the theme itself: page background, a card on top of it and
 // the accent — so the button looks like the theme it applies.
+//
+// Dark first, then every light theme, because this is a new-tab page: most of
+// the list is dark and a light tile in the middle of it reads as a mistake.
 const THEMES = [
 	{
 		key: "obsidian",
@@ -97,18 +143,6 @@ const THEMES = [
 		label: "Obsidian Dark",
 		mode: "تیره",
 		swatch: ["#111417", "#1f2528", "#31dc7e"],
-	},
-	{
-		key: "obsidian-light",
-		label: "Obsidian Light",
-		mode: "روشن",
-		swatch: ["#f5f7f7", "#ffffff", "#047857"],
-	},
-	{
-		key: "sandstone",
-		label: "Sandstone",
-		mode: "روشن گرم",
-		swatch: ["#faf7f2", "#fffdfa", "#a16207"],
 	},
 	{
 		key: "nordic",
@@ -133,6 +167,47 @@ const THEMES = [
 		label: "Soft Edge",
 		mode: "تیره بردر محو",
 		swatch: ["#111417", "#1f2528", "#31dc7e"],
+	},
+	/* ------------------------------------------------------ light themes -- */
+	{
+		key: "obsidian-light",
+		label: "Obsidian Light",
+		mode: "روشن",
+		swatch: ["#f5f7f7", "#ffffff", "#047857"],
+	},
+	{
+		key: "sandstone",
+		label: "Sandstone",
+		mode: "روشن گرم",
+		swatch: ["#faf7f2", "#fffdfa", "#a16207"],
+	},
+	// The Material 3 Expressive set: pastel light themes whose neutrals are all
+	// tinted with one source hue. See the block of the same name in index.css.
+	// Each dot is the accent closest to that source hue rather than the brand
+	// green every one of them shares, so the four tiles stay apart in the grid.
+	{
+		key: "m3-clay",
+		label: "M3 Clay",
+		mode: "روشن قهوه‌ای",
+		swatch: ["#f8efe7", "#fffbf7", "#8a5b10"],
+	},
+	{
+		key: "m3-sage",
+		label: "M3 Sage",
+		mode: "روشن سبز",
+		swatch: ["#eef5ee", "#fbfdfa", "#246b4c"],
+	},
+	{
+		key: "m3-mist",
+		label: "M3 Mist",
+		mode: "روشن آبی",
+		swatch: ["#ecf2fa", "#fafcff", "#245aa5"],
+	},
+	{
+		key: "m3-cream",
+		label: "M3 Cream",
+		mode: "روشن کرمی",
+		swatch: ["#fbf6e9", "#fffdf6", "#86590e"],
 	},
 ];
 
@@ -267,7 +342,7 @@ function StorageCard({ title, subtitle, tint, badge, children }) {
 			    the inner corner is rounded — the outer two are the card's own, and
 			    rounding them again would leave a notch against the border. */}
 			<div
-				className={`absolute top-0 end-0 flex items-center gap-1.5 rounded-bl-2xl rounded-br-2xl px-2.5 py-1.5 ${tint.badge}`}
+				className={`absolute top-0 end-0 flex items-center gap-1.5 rounded-br-2xl px-2.5 py-1.5 ${tint.badge}`}
 			>
 				{badge}
 			</div>
@@ -279,11 +354,25 @@ function StorageCard({ title, subtitle, tint, badge, children }) {
 				<p className="text-[11px] text-fgMuted leading-relaxed">{subtitle}</p>
 			</div>
 			{/* `flex-1` lets the taller card set the pair's height while this one's
-			    own rows stay at their natural size — the slack collects at the
-			    bottom rather than stretching every row inside the short card. */}
-			<div className="relative flex-1 space-y-4">{children}</div>
+			    own rows stay at their natural size. A column rather than a stack
+			    of margins, so the slack a short card has left over can be sent
+			    somewhere deliberate — see `CardActions`. */}
+			<div className="relative flex flex-1 flex-col gap-4">{children}</div>
 		</section>
 	);
+}
+
+/**
+ * The buttons at the foot of a storage card.
+ *
+ * `mt-auto` drops this to the bottom of the card's column, which puts the
+ * slack of the shorter card *above* the buttons instead of under them. Two
+ * cards sit side by side in each row and one is always taller; without this
+ * their button rows land at different heights, and the pair reads as two
+ * unrelated cards rather than a choice between two.
+ */
+function CardActions({ children }) {
+	return <div className="mt-auto space-y-2">{children}</div>;
 }
 
 /**
@@ -311,6 +400,209 @@ const CLOUD_TINT = {
 	badge: "bg-blue-500/20 text-accentBlueSoft",
 	dot: "bg-blue-400",
 };
+
+/* ------------------------------------------------- shared backup plumbing -- */
+
+/**
+ * The four sources a backup is assembled from, and the four it is applied to.
+ *
+ * Settings live in the store, tasks and «سررسید» in an IndexedDB database
+ * each, and the binaries — the «کلیپ‌بورد» history and the lock-screen photo —
+ * in two more (see lib/backupextras.js). Every backend needs all four, so
+ * collecting them lives here rather than four times over.
+ */
+function useBackupTransfer() {
+	const { state, replaceAll } = useStore();
+	const { snapshot, replaceAll: replaceTasks } = useTasks();
+	const { snapshot: scheduleSnapshot, replaceAll: replaceSchedules } =
+		useSchedules();
+
+	/** The profile as a backend wants it, plus whatever had to be left behind. */
+	const collect = useCallback(async () => {
+		const { extras, notes } = await collectExtras();
+		return {
+			parts: {
+				state,
+				tasks: snapshot(),
+				schedules: scheduleSnapshot(),
+				extras,
+			},
+			notes,
+		};
+	}, [state, snapshot, scheduleSnapshot]);
+
+	/**
+	 * Replaces the local profile with a restored one.
+	 *
+	 * Settings first, then the databases: `replaceAll` is synchronous state and
+	 * the rest are awaited writes, so a failure in one of them leaves the
+	 * settings already restored rather than nothing at all. `extras` is applied
+	 * last because it is the only part an old backup can legitimately lack.
+	 */
+	const apply = useCallback(
+		async ({ payload, extras }) => {
+			replaceAll(payload.state ?? payload);
+			if (payload.tasks) await replaceTasks(payload.tasks);
+			if (payload.schedules) await replaceSchedules(payload.schedules);
+			return applyExtras(extras);
+		},
+		[replaceAll, replaceTasks, replaceSchedules],
+	);
+
+	return { collect, apply };
+}
+
+/**
+ * The secure/normal switch, shared by all three cloud backends.
+ *
+ * One setting rather than one per backend: it is a statement about how much the
+ * user trusts whatever holds their backup, not about Drive versus Gist, and a
+ * profile where two of the three are sealed is a profile with a hole in it.
+ *
+ * Sync storage is deliberately not covered — see the note on the sync card.
+ */
+function SecureBackupSwitch({ settings, setSettings }) {
+	return (
+		<div className="space-y-2 bg-surface border border-borderDark rounded-xl px-3 py-2.5">
+			<Switch
+				checked={Boolean(settings.backupSecure)}
+				onChange={(value) => setSettings({ backupSecure: value })}
+				label="حالت امن (رمزنگاری با رمز عبور)"
+				hint={
+					settings.backupSecure
+						? "هر پشتیبان‌گیری و هر بازیابی رمز عبور می‌پرسد. فایل با AES-256-GCM رمز می‌شود و میزبان آن نمی‌تواند محتوایش را بخواند."
+						: "فایل پشتیبان به‌صورت JSON خوانا ذخیره می‌شود — میزبان آن (گوگل، گیت‌هاب یا سرویس همگام‌سازی پوشه) می‌تواند یادداشت‌ها و تنظیمات را بخواند."
+				}
+			/>
+		</div>
+	);
+}
+
+/**
+ * The password prompt both directions share.
+ *
+ * `mode: "seal"` asks twice, because a typo in a password that is never stored
+ * anywhere produces a backup nobody can open — including the person who just
+ * made it. `mode: "open"` asks once: a wrong one is caught by the GCM tag and
+ * reported, so there is nothing a confirmation field would add.
+ */
+function BackupPasswordModal({ open, mode, busy, onClose, onSubmit }) {
+	const [password, setPassword] = useState("");
+	const [confirm, setConfirm] = useState("");
+
+	// Cleared on every open rather than on close, so a cancelled prompt cannot
+	// leave the previous password sitting in a React state for the next one.
+	useEffect(() => {
+		if (open) {
+			setPassword("");
+			setConfirm("");
+		}
+	}, [open]);
+
+	const sealing = mode === "seal";
+	const ready = sealing
+		? password.length >= 4 && password === confirm
+		: password.length > 0;
+	const submit = () => ready && !busy && onSubmit(password);
+
+	return (
+		<Modal
+			open={open}
+			title={sealing ? "رمز عبور پشتیبان" : "این پشتیبان رمزنگاری شده است"}
+			onClose={onClose}
+			footer={
+				<>
+					<Button onClick={onClose}>انصراف</Button>
+					<Button variant="primary" onClick={submit} disabled={!ready || busy}>
+						{busy
+							? sealing
+								? "در حال رمزنگاری…"
+								: "در حال بازگشایی…"
+							: sealing
+								? "رمزنگاری و ذخیره"
+								: "بازگشایی و بازیابی"}
+					</Button>
+				</>
+			}
+		>
+			{sealing ? (
+				<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
+					<Icons.lock className="w-4 h-4 shrink-0 mt-0.5" />
+					<span>
+						این رمز هیچ‌جا ذخیره نمی‌شود. اگر آن را فراموش کنید، این پشتیبان قابل
+						بازیابی نیست — حتی توسط ما.
+					</span>
+				</div>
+			) : (
+				<p className="text-[11px] text-fgMuted leading-relaxed">
+					این پشتیبان در حالت امن ساخته شده است. همان رمزی را وارد کنید که هنگام
+					پشتیبان‌گیری انتخاب کرده بودید.
+				</p>
+			)}
+			<Field
+				label="رمز عبور"
+				hint={
+					sealing ? "حداقل ۴ کاراکتر — ترجیحاً عبارت بلند و یکتا." : undefined
+				}
+			>
+				<Input
+					type="password"
+					autoFocus
+					dir="ltr"
+					value={password}
+					onChange={(e) => setPassword(e.target.value)}
+					onKeyDown={(e) => e.key === "Enter" && !sealing && submit()}
+				/>
+			</Field>
+			{sealing && (
+				<Field label="تکرار رمز عبور">
+					<Input
+						type="password"
+						dir="ltr"
+						value={confirm}
+						onChange={(e) => setConfirm(e.target.value)}
+						onKeyDown={(e) => e.key === "Enter" && submit()}
+					/>
+				</Field>
+			)}
+		</Modal>
+	);
+}
+
+/**
+ * Drives the two password prompts a backend needs.
+ *
+ * A push in secure mode has to ask before it runs; a pull has to ask only once
+ * it has seen that the remote file is sealed, which it cannot know in advance —
+ * a second machine may have pushed in either mode. So the pull runs
+ * optimistically, and `BackupLockedError` is the signal to prompt and retry
+ * rather than an error to report.
+ */
+function usePasswordGate() {
+	const [prompt, setPrompt] = useState(null);
+
+	/** Runs `job(password)`, asking for a password first when sealing. */
+	const push = useCallback((secure, job) => {
+		if (!secure) return job("");
+		setPrompt({ mode: "seal", job });
+		return undefined;
+	}, []);
+
+	/** Runs `job(password)`, asking only if the remote turns out to be sealed. */
+	const pull = useCallback(async (job) => {
+		try {
+			return await job("");
+		} catch (err) {
+			if (!err?.locked) throw err;
+			setPrompt({ mode: "open", job });
+			return undefined;
+		}
+	}, []);
+
+	const close = useCallback(() => setPrompt(null), []);
+
+	return { prompt, push, pull, close };
+}
 
 function BackupCard() {
 	const { state, replaceAll } = useStore();
@@ -348,6 +640,9 @@ function BackupCard() {
 			return toast("رمز عبور و تکرار آن یکسان نیستند", "error");
 		setBusy(true);
 		try {
+			// The binaries — clipboard history and the lock-screen photo — are
+			// read here rather than taken from `state`, which holds neither.
+			const { extras, notes } = await collectExtras();
 			const file = await encryptBackup(
 				{
 					app: "DevTab",
@@ -355,11 +650,17 @@ function BackupCard() {
 					state,
 					tasks: snapshot(),
 					schedules: scheduleSnapshot(),
+					extras,
 				},
 				password,
 			);
 			downloadText(backupFileName(), file);
-			toast("فایل پشتیبان رمزنگاری‌شده ساخته شد");
+			toast(
+				notes.length
+					? `فایل پشتیبان ساخته شد — ${notes.join("، ")}`
+					: "فایل پشتیبان رمزنگاری‌شده ساخته شد",
+				notes.length ? "info" : "ok",
+			);
 			setExportOpen(false);
 			setPassword("");
 			setConfirmPw("");
@@ -408,8 +709,16 @@ function BackupCard() {
 			if (payload?.schedules) {
 				await replaceSchedules(payload.schedules);
 			}
+			// Also absent from an older backup, in which case the clipboard and
+			// the lock-screen photo already on this device are left alone.
+			const notes = await applyExtras(payload?.extras);
 
-			toast("اطلاعات با موفقیت بازیابی شد");
+			toast(
+				notes.length
+					? `بازیابی انجام شد — ${notes.join("، ")}`
+					: "اطلاعات با موفقیت بازیابی شد",
+				notes.length ? "info" : "ok",
+			);
 			setImportOpen(false);
 			setPendingFile(null);
 			setPassword("");
@@ -437,6 +746,11 @@ function BackupCard() {
 				از رمز عبور شما (<span className=" ">PBKDF2-SHA256</span>، ۳۱۰٬۰۰۰
 				تکرار) رمز می‌شود. بدون رمز عبور، فایل قابل بازگشایی نیست — حتی توسط ما.
 			</p>
+			<p className="text-[11px] text-fgMuted leading-relaxed">
+				محتوای فایل: همهٔ تنظیمات، تم و فونت، سرویس‌های محلی، یادداشت‌ها، تسک‌ها و
+				سررسیدها، لاک‌اسکرین با همهٔ ویجت‌هایش (ساعت و لینک‌ها) و عکس انتخابی‌اش، و
+				تاریخچهٔ کلیپ‌بورد. گفت‌وگوهای هوش مصنوعی روی همین دستگاه می‌مانند.
+			</p>
 			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
 				<span>حجم تنظیمات و نشانک‌ها</span>
 				<span className="text-brand">
@@ -451,26 +765,28 @@ function BackupCard() {
 				<span>سررسیدها در IndexedDB</span>
 				<span className="text-brand">{toFa(planCount)} طرح</span>
 			</div>
-			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-				<Button variant="primary" onClick={() => setExportOpen(true)}>
-					<Icons.download className="w-3.5 h-3.5" />
-					خروجی رمزنگاری‌شده
-				</Button>
-				<Button onClick={() => fileRef.current?.click()}>
-					<Icons.upload className="w-3.5 h-3.5" />
-					بازیابی از فایل
-				</Button>
-			</div>
-			<input
-				ref={fileRef}
-				type="file"
-				accept={`.${FILE_EXT}`}
-				className="hidden"
-				onChange={pickFile}
-			/>
-			<p className="text-[10px] text-fgSubtle " dir="ltr">
+			<p className="text-[10px] text-fgSubtle" dir="ltr">
 				export-YYYY-MM-DD_HH-mm-ss.{FILE_EXT}
 			</p>
+			<CardActions>
+				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+					<Button variant="primary" onClick={() => setExportOpen(true)}>
+						<Icons.download className="w-3.5 h-3.5" />
+						خروجی رمزنگاری‌شده
+					</Button>
+					<Button onClick={() => fileRef.current?.click()}>
+						<Icons.upload className="w-3.5 h-3.5" />
+						بازیابی از فایل
+					</Button>
+				</div>
+				<input
+					ref={fileRef}
+					type="file"
+					accept={`.${FILE_EXT}`}
+					className="hidden"
+					onChange={pickFile}
+				/>
+			</CardActions>
 
 			<Modal
 				open={exportOpen}
@@ -672,7 +988,9 @@ function CloudSyncCard() {
 				تنظیمات، نشانک‌ها، تسک‌ها و سررسیدها در فضای همگام‌سازی حساب گوگل ذخیره
 				می‌شوند. داده‌ها برای جا شدن در سهمیهٔ{" "}
 				<span dir="ltr">{toFa(SYNC_QUOTA_BYTES / 1024)}</span> کیلوبایتی گوگل
-				فشرده و تکه‌تکه ذخیره می‌شوند.
+				فشرده و تکه‌تکه ذخیره می‌شوند. همین سهمیه است که تاریخچهٔ کلیپ‌بورد و عکس
+				لاک‌اسکرین را از این مسیر بیرون می‌گذارد — یک تصویر از کل سهمیه بزرگ‌تر
+				است؛ آن‌ها فقط در پشتیبان فایلی و سه مسیر ابری پایین می‌آیند.
 			</p>
 			<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
 				<Icons.shield className="w-4 h-4 shrink-0 mt-0.5" />
@@ -708,22 +1026,23 @@ function CloudSyncCard() {
 				/>
 			</div>
 
-			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-				<Button variant="primary" onClick={doPush} disabled={Boolean(busy)}>
-					<Icons.cloud className="w-3.5 h-3.5" />
-					{busy === "push" ? "در حال ذخیره…" : "ذخیره در فضای مشترک"}
-				</Button>
-				<Button onClick={() => setPullOpen(true)} disabled={Boolean(busy)}>
-					<Icons.refresh className="w-3.5 h-3.5" />
-					بازیابی از فضای مشترک
-				</Button>
-			</div>
-
 			{!canCloudSync && (
 				<p className="text-[11px] text-warnSoft/90">
 					این بخش فقط وقتی اکستنشن در کروم نصب شده باشد کار می‌کند.
 				</p>
 			)}
+			<CardActions>
+				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+					<Button variant="primary" onClick={doPush} disabled={Boolean(busy)}>
+						<Icons.cloud className="w-3.5 h-3.5" />
+						{busy === "push" ? "در حال ذخیره…" : "ذخیره در فضای مشترک"}
+					</Button>
+					<Button onClick={() => setPullOpen(true)} disabled={Boolean(busy)}>
+						<Icons.refresh className="w-3.5 h-3.5" />
+						بازیابی از فضای مشترک
+					</Button>
+				</div>
+			</CardActions>
 
 			<Modal
 				open={pullOpen}
@@ -747,8 +1066,938 @@ function CloudSyncCard() {
 	);
 }
 
+/* --------------------------------------------------- drive backup card -- */
+
 /**
- * Both storage cards, side by side.
+ * Green rather than Google's blue: the card beside it is already blue, and two
+ * adjacent Google-branded cards in the same hue read as one feature split in
+ * half instead of the two separate choices they are.
+ */
+const DRIVE_TINT = {
+	shell: "bg-emerald-500/[0.04] border-emerald-500/40",
+	glow: "bg-emerald-400/20",
+	badge: "bg-emerald-500/20 text-brandSoft",
+	dot: "bg-emerald-400",
+};
+
+/**
+ * Manual backup and restore through Google Drive's application data folder.
+ *
+ * The card beside this one is Chrome's own sync: continuous, but capped at
+ * 102,400 bytes and propagated whenever Chrome feels like it. This one is a
+ * button the user presses, with no practical size limit, which is what makes
+ * it the answer for a profile that has outgrown the sync quota.
+ */
+function DriveBackupCard() {
+	const { state, setSettings } = useStore();
+	const { collect, apply } = useBackupTransfer();
+	const gate = usePasswordGate();
+	const secure = Boolean(state.settings.backupSecure);
+	const toast = useToast();
+	const [busy, setBusy] = useState("");
+	const [connected, setConnected] = useState(false);
+	const [last, setLast] = useState(null);
+	const [remote, setRemote] = useState(null);
+	const [restoreOpen, setRestoreOpen] = useState(false);
+
+	/**
+	 * Re-reads the local note and, only when a token is already granted, the
+	 * remote file's metadata. The connection check is deliberately silent:
+	 * opening Settings must never raise Google's account chooser.
+	 */
+	const refresh = useCallback(async () => {
+		if (!canDriveBackup) return;
+		const [online, record] = await Promise.all([
+			isDriveConnected(),
+			getLastDrive(),
+		]);
+		setConnected(online);
+		setLast(record);
+		if (!online) {
+			setRemote(null);
+			return;
+		}
+		try {
+			setRemote(await findBackupFile());
+		} catch {
+			// A metadata read that fails is not worth a toast on mount — the
+			// push or pull the user actually asks for will report it properly.
+			setRemote(null);
+		}
+	}, []);
+
+	useEffect(() => {
+		refresh();
+	}, [refresh]);
+
+	const push = async (password) => {
+		setBusy("backup");
+		try {
+			const { parts, notes } = await collect();
+			const result = await backupToDrive({ ...parts, password });
+			const size = `${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت`;
+			toast(
+				notes.length
+					? `در گوگل درایو ذخیره شد (${size}) — ${notes.join("، ")}`
+					: `در گوگل درایو ذخیره شد — ${size}`,
+				notes.length ? "info" : "ok",
+			);
+			gate.close();
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const pull = async (password) => {
+		setBusy("restore");
+		try {
+			const result = await restoreFromDrive(password);
+			if (!result) {
+				toast("هنوز پشتیبانی در گوگل درایو ذخیره نشده است", "error");
+				return;
+			}
+			const notes = await apply(result);
+			await markDriveRestored(result.updatedAt);
+			toast(
+				notes.length
+					? `بازیابی از گوگل درایو انجام شد — ${notes.join("، ")}`
+					: "داده‌ها از گوگل درایو بازیابی شد",
+				notes.length ? "info" : "ok",
+			);
+			gate.close();
+			setRestoreOpen(false);
+			await refresh();
+		} catch (err) {
+			// A locked file is not a failure: `gate.pull` turns it into the
+			// password prompt, so it has to travel out of here untouched. The
+			// confirmation modal closes on the way, or the prompt would open
+			// over it and the page would carry two stacked dialogs.
+			if (err?.locked) {
+				setRestoreOpen(false);
+				throw err;
+			}
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doBackup = () => gate.push(secure, push);
+	const doRestore = () => gate.pull(pull);
+
+	const doConnect = async () => {
+		setBusy("connect");
+		try {
+			// `findBackupFile` goes through the interactive token path, so this
+			// both signs in and tells the user whether anything is already there
+			// — which is the question someone on a second machine is asking.
+			const file = await findBackupFile();
+			setRemote(file);
+			setConnected(true);
+			toast(
+				file
+					? "به گوگل درایو وصل شد — یک پشتیبان موجود پیدا شد"
+					: "به گوگل درایو وصل شد — هنوز پشتیبانی ذخیره نشده است",
+			);
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doDisconnect = async () => {
+		setBusy("disconnect");
+		try {
+			await disconnectDrive();
+			toast("اتصال این مرورگر به گوگل درایو قطع شد");
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doDelete = async () => {
+		setBusy("delete");
+		try {
+			const removed = await deleteDriveBackup();
+			toast(
+				removed ? "فایل پشتیبان از گوگل درایو حذف شد" : "فایلی برای حذف نبود",
+			);
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	return (
+		<StorageCard
+			tint={DRIVE_TINT}
+			title="پشتیبان‌گیری در گوگل درایو"
+			subtitle="یک فایل پشتیبان در فضای اختصاصی افزونه روی درایو شما — بدون محدودیت ۱۰۰ کیلوبایتی."
+			badge={
+				<span dir="ltr" className="flex items-center gap-1.5">
+					<GoogleGlyph className="w-4 h-4" />
+					<Icons.archive className="w-4 h-4" />
+				</span>
+			}
+		>
+			<p className="text-[11px] text-fgMuted leading-relaxed">
+				همهٔ تنظیمات، نشانک‌ها، تسک‌ها و سررسیدها در یک فایل JSON داخل پوشهٔ
+				<span dir="ltr" className="px-1 font-mono">
+					appDataFolder
+				</span>
+				حساب گوگل شما ذخیره می‌شوند. این پوشه در رابط عادی گوگل درایو دیده نمی‌شود
+				و فقط همین افزونه به آن دسترسی دارد.
+			</p>
+			{!secure && (
+				<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
+					<Icons.shield className="w-4 h-4 shrink-0 mt-0.5" />
+					<span>
+						در حالت معمولی فایل رمزنگاری نمی‌شود و کلید آن دست گوگل است؛ پس
+						گفت‌وگوهای هوش مصنوعی و دادهٔ رمزنگاری‌شده در آن قرار نمی‌گیرند.
+					</span>
+				</div>
+			)}
+			<SecureBackupSwitch settings={state.settings} setSettings={setSettings} />
+
+			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+				<span>وضعیت اتصال</span>
+				<span className={connected ? "text-brand" : "text-fgMuted"}>
+					{connected ? "متصل به حساب گوگل" : "متصل نیست"}
+				</span>
+			</div>
+			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+				<span>پشتیبان روی درایو</span>
+				<span className="text-brand">
+					{remote
+						? `${relativeFa(Date.parse(remote.modifiedTime))} — ${toFa(((Number(remote.size) || 0) / 1024).toFixed(1))} کیلوبایت`
+						: "یافت نشد"}
+				</span>
+			</div>
+			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+				<span>آخرین کار این دستگاه</span>
+				<span className="text-brand">
+					{last?.at
+						? `${relativeFa(last.at)}${last.direction === "pull" ? " (بازیابی)" : ""}`
+						: "هنوز انجام نشده"}
+				</span>
+			</div>
+
+			{!canDriveBackup && (
+				<p className="text-[11px] text-warnSoft/90">
+					این بخش فقط وقتی اکستنشن در کروم نصب شده باشد کار می‌کند.
+				</p>
+			)}
+			<CardActions>
+				{!connected ? (
+					<Button
+						variant="primary"
+						onClick={doConnect}
+						disabled={Boolean(busy) || !canDriveBackup}
+					>
+						<GoogleGlyph className="w-3.5 h-3.5" />
+						{busy === "connect" ? "در حال اتصال…" : "اتصال به حساب گوگل"}
+					</Button>
+				) : (
+					<>
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+							<Button
+								variant="primary"
+								onClick={doBackup}
+								disabled={Boolean(busy)}
+							>
+								<Icons.upload className="w-3.5 h-3.5" />
+								{busy === "backup" ? "در حال ذخیره…" : "پشتیبان‌گیری"}
+							</Button>
+							<Button
+								onClick={() => setRestoreOpen(true)}
+								disabled={Boolean(busy) || !remote}
+							>
+								<Icons.download className="w-3.5 h-3.5" />
+								بازیابی
+							</Button>
+						</div>
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+							<Button onClick={doDisconnect} disabled={Boolean(busy)}>
+								<Icons.close className="w-3.5 h-3.5" />
+								قطع اتصال
+							</Button>
+							<Button
+								variant="danger"
+								onClick={doDelete}
+								disabled={Boolean(busy) || !remote}
+							>
+								<Icons.trash className="w-3.5 h-3.5" />
+								حذف پشتیبان
+							</Button>
+						</div>
+					</>
+				)}
+			</CardActions>
+
+			<Modal
+				open={restoreOpen}
+				title="بازیابی از گوگل درایو"
+				onClose={() => setRestoreOpen(false)}
+				footer={
+					<>
+						<Button onClick={() => setRestoreOpen(false)}>انصراف</Button>
+						<Button
+							variant="primary"
+							onClick={doRestore}
+							disabled={Boolean(busy)}
+						>
+							{busy === "restore" ? "در حال بازیابی…" : "بازیابی و جایگزینی"}
+						</Button>
+					</>
+				}
+			>
+				<div className="text-[11px] text-dangerSoft bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
+					داده‌های این مرورگر با فایل پشتیبان گوگل درایو جایگزین می‌شود. اگر
+					تغییرات این دستگاه تازه‌تر است، اول «پشتیبان‌گیری» را بزنید.
+				</div>
+			</Modal>
+
+			<BackupPasswordModal
+				open={Boolean(gate.prompt)}
+				mode={gate.prompt?.mode}
+				busy={Boolean(busy)}
+				onClose={gate.close}
+				onSubmit={(password) => gate.prompt?.job(password)}
+			/>
+		</StorageCard>
+	);
+}
+
+/* ----------------------------------------------------- gist sync card -- */
+
+const GIST_TINT = {
+	shell: "bg-violet-500/[0.04] border-violet-500/40",
+	glow: "bg-violet-400/20",
+	badge: "bg-violet-500/20 text-insightSoft",
+	dot: "bg-violet-400",
+};
+
+/**
+ * Backup and restore through a secret GitHub Gist.
+ *
+ * The only cloud path here that costs the person shipping the extension
+ * nothing at all: no OAuth client, no Cloud project, no verification review.
+ * The price is a token the user makes by hand, which is a fair ask of the
+ * audience a developer new-tab page has.
+ */
+function GistSyncCard() {
+	const { state, setSettings } = useStore();
+	const { collect, apply } = useBackupTransfer();
+	const gate = usePasswordGate();
+	const secure = Boolean(state.settings.backupSecure);
+	const toast = useToast();
+	const [busy, setBusy] = useState("");
+	const [token, setToken] = useState("");
+	const [connected, setConnected] = useState(false);
+	const [account, setAccount] = useState(null);
+	const [remote, setRemote] = useState(null);
+	const [last, setLast] = useState(null);
+	const [restoreOpen, setRestoreOpen] = useState(false);
+
+	const refresh = useCallback(async () => {
+		const [stored, record] = await Promise.all([hasGistToken(), getLastGist()]);
+		setConnected(stored);
+		setLast(record);
+		if (!stored) {
+			setAccount(null);
+			setRemote(null);
+			return;
+		}
+		// A stored token is not the same as a working one, so the account read
+		// doubles as the liveness check. Failing it only clears the badges —
+		// the error belongs to the button the user actually presses.
+		try {
+			setAccount(await gistAccount());
+			setRemote(await findGist());
+		} catch {
+			setAccount(null);
+			setRemote(null);
+		}
+	}, []);
+
+	useEffect(() => {
+		refresh();
+	}, [refresh]);
+
+	const doSaveToken = async () => {
+		const trimmed = token.trim();
+		if (!trimmed) {
+			toast("توکن را وارد کنید", "error");
+			return;
+		}
+		setBusy("token");
+		try {
+			// The host permission is asked for here rather than at install time,
+			// so somebody who never uses this card is never prompted for GitHub
+			// access. The request must stay inside the click to be allowed.
+			const granted = await requestPermission(GIST_ORIGINS);
+			if (!granted) {
+				toast("دسترسی به api.github.com داده نشد", "error");
+				return;
+			}
+			await setGistToken(trimmed);
+			const who = await gistAccount();
+			setAccount(who);
+			setConnected(true);
+			setToken("");
+			toast(`به گیت‌هاب وصل شد — ${who.login}`);
+			await refresh();
+		} catch (err) {
+			// A token that does not work must not stay stored, or every later
+			// action fails against a credential the user thinks was accepted.
+			await setGistToken("");
+			setConnected(false);
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const push = async (password) => {
+		setBusy("backup");
+		try {
+			const { parts, notes } = await collect();
+			const result = await backupToGist({ ...parts, password });
+			const size = `${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت`;
+			toast(
+				notes.length
+					? `در گیست ذخیره شد (${size}) — ${notes.join("، ")}`
+					: `در گیست ذخیره شد — ${size}`,
+				notes.length ? "info" : "ok",
+			);
+			gate.close();
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const pull = async (password) => {
+		setBusy("restore");
+		try {
+			const result = await restoreFromGist(password);
+			if (!result) {
+				toast("هنوز پشتیبانی در گیست ذخیره نشده است", "error");
+				return;
+			}
+			const notes = await apply(result);
+			await markGistRestored(result.updatedAt);
+			toast(
+				notes.length
+					? `بازیابی از گیست انجام شد — ${notes.join("، ")}`
+					: "داده‌ها از گیست بازیابی شد",
+				notes.length ? "info" : "ok",
+			);
+			gate.close();
+			setRestoreOpen(false);
+			await refresh();
+		} catch (err) {
+			// See the Drive card: a locked file has to reach `gate.pull`, and the
+			// confirmation modal closes before the prompt opens.
+			if (err?.locked) {
+				setRestoreOpen(false);
+				throw err;
+			}
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doBackup = () => gate.push(secure, push);
+	const doRestore = () => gate.pull(pull);
+
+	const doDisconnect = async () => {
+		setBusy("disconnect");
+		try {
+			await disconnectGist();
+			toast("توکن از این مرورگر پاک شد — گیست روی گیت‌هاب دست‌نخورده ماند");
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doDelete = async () => {
+		setBusy("delete");
+		try {
+			const removed = await deleteGist();
+			toast(removed ? "گیست پشتیبان حذف شد" : "گیستی برای حذف نبود");
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	return (
+		<StorageCard
+			tint={GIST_TINT}
+			title="همگام‌سازی با گیست گیت‌هاب"
+			subtitle="یک گیست محرمانه روی حساب گیت‌هاب شما — بدون سقف حجم و بدون هیچ هزینه‌ای."
+			// `dir="ltr"` for the same reason the Drive card's badge has it: the
+			// pair is a logo, not a sentence, and RTL would put the braces first.
+			badge={
+				<span dir="ltr" className="flex items-center gap-1.5">
+					<GitHubGlyph className="w-4 h-4" />
+					<Icons.braces className="w-4 h-4" />
+				</span>
+			}
+		>
+			<p className="text-[11px] text-fgMuted leading-relaxed">
+				یک توکن شخصی با دامنهٔ <span dir="ltr">gist</span> بسازید و اینجا وارد
+				کنید. افزونه یک گیست محرمانه به نام{" "}
+				<span dir="ltr" className="font-mono">
+					{BACKUP_FILE_NAME}
+				</span>{" "}
+				می‌سازد و از آن به بعد همان را به‌روز می‌کند. روی سیستم دوم فقط همین توکن
+				را وارد کنید تا پشتیبان پیدا شود.
+			</p>
+			<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
+				<Icons.shield className="w-4 h-4 shrink-0 mt-0.5" />
+				<span>
+					«محرمانه» یعنی فهرست‌نشده، نه خصوصی: هرکس نشانی گیست را بداند می‌تواند
+					بخواند. به توکن فقط دامنهٔ <span dir="ltr">gist</span> را بدهید و نه
+					چیز دیگری — همین دامنه به مخازن شما دسترسی ندارد.
+					{!secure && " روی این مسیر، حالت امن را روشن کنید."}
+				</span>
+			</div>
+			<SecureBackupSwitch settings={state.settings} setSettings={setSettings} />
+
+			{!connected ? (
+				<>
+					<Field label="توکن شخصی گیت‌هاب">
+						<Input
+							type="password"
+							dir="ltr"
+							placeholder="ghp_…"
+							value={token}
+							onChange={(event) => setToken(event.target.value)}
+						/>
+					</Field>
+					<p className="text-[11px] text-fgMuted leading-relaxed">
+						ساخت توکن:{" "}
+						<span dir="ltr">
+							github.com ← Settings ← Developer settings ← Personal access
+							tokens ← Tokens (classic) ← Generate new token
+						</span>
+						. فقط تیک <span dir="ltr">gist</span> را بزنید.
+					</p>
+					<CardActions>
+						<Button
+							variant="primary"
+							onClick={doSaveToken}
+							disabled={Boolean(busy)}
+						>
+							<Icons.key className="w-3.5 h-3.5" />
+							{busy === "token" ? "در حال بررسی…" : "ذخیره و اتصال"}
+						</Button>
+					</CardActions>
+				</>
+			) : (
+				<>
+					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+						<span>حساب گیت‌هاب</span>
+						<span dir="ltr" className="text-brand">
+							{account?.login ?? "بررسی نشد"}
+						</span>
+					</div>
+					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+						<span>گیست پشتیبان</span>
+						<span className="text-brand">
+							{remote ? relativeFa(Date.parse(remote.updated_at)) : "یافت نشد"}
+						</span>
+					</div>
+					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+						<span>آخرین کار این دستگاه</span>
+						<span className="text-brand">
+							{last?.at
+								? `${relativeFa(last.at)}${last.direction === "pull" ? " (بازیابی)" : ""}`
+								: "هنوز انجام نشده"}
+						</span>
+					</div>
+
+					<CardActions>
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+							<Button
+								variant="primary"
+								onClick={doBackup}
+								disabled={Boolean(busy)}
+							>
+								<Icons.upload className="w-3.5 h-3.5" />
+								{busy === "backup" ? "در حال ذخیره…" : "پشتیبان‌گیری"}
+							</Button>
+							<Button
+								onClick={() => setRestoreOpen(true)}
+								disabled={Boolean(busy) || !remote}
+							>
+								<Icons.download className="w-3.5 h-3.5" />
+								بازیابی
+							</Button>
+						</div>
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+							<Button onClick={doDisconnect} disabled={Boolean(busy)}>
+								<Icons.close className="w-3.5 h-3.5" />
+								پاک‌کردن توکن
+							</Button>
+							<Button
+								variant="danger"
+								onClick={doDelete}
+								disabled={Boolean(busy) || !remote}
+							>
+								<Icons.trash className="w-3.5 h-3.5" />
+								حذف گیست
+							</Button>
+						</div>
+					</CardActions>
+				</>
+			)}
+
+			<Modal
+				open={restoreOpen}
+				title="بازیابی از گیست"
+				onClose={() => setRestoreOpen(false)}
+				footer={
+					<>
+						<Button onClick={() => setRestoreOpen(false)}>انصراف</Button>
+						<Button
+							variant="primary"
+							onClick={doRestore}
+							disabled={Boolean(busy)}
+						>
+							{busy === "restore" ? "در حال بازیابی…" : "بازیابی و جایگزینی"}
+						</Button>
+					</>
+				}
+			>
+				<div className="text-[11px] text-dangerSoft bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
+					داده‌های این مرورگر با محتوای گیست جایگزین می‌شود. اگر تغییرات این
+					دستگاه تازه‌تر است، اول «پشتیبان‌گیری» را بزنید.
+				</div>
+			</Modal>
+
+			<BackupPasswordModal
+				open={Boolean(gate.prompt)}
+				mode={gate.prompt?.mode}
+				busy={Boolean(busy)}
+				onClose={gate.close}
+				onSubmit={(password) => gate.prompt?.job(password)}
+			/>
+		</StorageCard>
+	);
+}
+
+/* --------------------------------------------------- folder sync card -- */
+
+const FOLDER_TINT = {
+	shell: "bg-orange-500/[0.04] border-orange-500/40",
+	glow: "bg-orange-400/20",
+	badge: "bg-orange-500/20 text-warnSoft",
+	dot: "bg-orange-400",
+};
+
+/**
+ * Backup into a folder that some other program keeps in sync.
+ *
+ * The extension only writes a file; Google Drive for desktop, Dropbox,
+ * Nextcloud or Syncthing does the carrying. That is what makes this the one
+ * path with no account, no token and no network code at all — and the one
+ * that works for whichever service the user already happens to run.
+ */
+function FolderSyncCard() {
+	const { state, setSettings } = useStore();
+	const { collect, apply } = useBackupTransfer();
+	const gate = usePasswordGate();
+	const secure = Boolean(state.settings.backupSecure);
+	const toast = useToast();
+	const [busy, setBusy] = useState("");
+	const [handle, setHandle] = useState(null);
+	const [permission, setPermission] = useState("prompt");
+	const [file, setFile] = useState(null);
+	const [last, setLast] = useState(null);
+	const [restoreOpen, setRestoreOpen] = useState(false);
+
+	const refresh = useCallback(async () => {
+		if (!supportsFolderBackup) return;
+		const [stored, record] = await Promise.all([
+			loadBackupFolder(),
+			getLastFolder(),
+		]);
+		setHandle(stored);
+		setLast(record);
+		// Silent: a permission prompt outside a click is rejected by the
+		// browser anyway, so "prompt" here is the honest answer, not a failure.
+		setPermission(
+			stored ? await ensureBackupPermission(stored, false) : "prompt",
+		);
+		setFile(await readFolderFileInfo(stored));
+	}, []);
+
+	useEffect(() => {
+		refresh();
+	}, [refresh]);
+
+	const doPick = async () => {
+		setBusy("pick");
+		try {
+			await pickBackupFolder();
+			toast("پوشه انتخاب شد");
+			await refresh();
+		} catch (err) {
+			// An abort is the user closing the picker, which is not an error.
+			if (err.name !== "AbortError") toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doGrant = async () => {
+		setBusy("grant");
+		try {
+			const granted = await ensureBackupPermission(handle, true);
+			if (granted !== "granted") toast("دسترسی داده نشد", "error");
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const push = async (password) => {
+		setBusy("backup");
+		try {
+			const { parts, notes } = await collect();
+			const result = await backupToFolder(handle, { ...parts, password });
+			const size = `${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت`;
+			toast(
+				notes.length
+					? `در پوشه ذخیره شد (${size}) — ${notes.join("، ")}`
+					: `در پوشه ذخیره شد — ${size}`,
+				notes.length ? "info" : "ok",
+			);
+			gate.close();
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const pull = async (password) => {
+		setBusy("restore");
+		try {
+			const result = await restoreFromFolder(handle, password);
+			if (!result) {
+				toast("در این پوشه فایل پشتیبانی نیست", "error");
+				return;
+			}
+			const notes = await apply(result);
+			await markFolderRestored(result.updatedAt);
+			toast(
+				notes.length
+					? `بازیابی از پوشه انجام شد — ${notes.join("، ")}`
+					: "داده‌ها از پوشه بازیابی شد",
+				notes.length ? "info" : "ok",
+			);
+			gate.close();
+			setRestoreOpen(false);
+			await refresh();
+		} catch (err) {
+			// See the Drive card: a locked file has to reach `gate.pull`, and the
+			// confirmation modal closes before the prompt opens.
+			if (err?.locked) {
+				setRestoreOpen(false);
+				throw err;
+			}
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const doBackup = () => gate.push(secure, push);
+	const doRestore = () => gate.pull(pull);
+
+	const doForget = async () => {
+		setBusy("forget");
+		try {
+			await clearBackupFolder();
+			toast("پوشه فراموش شد — فایل روی دیسک دست‌نخورده ماند");
+			await refresh();
+		} catch (err) {
+			toast(err.message, "error");
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const granted = permission === "granted";
+
+	return (
+		<StorageCard
+			tint={FOLDER_TINT}
+			title="پشتیبان در پوشهٔ همگام‌شده"
+			subtitle="فایل پشتیبان در پوشه‌ای که خودتان انتخاب می‌کنید — بدون هیچ حساب و توکنی."
+			badge={<Icons.disk className="w-4 h-4" />}
+		>
+			<p className="text-[11px] text-fgMuted leading-relaxed">
+				افزونه فقط فایل{" "}
+				<span dir="ltr" className="font-mono">
+					{BACKUP_FILE_NAME}
+				</span>{" "}
+				را در پوشهٔ انتخابی می‌نویسد؛ رساندن آن به سیستم دوم کار همان همگام‌سازی
+				است که از قبل دارید — Google Drive، Dropbox، OneDrive، Nextcloud یا
+				Syncthing. روی سیستم دوم همان پوشه را انتخاب کنید و «بازیابی» را بزنید.
+			</p>
+			<SecureBackupSwitch settings={state.settings} setSettings={setSettings} />
+
+			{!supportsFolderBackup ? (
+				<p className="text-[11px] text-warnSoft/90">
+					این مرورگر از انتخاب پوشه پشتیبانی نمی‌کند.
+				</p>
+			) : (
+				<>
+					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+						<span>پوشهٔ انتخابی</span>
+						<span dir="ltr" className={handle ? "text-brand" : ""}>
+							{handle?.name ?? "انتخاب نشده"}
+						</span>
+					</div>
+					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+						<span>فایل پشتیبان در پوشه</span>
+						<span className="text-brand">
+							{file
+								? `${relativeFa(file.at)} — ${toFa((file.bytes / 1024).toFixed(1))} کیلوبایت`
+								: "یافت نشد"}
+						</span>
+					</div>
+					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
+						<span>آخرین کار این دستگاه</span>
+						<span className="text-brand">
+							{last?.at
+								? `${relativeFa(last.at)}${last.direction === "pull" ? " (بازیابی)" : ""}`
+								: "هنوز انجام نشده"}
+						</span>
+					</div>
+
+					{handle && !granted && (
+						<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
+							<Icons.unlock className="w-4 h-4 shrink-0 mt-0.5" />
+							<span>
+								کروم اجازهٔ پوشه را بعد از بستن مرورگر نگه نمی‌دارد. یک‌بار روی
+								«اجازهٔ دسترسی» بزنید — پوشه فراموش نشده است.
+							</span>
+						</div>
+					)}
+
+					<CardActions>
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+							<Button
+								variant={handle ? "ghost" : "primary"}
+								onClick={doPick}
+								disabled={Boolean(busy)}
+							>
+								<Icons.disk className="w-3.5 h-3.5" />
+								{handle ? "تغییر پوشه" : "انتخاب پوشه"}
+							</Button>
+							{handle && !granted ? (
+								<Button
+									variant="primary"
+									onClick={doGrant}
+									disabled={Boolean(busy)}
+								>
+									<Icons.unlock className="w-3.5 h-3.5" />
+									اجازهٔ دسترسی
+								</Button>
+							) : (
+								<Button onClick={doForget} disabled={Boolean(busy) || !handle}>
+									<Icons.close className="w-3.5 h-3.5" />
+									فراموش‌کردن پوشه
+								</Button>
+							)}
+						</div>
+
+						{handle && granted && (
+							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+								<Button
+									variant="primary"
+									onClick={doBackup}
+									disabled={Boolean(busy)}
+								>
+									<Icons.upload className="w-3.5 h-3.5" />
+									{busy === "backup" ? "در حال ذخیره…" : "پشتیبان‌گیری"}
+								</Button>
+								<Button
+									onClick={() => setRestoreOpen(true)}
+									disabled={Boolean(busy) || !file}
+								>
+									<Icons.download className="w-3.5 h-3.5" />
+									بازیابی
+								</Button>
+							</div>
+						)}
+					</CardActions>
+				</>
+			)}
+
+			<Modal
+				open={restoreOpen}
+				title="بازیابی از پوشه"
+				onClose={() => setRestoreOpen(false)}
+				footer={
+					<>
+						<Button onClick={() => setRestoreOpen(false)}>انصراف</Button>
+						<Button
+							variant="primary"
+							onClick={doRestore}
+							disabled={Boolean(busy)}
+						>
+							{busy === "restore" ? "در حال بازیابی…" : "بازیابی و جایگزینی"}
+						</Button>
+					</>
+				}
+			>
+				<div className="text-[11px] text-dangerSoft bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
+					داده‌های این مرورگر با فایل داخل پوشه جایگزین می‌شود. اگر تغییرات این
+					دستگاه تازه‌تر است، اول «پشتیبان‌گیری» را بزنید.
+				</div>
+			</Modal>
+
+			<BackupPasswordModal
+				open={Boolean(gate.prompt)}
+				mode={gate.prompt?.mode}
+				busy={Boolean(busy)}
+				onClose={gate.close}
+				onSubmit={(password) => gate.prompt?.job(password)}
+			/>
+		</StorageCard>
+	);
+}
+
+/**
+ * All five storage cards.
  *
  * One tab rather than two: the choice between them is the actual decision a
  * reader comes here to make, and that choice cannot be made from inside either
@@ -760,9 +2009,15 @@ function StorageSection() {
 		// `items-stretch` rather than `items-start`: the two cards hold different
 		// amounts of content, and letting the shorter one stop halfway makes the
 		// pair read as one card plus an afterthought instead of two choices.
-		<div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
+		<div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-4 items-stretch">
+			{/* Order is by how little the reader has to set up: the local file
+			    and Chrome's own sync need nothing, the Gist needs a token, the
+			    folder needs a sync client, and Drive needs a Cloud project. */}
 			<BackupCard />
 			<CloudSyncCard />
+			<GistSyncCard />
+			<FolderSyncCard />
+			<DriveBackupCard />
 		</div>
 	);
 }
@@ -1228,13 +2483,13 @@ function LockScreenSettings({ settings, setSettings }) {
 								aria-pressed={on}
 								className={`relative aspect-[4/3] rounded-xl overflow-hidden border transition ${
 									on
-										? "border-brand ring-2 ring-emerald-500/40"
+										? "border-brand ring-2 ring-primary/40"
 										: "border-borderDark hover:border-slate-500"
 								}`}
 								style={{ background: preset.css }}
 							>
 								{on && (
-									<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+									<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-primary text-onPrimary flex items-center justify-center">
 										<Icons.check className="w-3 h-3" />
 									</span>
 								)}
@@ -1262,7 +2517,7 @@ function LockScreenSettings({ settings, setSettings }) {
 								aria-pressed={draft?.id === singleImage.id}
 								className={`relative aspect-[4/3] rounded-xl overflow-hidden border transition ${
 									draft?.id === singleImage.id
-										? "border-brand ring-2 ring-emerald-500/40"
+										? "border-brand ring-2 ring-primary/40"
 										: "border-borderDark hover:border-slate-500"
 								}`}
 								style={{
@@ -1270,7 +2525,7 @@ function LockScreenSettings({ settings, setSettings }) {
 								}}
 							>
 								{draft?.id === singleImage.id && (
-									<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+									<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-primary text-onPrimary flex items-center justify-center">
 										<Icons.check className="w-3 h-3" />
 									</span>
 								)}
@@ -1325,7 +2580,7 @@ function LockScreenSettings({ settings, setSettings }) {
 											aria-pressed={on}
 											className={`relative aspect-[4/3] rounded-xl overflow-hidden border transition ${
 												on
-													? "border-brand ring-2 ring-emerald-500/40"
+													? "border-brand ring-2 ring-primary/40"
 													: "border-borderDark hover:border-slate-500"
 											}`}
 											style={{
@@ -1333,7 +2588,7 @@ function LockScreenSettings({ settings, setSettings }) {
 											}}
 										>
 											{on && (
-												<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+												<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-primary text-onPrimary flex items-center justify-center">
 													<Icons.check className="w-3 h-3" />
 												</span>
 											)}
@@ -1348,6 +2603,27 @@ function LockScreenSettings({ settings, setSettings }) {
 					</div>
 				)}
 			</Modal>
+
+			{/* Two defensible answers, so it is a switch rather than a decision
+			    made for the user: a shared machine wants the lock on every new
+			    tab, and a personal one wants to stop unlocking it all day. */}
+			<div className="rounded-2xl bg-elevated/60 border border-borderDark/70 px-4 py-4 space-y-3">
+				<Switch
+					label="قفل در هر تب جدید"
+					hint="با هر تب جدید صفحهٔ قفل باز می‌شود"
+					checked={settings.lockOnOpen !== false}
+					onChange={(checked) =>
+						setSettings({
+							lockScreen: { ...settings, lockOnOpen: checked },
+						})
+					}
+				/>
+				<p className="text-[10px] text-fgSubtle leading-relaxed">
+					خاموش که باشد، تب جدید همان‌طور باز می‌شود که آخرین تب را رها کرده‌اید:
+					اگر قفل کرده بودید قفل است، اگر باز بود باز. روشن که باشد — حالت
+					پیش‌فرض — هر تب جدید قفل است و باز کردن قفل فقط به همان تب مربوط می‌شود.
+				</p>
+			</div>
 
 			{/* The one part of the app that talks to the network, so the trade-off
 			    is spelled out next to the switch that enables it. */}
@@ -1714,8 +2990,8 @@ function WidgetsSection({ s, setSettings }) {
 							className={`relative min-w-0 cursor-grab rounded-xl text-start transition ${
 								dragging?.id === widget.id
 									? "opacity-40"
-									: "hover:ring-2 hover:ring-emerald-400/60"
-							} ${editing === widget.id ? "ring-2 ring-emerald-400 ring-offset-2 ring-offset-slate-950" : ""}`}
+									: "hover:ring-2 hover:ring-primary/60"
+							} ${editing === widget.id ? "ring-2 ring-primary ring-offset-2 ring-offset-slate-950" : ""}`}
 							style={{ ...cellStyle(widget), touchAction: "none" }}
 						>
 							{/* The widget at its real size, scaled down whole. That is what
@@ -1843,7 +3119,7 @@ function SizeMatrix({ sizes, widget, onSize }) {
 							className={`h-5 w-5 rounded-sm border transition ${
 								offered
 									? lit
-										? "border-emerald-400 bg-emerald-500/60"
+										? "border-primary bg-primary/60"
 										: "border-borderDark bg-elevated/60 hover:border-emerald-500/60"
 									: "cursor-not-allowed border-borderDark/40 bg-elevated/20"
 							}`}
@@ -1948,7 +3224,7 @@ function WidgetEditor({ widget, onChange }) {
 								title={tone.label}
 								className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
 									on
-										? "border-emerald-400 ring-2 ring-emerald-500/40"
+										? "border-primary ring-2 ring-primary/40"
 										: "border-borderDark hover:border-emerald-500/60"
 								}`}
 							>
@@ -1986,7 +3262,7 @@ function WidgetEditor({ widget, onChange }) {
 								<span
 									className={`flex h-3.5 w-3.5 items-center justify-center rounded-[4px] border ${
 										on
-											? "border-emerald-400 bg-emerald-500 text-white"
+											? "border-primary bg-primary text-onPrimary"
 											: "border-borderDark bg-elevated"
 									}`}
 									aria-hidden="true"
@@ -2010,9 +3286,323 @@ function WidgetEditor({ widget, onChange }) {
 	);
 }
 
+/* The three lists «مدیریت تب‌ها» shows, offered here as link sources so a
+   favourite can be picked instead of typed. Each list sits behind its own
+   optional permission, which the picker asks for only once that source is
+   opened — picking a bookmark never costs the tabs permission. */
+const LINK_SOURCES = [
+	{
+		key: "tabs",
+		label: "تب‌های باز",
+		icon: "tab",
+		permission: "tabs",
+		load: () => listOpenTabs(),
+		locked: "برای خواندن تب‌های باز مرورگر، اجازه دسترسی لازم است.",
+		empty: "تب بازی نیست.",
+		search: "جست‌وجو در تب‌های باز…",
+	},
+	{
+		key: "bookmarks",
+		label: "نشانک‌ها",
+		icon: "bookmark",
+		permission: "bookmarks",
+		load: () => listBookmarks(60),
+		locked: "برای خواندن نشانک‌های مرورگر، اجازه دسترسی لازم است.",
+		empty: "نشانکی یافت نشد.",
+		search: "جست‌وجو در نشانک‌ها…",
+	},
+	{
+		key: "topSites",
+		label: "پربازدیدها",
+		icon: "chart",
+		permission: "topSites",
+		load: () => listTopSites(30),
+		locked: "برای خواندن سایت‌های پربازدید، اجازه دسترسی لازم است.",
+		empty: "موردی یافت نشد.",
+		search: "جست‌وجو در پربازدیدها…",
+	},
+];
+
+/* A link's name is shown on one tile of the strip, so the picker trims a long
+   page title to the same length the «نام» box accepts. */
+const pickedLabel = (item, url) =>
+	(item.title || "").trim().slice(0, 24) || hostLabel(url);
+
+/* Picks links out of the browser's own lists instead of typing them.
+   `mode` is "add" — several rows at once, capped by `remaining` — or "edit",
+   where one click returns a single link and closes the dialog.
+   `taken` holds the URLs the widget already has: those rows stay visible but
+   unselectable, so the same site is never added twice. */
+function LinkPicker({ open, mode, remaining, taken, onClose, onPick }) {
+	const [sourceKey, setSourceKey] = useState(LINK_SOURCES[0].key);
+	const [granted, setGranted] = useState(false);
+	const [checking, setChecking] = useState(true);
+	const [items, setItems] = useState([]);
+	const [loading, setLoading] = useState(false);
+	const [query, setQuery] = useState("");
+	const [picked, setPicked] = useState([]);
+	const source =
+		LINK_SOURCES.find((item) => item.key === sourceKey) ?? LINK_SOURCES[0];
+
+	const refresh = useCallback(async (src) => {
+		setLoading(true);
+		try {
+			setItems(await src.load());
+		} catch (error) {
+			console.error("Unable to read the browser link list", error);
+			setItems([]);
+		} finally {
+			setLoading(false);
+		}
+	}, []);
+
+	// Re-runs whenever the dialog opens or the source tab changes, so each
+	// source is read fresh — an open tab list goes stale in seconds.
+	useEffect(() => {
+		if (!open) return;
+		let alive = true;
+		setItems([]);
+		setQuery("");
+		setChecking(true);
+		hasPermission({ permissions: [source.permission] }).then((ok) => {
+			if (!alive) return;
+			setGranted(ok);
+			setChecking(false);
+			if (ok) refresh(source);
+		});
+		return () => {
+			alive = false;
+		};
+	}, [open, source, refresh]);
+
+	// The selection belongs to one visit of the dialog; a cancelled pick must
+	// not come back the next time it opens.
+	useEffect(() => {
+		if (!open) setPicked([]);
+	}, [open]);
+
+	const grant = async () => {
+		const ok = await requestPermission({ permissions: [source.permission] });
+		setGranted(ok);
+		if (ok) refresh(source);
+	};
+
+	// One row per distinct safe URL: an open tab list repeats the same page in
+	// several windows, and `javascript:` rows are dropped here rather than at
+	// the moment of adding.
+	const rows = useMemo(() => {
+		const seen = new Set();
+		const out = [];
+		for (const item of items) {
+			const url = safeUrl(item.url);
+			if (!url || seen.has(url)) continue;
+			seen.add(url);
+			out.push({ url, label: pickedLabel(item, url) });
+		}
+		const needle = query.trim().toLowerCase();
+		if (!needle) return out;
+		return out.filter((row) =>
+			`${row.label} ${row.url}`.toLowerCase().includes(needle),
+		);
+	}, [items, query]);
+
+	const isPicked = (url) => picked.some((row) => row.url === url);
+
+	const toggle = (row) => {
+		if (mode === "edit") {
+			onPick([row]);
+			return;
+		}
+		if (isPicked(row.url)) {
+			setPicked(picked.filter((item) => item.url !== row.url));
+			return;
+		}
+		if (picked.length >= remaining) return;
+		setPicked([...picked, row]);
+	};
+
+	const full = mode === "add" && picked.length >= remaining;
+
+	return (
+		<Modal
+			open={open}
+			onClose={onClose}
+			size="lg"
+			title={
+				mode === "edit" ? "انتخاب نشانی از مرورگر" : "افزودن لینک از مرورگر"
+			}
+			footer={
+				mode === "edit" ? (
+					<Button onClick={onClose}>بستن</Button>
+				) : (
+					<>
+						<span className="me-auto text-[11px] text-fgSubtle">
+							{picked.length
+								? `${toFa(picked.length)} لینک انتخاب شده`
+								: `تا ${toFa(remaining)} لینک می‌توانید انتخاب کنید`}
+						</span>
+						<Button onClick={onClose}>انصراف</Button>
+						<Button
+							variant="primary"
+							disabled={picked.length === 0}
+							onClick={() => onPick(picked)}
+						>
+							<Icons.plus className="w-4 h-4" />
+							افزودن
+						</Button>
+					</>
+				)
+			}
+		>
+			{/* The source is a row of chips rather than a dropdown: there are three,
+			    and switching between them is the main move inside this dialog. */}
+			<div className="flex flex-wrap gap-1.5">
+				{LINK_SOURCES.map((item) => {
+					const on = item.key === source.key;
+					const Glyph = Icons[item.icon];
+					return (
+						<button
+							key={item.key}
+							type="button"
+							onClick={() => setSourceKey(item.key)}
+							aria-pressed={on}
+							className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
+								on
+									? "border-primary bg-primary/15 text-fg"
+									: "border-borderDark bg-canvas text-fgMuted hover:border-primary/50 hover:text-fg"
+							}`}
+						>
+							<Glyph className="w-3.5 h-3.5" />
+							{item.label}
+						</button>
+					);
+				})}
+			</div>
+
+			{!isExtension ? (
+				<p className="rounded-xl border border-borderDark bg-canvas px-3 py-6 text-center text-[11px] text-fgSubtle leading-relaxed">
+					این فهرست‌ها فقط وقتی افزونه در مرورگر نصب باشد خوانده می‌شوند. فعلاً
+					نشانی را دستی وارد کنید.
+				</p>
+			) : checking ? (
+				<p className="px-3 py-6 text-center text-[11px] text-fgSubtle">
+					در حال بررسی دسترسی…
+				</p>
+			) : !granted ? (
+				<div className="flex flex-col items-center gap-2 rounded-xl border border-borderDark bg-canvas px-3 py-6 text-center">
+					<Icons.lock className="w-5 h-5 text-fgSubtle" />
+					<p className="text-[11px] text-fgSubtle leading-relaxed">
+						{source.locked}
+					</p>
+					<Button onClick={grant}>اجازه دادن</Button>
+				</div>
+			) : (
+				<div className="space-y-2">
+					<div className="flex items-center gap-2">
+						<Input
+							value={query}
+							placeholder={source.search}
+							onChange={(event) => setQuery(event.target.value)}
+						/>
+						<Button onClick={() => refresh(source)} title="بازخوانی">
+							<Icons.refresh
+								className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+							/>
+						</Button>
+					</div>
+
+					{mode === "add" && full && (
+						<p className="text-[10px] text-amber-300">
+							به سقف {toFa(MAX_LINKS)} لینک رسیدید؛ برای انتخاب بیشتر، یکی را از
+							حالت انتخاب خارج کنید.
+						</p>
+					)}
+
+					{rows.length === 0 ? (
+						<p className="px-3 py-6 text-center text-[11px] text-fgSubtle">
+							{loading
+								? "در حال خواندن…"
+								: items.length === 0
+									? source.empty
+									: "با این جست‌وجو چیزی نبود."}
+						</p>
+					) : (
+						<ul className="max-h-72 space-y-1.5 overflow-y-auto pe-1">
+							{rows.map((row) => {
+								const already = taken.includes(row.url);
+								const on = isPicked(row.url);
+								return (
+									<li key={row.url}>
+										<button
+											type="button"
+											onClick={() => toggle(row)}
+											disabled={already || (!on && full)}
+											aria-pressed={on}
+											className={`flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-right transition disabled:cursor-not-allowed disabled:opacity-40 ${
+												on
+													? "border-primary bg-primary/10"
+													: "border-borderDark bg-canvas hover:border-primary/50"
+											}`}
+										>
+											<img
+												src={faviconUrl(row.url, 32)}
+												alt=""
+												width={16}
+												height={16}
+												className="h-4 w-4 shrink-0 rounded"
+												onError={(event) => {
+													event.currentTarget.style.visibility = "hidden";
+												}}
+											/>
+											<span className="min-w-0 flex-1">
+												<span className="block truncate text-xs font-bold text-fg">
+													{row.label}
+												</span>
+												<span
+													className="block truncate text-[10px] text-fgSubtle"
+													dir="ltr"
+												>
+													{row.url}
+												</span>
+											</span>
+											{already ? (
+												<span className="shrink-0 text-[10px] text-fgSubtle">
+													افزوده شده
+												</span>
+											) : mode === "edit" ? (
+												<Icons.check className="w-3.5 h-3.5 shrink-0 text-fgSubtle" />
+											) : (
+												<span
+													className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border ${
+														on
+															? "border-primary bg-primary text-onPrimary"
+															: "border-borderDark bg-elevated"
+													}`}
+													aria-hidden="true"
+												>
+													{on && <Icons.check className="h-2.5 w-2.5" />}
+												</span>
+											)}
+										</button>
+									</li>
+								);
+							})}
+						</ul>
+					)}
+				</div>
+			)}
+		</Modal>
+	);
+}
+
 /* The link list of one «لینک‌های مورد علاقه» widget. A row is only written
    once its URL passes `safeUrl`, so a half-typed address never reaches the
    lock screen, and `javascript:` never reaches it at all.
+
+   A row is filled in either way: typed into the two boxes, or picked out of
+   the browser's own tab, bookmark and top-site lists through `LinkPicker`.
+   An existing row opens the same two boxes in place, with the picker beside
+   them, so a wrong address is corrected rather than deleted and retyped.
 
    Rows are reordered by dragging; the order is the display order on the lock
    screen, so the move is written to the widget props straight away. */
@@ -2023,6 +3613,15 @@ function LinksWidgetEditor({ widget, onChange }) {
 	const [url, setUrl] = useState("");
 	const dragId = useRef(null);
 	const [dragging, setDragging] = useState(null);
+	// The row being edited in place, with its own draft so a cancelled edit
+	// leaves the saved row untouched.
+	const [editId, setEditId] = useState(null);
+	const [draft, setDraft] = useState({ label: "", url: "" });
+	// "add" picks several links for the end of the list; "edit" picks one
+	// address for the row being edited.
+	const [picker, setPicker] = useState(null);
+	const remaining = MAX_LINKS - links.length;
+	const takenUrls = links.map((link) => link.url);
 
 	// Moves the dragged row to the hovered row's slot. Dropping on itself or
 	// on an unknown id is a no-op, so a stray dragover cannot drop a link.
@@ -2044,6 +3643,8 @@ function LinksWidgetEditor({ widget, onChange }) {
 		// so a tenth link would be added and never seen.
 		if (links.length >= MAX_LINKS)
 			return toast(`حداکثر ${toFa(MAX_LINKS)} لینک`, "error");
+		if (takenUrls.includes(safe))
+			return toast("این نشانی از قبل در فهرست است", "error");
 		onChange({
 			title,
 			links: [
@@ -2053,6 +3654,55 @@ function LinksWidgetEditor({ widget, onChange }) {
 		});
 		setLabel("");
 		setUrl("");
+	};
+
+	// Appends what the picker returned. The picker already caps the selection
+	// at `remaining` and hides the URLs already present, so this only has to
+	// re-check both before writing.
+	const addPicked = (rows) => {
+		const fresh = rows.filter((row) => !takenUrls.includes(row.url));
+		if (fresh.length === 0) return setPicker(null);
+		onChange({
+			title,
+			links: [
+				...links,
+				...fresh
+					.slice(0, remaining)
+					.map((row) => ({ id: nanoId(), label: row.label, url: row.url })),
+			],
+		});
+		setPicker(null);
+		toast(`${toFa(Math.min(fresh.length, remaining))} لینک افزوده شد`);
+	};
+
+	const startEdit = (link) => {
+		setEditId(link.id);
+		setDraft({ label: link.label, url: link.url });
+	};
+
+	const cancelEdit = () => {
+		setEditId(null);
+		setDraft({ label: "", url: "" });
+	};
+
+	const saveEdit = () => {
+		const safe = safeUrl(draft.url);
+		if (!safe) return toast("نشانی باید با http یا https باشد", "error");
+		if (links.some((link) => link.id !== editId && link.url === safe))
+			return toast("این نشانی از قبل در فهرست است", "error");
+		onChange({
+			title,
+			links: links.map((link) =>
+				link.id === editId
+					? {
+							...link,
+							label: draft.label.trim() || hostLabel(safe),
+							url: safe,
+						}
+					: link,
+			),
+		});
+		cancelEdit();
 	};
 
 	return (
@@ -2071,54 +3721,118 @@ function LinksWidgetEditor({ widget, onChange }) {
 					</p>
 				) : (
 					<ul className="space-y-1.5">
-						{links.map((link) => (
-							<li
-								key={link.id}
-								draggable
-								onDragStart={(event) => {
-									dragId.current = link.id;
-									setDragging(link.id);
-									event.dataTransfer.effectAllowed = "move";
-								}}
-								onDragOver={(event) => {
-									event.preventDefault();
-									moveOver(link.id);
-								}}
-								onDragEnd={() => {
-									dragId.current = null;
-									setDragging(null);
-								}}
-								className={`flex items-center gap-2 rounded-lg bg-canvas border border-borderDark px-2.5 py-1.5 ${
-									dragging === link.id ? "opacity-40" : ""
-								}`}
-							>
-								<Icons.grip className="w-3.5 h-3.5 shrink-0 cursor-grab text-fgSubtle" />
-								<span className="flex-1 min-w-0">
-									<span className="block text-xs text-fg font-bold truncate">
-										{link.label}
-									</span>
-									<span className="block text-[10px] text-fgSubtle truncate">
-										{link.url}
-									</span>
-								</span>
-								<Button
-									variant="danger"
-									onClick={() =>
-										onChange({
-											title,
-											links: links.filter((item) => item.id !== link.id),
-										})
-									}
-									title="حذف لینک"
+						{links.map((link) =>
+							link.id === editId ? (
+								/* The row turns into its own form in place, so the list keeps
+								   its order and nothing jumps while an address is corrected. */
+								<li
+									key={link.id}
+									className="space-y-2 rounded-lg border border-primary bg-canvas px-2.5 py-2"
 								>
-									<Icons.trash className="w-3.5 h-3.5" />
-								</Button>
-							</li>
-						))}
+									<div className="flex flex-wrap items-end gap-2">
+										<Field label="نام">
+											<Input
+												value={draft.label}
+												maxLength={24}
+												onChange={(event) =>
+													setDraft({ ...draft, label: event.target.value })
+												}
+											/>
+										</Field>
+										<Field label="نشانی">
+											<Input
+												value={draft.url}
+												dir="ltr"
+												onChange={(event) =>
+													setDraft({ ...draft, url: event.target.value })
+												}
+												onKeyDown={(event) => {
+													if (event.key === "Enter") saveEdit();
+													if (event.key === "Escape") cancelEdit();
+												}}
+											/>
+										</Field>
+									</div>
+									<div className="flex flex-wrap items-center gap-2">
+										<Button variant="primary" onClick={saveEdit}>
+											<Icons.check className="w-3.5 h-3.5" />
+											ذخیره
+										</Button>
+										<Button onClick={() => setPicker("edit")}>
+											<Icons.bookmark className="w-3.5 h-3.5" />
+											انتخاب از مرورگر
+										</Button>
+										<Button onClick={cancelEdit}>انصراف</Button>
+									</div>
+								</li>
+							) : (
+								<li
+									key={link.id}
+									draggable
+									onDragStart={(event) => {
+										dragId.current = link.id;
+										setDragging(link.id);
+										event.dataTransfer.effectAllowed = "move";
+									}}
+									onDragOver={(event) => {
+										event.preventDefault();
+										moveOver(link.id);
+									}}
+									onDragEnd={() => {
+										dragId.current = null;
+										setDragging(null);
+									}}
+									className={`flex items-center gap-2 rounded-lg bg-canvas border border-borderDark px-2.5 py-1.5 ${
+										dragging === link.id ? "opacity-40" : ""
+									}`}
+								>
+									<Icons.grip className="w-3.5 h-3.5 shrink-0 cursor-grab text-fgSubtle" />
+									<img
+										src={faviconUrl(link.url, 32)}
+										alt=""
+										width={16}
+										height={16}
+										className="h-4 w-4 shrink-0 rounded"
+										onError={(event) => {
+											event.currentTarget.style.visibility = "hidden";
+										}}
+									/>
+									<span className="flex-1 min-w-0">
+										<span className="block text-xs text-fg font-bold truncate">
+											{link.label}
+										</span>
+										<span
+											className="block text-[10px] text-fgSubtle truncate"
+											dir="ltr"
+										>
+											{link.url}
+										</span>
+									</span>
+									<Button onClick={() => startEdit(link)} title="ویرایش لینک">
+										<Icons.pencil className="w-3.5 h-3.5" />
+									</Button>
+									<Button
+										variant="danger"
+										onClick={() =>
+											onChange({
+												title,
+												links: links.filter((item) => item.id !== link.id),
+											})
+										}
+										title="حذف لینک"
+									>
+										<Icons.trash className="w-3.5 h-3.5" />
+									</Button>
+								</li>
+							),
+						)}
 					</ul>
 				)}
 			</div>
 
+			{/* Two ways to fill one row, side by side rather than behind a mode
+			    switch: the boxes for an address at hand, the picker for one that
+			    is already open in the browser. */}
 			<div className="space-y-2.5 border-t border-borderDark/70 pt-2.5">
 				<div className="flex flex-wrap items-end gap-2">
 					<Field label="نام">
@@ -2138,16 +3852,55 @@ function LinksWidgetEditor({ widget, onChange }) {
 							onKeyDown={(event) => event.key === "Enter" && addLink()}
 						/>
 					</Field>
-					<Button variant="primary" onClick={addLink}>
+					<Button variant="primary" onClick={addLink} disabled={remaining <= 0}>
 						<Icons.plus className="w-4 h-4" />
 						افزودن
 					</Button>
+					<Button
+						onClick={() => setPicker("add")}
+						disabled={remaining <= 0}
+						title="انتخاب از تب‌های باز، نشانک‌ها و پربازدیدها"
+					>
+						<Icons.bookmark className="w-4 h-4" />
+						انتخاب از مرورگر
+					</Button>
 				</div>
+				{remaining <= 0 && (
+					<p className="text-[10px] text-amber-300">
+						فهرست پر است؛ برای افزودن لینک تازه یکی را حذف کنید.
+					</p>
+				)}
 				<p className="text-[10px] text-fgSubtle leading-relaxed">
 					آیکون هر سایت از سرویس فاوآیکون گوگل گرفته می‌شود؛ یعنی دامنهٔ هر لینک
 					به گوگل فرستاده می‌شود. اگر دریافت نشود، حرف اول نام نمایش داده می‌شود.
 				</p>
 			</div>
+
+			{/* In "edit" mode the picked row only replaces the draft, so the edit
+			    is still saved — or dropped — by the row's own buttons. */}
+			<LinkPicker
+				open={picker !== null}
+				mode={picker ?? "add"}
+				remaining={remaining}
+				taken={
+					picker === "edit"
+						? links.filter((link) => link.id !== editId).map((link) => link.url)
+						: takenUrls
+				}
+				onClose={() => setPicker(null)}
+				onPick={(rows) => {
+					if (picker === "edit") {
+						const [row] = rows;
+						setDraft((current) => ({
+							label: current.label.trim() || row.label,
+							url: row.url,
+						}));
+						setPicker(null);
+						return;
+					}
+					addPicked(rows);
+				}}
+			/>
 		</div>
 	);
 }
@@ -2224,7 +3977,7 @@ function FontPicker({ value, setSettings }) {
 							type="button"
 							aria-pressed="true"
 							style={{ fontFamily: appFontCss(value) }}
-							className="rounded-xl px-3 py-2.5 text-right transition bg-surface ring-2 ring-emerald-500 border border-emerald-500"
+							className="rounded-xl px-3 py-2.5 text-right transition bg-surface ring-2 ring-primary border border-primary"
 						>
 							<span className="block text-xs truncate text-fg font-bold">
 								{value}
@@ -2245,7 +3998,7 @@ function FontPicker({ value, setSettings }) {
 								style={{ fontFamily: appFontCss(font.family) }}
 								className={`rounded-xl px-3 py-2.5 text-right transition bg-surface ${
 									on
-										? "ring-2 ring-emerald-500 border border-emerald-500"
+										? "ring-2 ring-primary border border-primary"
 										: "border border-borderDark hover:border-fgSubtle"
 								}`}
 							>
@@ -2308,7 +4061,7 @@ function AppearanceSection({ s, setSettings }) {
 								aria-pressed={on}
 								className={`rounded-xl overflow-hidden text-right transition ${
 									on
-										? "ring-2 ring-emerald-500 border border-emerald-500"
+										? "ring-2 ring-primary border border-primary"
 										: "border border-borderDark hover:border-fgSubtle"
 								}`}
 							>
@@ -2736,7 +4489,7 @@ export default function Settings() {
 								on
 									? item.danger
 										? "bg-rose-500 text-white font-bold shadow-sm"
-										: "bg-emerald-500 text-white font-bold shadow-sm"
+										: "bg-primary text-onPrimary font-bold shadow-sm"
 									: `${item.danger ? "text-dangerSoft" : "text-fgMuted"} hover:text-fg hover:bg-elevated`
 							}`}
 						>

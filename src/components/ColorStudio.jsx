@@ -123,7 +123,7 @@ function FormatRow({ label, value, onCopy, warn }) {
 				onClick={() => onCopy(value, label)}
 				title={`کپی ${label}`}
 				aria-label={`کپی ${label}`}
-				className="p-1.5 rounded-lg bg-elevated text-fgMuted hover:text-brand transition shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+				className="p-1.5 rounded-lg bg-elevated text-fgMuted hover:text-brand transition shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
 			>
 				<Icons.copy className="w-3.5 h-3.5" />
 			</button>
@@ -155,7 +155,7 @@ function Channel({ label, value, min, max, step = 1, onChange, suffix }) {
 				value={round(value, 2)}
 				onChange={(e) => onChange(Number(e.target.value))}
 				aria-label={`${label} عددی`}
-				className="w-16 shrink-0 bg-canvas border border-borderDark text-[11px] text-fg rounded-lg px-2 py-1 code-font focus:outline-none focus:border-emerald-500"
+				className="w-16 shrink-0 bg-canvas border border-borderDark text-[11px] text-fg rounded-lg px-2 py-1 code-font focus:outline-none focus:border-primary"
 			/>
 			{suffix && (
 				<span className="text-[10px] text-fgSubtle w-3 shrink-0">{suffix}</span>
@@ -238,7 +238,7 @@ function ColorArea({ hsv, onChange }) {
 			onPointerCancel={up}
 			onKeyDown={key}
 			dir="ltr"
-			className="relative w-full rounded-2xl border border-borderDark cursor-crosshair touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+			className="relative w-full rounded-2xl border border-borderDark cursor-crosshair touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
 			style={{
 				height: AREA_HEIGHT,
 				// White→hue horizontally, transparent→black vertically: the standard
@@ -649,7 +649,7 @@ export default function ColorStudio() {
 							aria-pressed={harmonyKey === h.key}
 							className={`px-3 py-1.5 rounded-xl text-xs transition border ${
 								harmonyKey === h.key
-									? "bg-emerald-500 text-white font-bold border-emerald-500"
+									? "bg-primary text-onPrimary font-bold border-primary"
 									: "bg-canvas text-fgBody border-borderDark hover:bg-elevated"
 							}`}
 						>
@@ -672,7 +672,7 @@ export default function ColorStudio() {
 						type="button"
 						onClick={() => commit(c)}
 						title={`انتخاب ${formatColor(c, "hex")}`}
-						className="group rounded-xl overflow-hidden border border-borderDark focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+						className="group rounded-xl overflow-hidden border border-borderDark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
 					>
 						<Swatch color={c} className="h-16 rounded-none" />
 						<span
@@ -711,7 +711,7 @@ export default function ColorStudio() {
 							onClick={() => commit(c)}
 							title={formatColor(c, "hex")}
 							aria-label={`انتخاب ${formatColor(c, "hex")}`}
-							className="flex-1 h-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500"
+							className="flex-1 h-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
 							style={{ background: toCss(c) }}
 						/>
 					))}
@@ -949,9 +949,9 @@ export default function ColorStudio() {
 								aria-selected={on}
 								onClick={() => setPane(item.key)}
 								title={item.hint}
-								className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs whitespace-nowrap transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+								className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs whitespace-nowrap transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
 									on
-										? "bg-emerald-500 text-white font-bold"
+										? "bg-primary text-onPrimary font-bold"
 										: "text-fgMuted hover:text-fg hover:bg-elevated"
 								}`}
 							>
@@ -1008,7 +1008,7 @@ export default function ColorStudio() {
 											onClick={() => commit(entry.color)}
 											title={formatColor(entry.color, "hex")}
 											aria-label={`انتخاب ${formatColor(entry.color, "hex")}`}
-											className="block w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded-lg"
+											className="block w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
 										>
 											<Swatch
 												color={entry.color}

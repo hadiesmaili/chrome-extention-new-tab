@@ -34,10 +34,21 @@ export const defaultState = () => ({
 		focusMode: true,
 		faDigits: true,
 		autoProbePorts: true,
+		// Whether the three cloud backup paths seal their file with a password
+		// (lib/backupenvelope.js). Off by default, which is the behaviour every
+		// install had before the switch existed; the password itself is never
+		// stored, so turning this on means being asked on every push and pull.
+		backupSecure: false,
 		pomodoro: { focus: 25, short: 5, long: 15 },
 		// Which tab the next new tab opens on; written on every tab click.
 		activeTab: "dashboard",
 		focusTaskId: null,
+		// «تمرکز»: which layout the task card opens in — the linear list or the
+		// kanban board — and whether the Pomodoro card is collapsed into the
+		// corner dock. The board always docks it; this flag is what the linear
+		// view's collapse button writes.
+		tasksView: "list",
+		pomodoroDocked: false,
 		// «سررسید»: the unit amounts are labelled with, the view the tab reopens
 		// on, and the alert offset a new plan starts with. Amounts themselves are
 		// stored as plain numbers, so changing this only relabels them.
@@ -45,6 +56,11 @@ export const defaultState = () => ({
 		schedulesView: "cards",
 		dueAlertDefault: { days: 3, hour: 10, minute: 0 },
 		lockScreen: {
+			// Whether a new tab always opens on the lock screen, or reopens
+			// however the last tab was left. On by default, which is what every
+			// tab did before the switch existed; off makes the stored lock state
+			// a startup state as well as a shared one (see lib/lockscreen.js).
+			lockOnOpen: true,
 			wallpaper: DEFAULT_WALLPAPER,
 			// The weather chip on the clock card. Turning it off stops the
 			// network call too. `weatherCoords` is set when the city came from
@@ -157,6 +173,8 @@ const normalizeLockScreenSettings = (value, defaults) => {
 	if (!isWallpaperPreset(settings.wallpaper))
 		settings.wallpaper = defaults.wallpaper;
 	settings.showWeather = settings.showWeather !== false;
+	// Absent in a backup from before the switch, which is the behaviour it had.
+	settings.lockOnOpen = settings.lockOnOpen !== false;
 	settings.weatherCity =
 		typeof settings.weatherCity === "string" && settings.weatherCity.trim()
 			? settings.weatherCity.trim()

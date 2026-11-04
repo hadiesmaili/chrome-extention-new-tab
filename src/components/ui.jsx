@@ -453,6 +453,23 @@ export const GoogleGlyph = ({ className = "w-4 h-4" }) => (
 	</svg>
 );
 
+/**
+ * GitHub's Octocat mark.
+ *
+ * One filled path rather than a stroke, which is how the mark is drawn, and
+ * `currentColor` rather than GitHub's black — the storage card badges sit on a
+ * near-white surface under the light themes, where a fixed black reads as a
+ * hole and a fixed white disappears entirely.
+ */
+export const GitHubGlyph = ({ className = "w-4 h-4" }) => (
+	<svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+		<path
+			fill="currentColor"
+			d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.07-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 012-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A7.995 7.995 0 0016 8c0-4.42-3.58-8-8-8z"
+		/>
+	</svg>
+);
+
 /* ---------------------------------------------------------------- toast -- */
 
 const ToastContext = createContext(() => {});
@@ -556,11 +573,17 @@ export const CardHead = ({ icon, title, subtitle, aside, className = "" }) => (
 );
 
 const VARIANTS = {
-	primary: "bg-emerald-500 hover:bg-emerald-400 text-white font-bold shadow-sm",
+	primary:
+		"bg-primary hover:bg-primaryHover text-onPrimary font-bold shadow-sm",
 	amber:
 		"bg-accentAmber hover:bg-amber-600 text-slate-950 font-bold shadow-amber-glow",
+	// The quiet button: Material 3's filled-tonal, a soft wash of the theme's own
+	// hue rather than a neutral grey. The hover is an explicit token, not the
+	// `brightness-125` this used to carry — a filter brightens a light theme
+	// *toward white*, so on the pale themes the button used to fade on hover
+	// instead of deepening.
 	ghost:
-		"bg-elevated hover:brightness-125 text-fgBody border border-borderDark",
+		"bg-secondary hover:bg-secondaryHover text-onSecondary border border-borderDark",
 	subtle: "bg-canvas hover:bg-elevated text-fgBody border border-borderDark",
 	danger:
 		"bg-rose-500/10 hover:bg-rose-500/20 text-dangerSoft border border-rose-500/30",
@@ -583,14 +606,14 @@ export const Button = ({
 
 export const Input = ({ className = "", ...rest }) => (
 	<input
-		className={`w-full bg-canvas border border-borderDark text-xs text-fg rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-500 placeholder:text-fgSubtle transition ${className}`}
+		className={`w-full bg-canvas border border-borderDark text-xs text-fg rounded-xl px-3 py-2.5 focus:outline-none focus:border-primary placeholder:text-fgSubtle transition ${className}`}
 		{...rest}
 	/>
 );
 
 export const Textarea = ({ className = "", ...rest }) => (
 	<textarea
-		className={`w-full bg-canvas border border-borderDark text-xs text-fg rounded-xl px-3 py-2.5 leading-relaxed focus:outline-none focus:border-emerald-500 placeholder:text-fgSubtle transition resize-y ${className}`}
+		className={`w-full bg-canvas border border-borderDark text-xs text-fg rounded-xl px-3 py-2.5 leading-relaxed focus:outline-none focus:border-primary placeholder:text-fgSubtle transition resize-y ${className}`}
 		{...rest}
 	/>
 );
@@ -857,7 +880,7 @@ export function Select({
 									onMouseEnter={() => setActiveIndex(index)}
 									className={`w-full text-right text-xs px-2.5 py-2 rounded-lg transition truncate disabled:opacity-40 ${
 										isSelected
-											? "bg-emerald-500 text-white font-bold"
+											? "bg-primary text-onPrimary font-bold"
 											: isActive
 												? "bg-elevated text-fg"
 												: "text-fgBody hover:bg-elevated"
@@ -946,7 +969,7 @@ export const Switch = ({ checked, onChange, label, hint }) => (
 		</span>
 		<span
 			className={`relative w-10 h-5 shrink-0 rounded-full transition ${
-				checked ? "bg-emerald-500" : "bg-elevated border border-borderDark"
+				checked ? "bg-primary" : "bg-elevated border border-borderDark"
 			}`}
 		>
 			<input
@@ -1235,7 +1258,7 @@ export function JalaliDatePicker({
 					placeholder={placeholder}
 					inputMode="numeric"
 					dir="ltr"
-					className="w-full bg-canvas border border-borderDark text-xs text-fg rounded-xl px-3 py-2.5 text-center focus:outline-none focus:border-emerald-500 placeholder:text-fgSubtle transition"
+					className="w-full bg-canvas border border-borderDark text-xs text-fg rounded-xl px-3 py-2.5 text-center focus:outline-none focus:border-primary placeholder:text-fgSubtle transition"
 				/>
 				<button
 					type="button"
@@ -1302,7 +1325,7 @@ export function JalaliDatePicker({
 									}}
 									className={`h-8 rounded-lg text-[11px] transition ${
 										isSelected
-											? "bg-emerald-500 text-white font-bold"
+											? "bg-primary text-onPrimary font-bold"
 											: cell.inMonth
 												? "text-fgBody hover:bg-elevated"
 												: "text-fgSubtle/60 hover:bg-elevated/60"

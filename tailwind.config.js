@@ -34,7 +34,15 @@ export default {
 				insight: "rgb(var(--a-insight) / <alpha-value>)",
 				insightSoft: "rgb(var(--a-insight-soft) / <alpha-value>)",
 
-				primary: "#10b981",
+				// The two button roles. `primary` also paints every selected pill,
+				// checkbox and toggle, so a theme switch moves all of them at once.
+				primary: "rgb(var(--a-primary) / <alpha-value>)",
+				primaryHover: "rgb(var(--a-primary-hover) / <alpha-value>)",
+				onPrimary: "rgb(var(--a-on-primary) / <alpha-value>)",
+				secondary: "rgb(var(--a-secondary) / <alpha-value>)",
+				secondaryHover: "rgb(var(--a-secondary-hover) / <alpha-value>)",
+				onSecondary: "rgb(var(--a-on-secondary) / <alpha-value>)",
+
 				accentAmber: "#f59e0b",
 			},
 			borderRadius: {

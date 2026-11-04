@@ -19,6 +19,7 @@ import {
 	mergeImport,
 	movePriority,
 	moveTask,
+	moveToStage,
 	nextRecurringTask,
 	normalizeLabel,
 	normalizePriority,
@@ -297,6 +298,31 @@ export function TasksProvider({ children }) {
 		[putTasks],
 	);
 
+	/**
+	 * Drop onto a kanban column. Landing in «انجام‌شده» has to do everything
+	 * `toggleTask` does — including spawning the next occurrence of a recurring
+	 * task — because it is the same state change arrived at by dragging.
+	 */
+	const setTaskStage = useCallback(
+		async (id, stage) => {
+			const found = tasksRef.current.find((task) => task.id === id);
+			if (!found) return false;
+			const next = moveToStage(found, stage);
+			if (!next) return false;
+			const following = nextRecurringTask(next);
+			putTasks([
+				...tasksRef.current.map((task) => (task.id === id ? next : task)),
+				...(following ? [following] : []),
+			]);
+			await tasksDb.putTask(next);
+			if (following) await tasksDb.putTask(following);
+			await syncTaskReminder(next);
+			if (following) await syncTaskReminder(following);
+			return true;
+		},
+		[putTasks],
+	);
+
 	const recordFocusSession = useCallback(
 		async (id, minutes) => {
 			const found = tasksRef.current.find((task) => task.id === id);
@@ -509,6 +535,7 @@ export function TasksProvider({ children }) {
 		toggleTask,
 		toggleSubtask,
 		reorderTasks,
+		setTaskStage,
 		recordFocusSession,
 		clearDone,
 		saveLabel,

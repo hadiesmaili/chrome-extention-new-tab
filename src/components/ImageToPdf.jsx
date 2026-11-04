@@ -113,7 +113,7 @@ function Dropzone({ onFiles, disabled }) {
 				type="button"
 				disabled={disabled}
 				onClick={() => inputRef.current?.click()}
-				className="w-full flex flex-col items-center justify-center gap-2 px-4 py-7 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed"
+				className="w-full flex flex-col items-center justify-center gap-2 px-4 py-7 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed"
 			>
 				<Icons.upload className="w-6 h-6 text-brand" />
 				<span className="text-xs font-semibold text-fgBody">
@@ -760,7 +760,7 @@ export default function ImageToPdf() {
 							aria-valuemax={progress.total}
 						>
 							<div
-								className="h-full bg-emerald-500 transition-[width]"
+								className="h-full bg-primary transition-[width]"
 								style={{
 									width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%`,
 								}}

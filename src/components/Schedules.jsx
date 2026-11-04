@@ -617,7 +617,7 @@ function InstalmentRow({
 				onClick={() => onToggle(row.id)}
 				className={`w-5 h-5 shrink-0 rounded-md border flex items-center justify-center transition ${
 					row.paid
-						? "bg-emerald-500 border-emerald-500 text-white"
+						? "bg-primary border-primary text-onPrimary"
 						: "border-borderDark hover:border-emerald-500"
 				}`}
 				aria-label={row.paid ? "برگرداندن به پرداخت‌نشده" : "پرداخت شد"}
@@ -786,7 +786,7 @@ function CardsView({
 							<div className="h-2 rounded-full bg-elevated overflow-hidden">
 								<div
 									className={`h-full rounded-full transition-all ${
-										progress.done ? "bg-emerald-500" : tone.dot
+										progress.done ? "bg-primary" : tone.dot
 									}`}
 									style={{ width: `${progress.percent}%` }}
 								/>
@@ -1018,7 +1018,7 @@ function CalendarView({ rows, currency, fa, onEditRow, onAddOnDay }) {
 								cell.inMonth
 									? "bg-canvas border-borderDark"
 									: "bg-canvas/40 border-borderDark/40"
-							} ${isToday ? "ring-1 ring-emerald-500/60" : ""} ${
+							} ${isToday ? "ring-1 ring-primary/60" : ""} ${
 								overdue ? "border-rose-500/40" : ""
 							}`}
 						>
@@ -1182,7 +1182,7 @@ function TableView({ rows, currency, fa, onToggle, onEditRow }) {
 									onClick={() => onToggle(row.id)}
 									className={`w-5 h-5 rounded-md border flex items-center justify-center transition ${
 										row.paid
-											? "bg-emerald-500 border-emerald-500 text-white"
+											? "bg-primary border-primary text-onPrimary"
 											: "border-borderDark hover:border-emerald-500"
 									}`}
 									aria-label={row.paid ? "برگرداندن" : "پرداخت شد"}
@@ -1473,7 +1473,7 @@ export default function Schedules() {
 								aria-current={view === item.id ? "true" : undefined}
 								className={`px-3 py-1.5 rounded-full transition ${
 									view === item.id
-										? "bg-emerald-500 text-white font-bold"
+										? "bg-primary text-onPrimary font-bold"
 										: "text-fgMuted hover:text-fg"
 								}`}
 							>

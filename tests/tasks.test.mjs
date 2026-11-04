@@ -9,10 +9,12 @@ import {
 	emptyTask,
 	filterTasks,
 	fromLegacyTasks,
+	groupByStage,
 	joinDueAt,
 	mergeImport,
 	movePriority,
 	moveTask,
+	moveToStage,
 	nextRecurringTask,
 	normalizeProject,
 	normalizeTask,
@@ -22,6 +24,7 @@ import {
 	reRank,
 	sortTasks,
 	subtaskStats,
+	taskStage,
 	taskStats,
 	toCsvExport,
 	toJsonExport,
@@ -505,6 +508,77 @@ test("focus sessions accumulate against the selected task", () => {
 	assert.equal(updated.focusMinutes, 75);
 	assert.equal(updated.updatedAt, 1234);
 	assert.equal(recordFocusTime(base, 0), base);
+});
+
+test("a task's column follows its status, and a drop into one follows back", () => {
+	const todo = task({ title: "در نوبت" });
+	assert.equal(taskStage(todo), "todo");
+	assert.equal(moveToStage(todo, "todo"), null, "already there");
+
+	const doing = moveToStage(todo, "doing", 1000);
+	assert.equal(doing.stage, "doing");
+	assert.equal(doing.status, "open");
+	assert.equal(doing.updatedAt, 1000);
+
+	// Dropping into «انجام‌شده» is the checkbox: status, not stage, and the
+	// working stage is kept so un-ticking knows where to put it back.
+	const done = moveToStage(doing, "done", 2000);
+	assert.equal(done.status, "done");
+	assert.equal(done.stage, "doing");
+	assert.equal(done.completedAt, 2000);
+	assert.equal(taskStage(done), "done", "done outranks the stored stage");
+
+	// …and dragging it back out reopens it in the column it was dropped on.
+	const back = moveToStage(done, "todo", 3000);
+	assert.equal(back.status, "open");
+	assert.equal(back.stage, "todo");
+	assert.equal(back.completedAt, null);
+
+	// A done task dropped on «انجام‌شده» again is a no-op, not a reopen.
+	assert.equal(moveToStage(done, "done"), null);
+});
+
+test("the board groups every task into exactly one column", () => {
+	const list = [
+		task({ title: "یک" }),
+		task({ title: "دو", stage: "doing" }),
+		task({ title: "سه", stage: "doing", status: "done" }),
+		task({ title: "چهار", status: "done" }),
+		// Junk from a hand-edited import lands in the first column, not nowhere.
+		normalizeTask({ title: "پنج", stage: "در-حال-کار" }),
+	];
+	const columns = groupByStage(list);
+	assert.deepEqual(
+		columns.todo.map((t) => t.title),
+		["یک", "پنج"],
+	);
+	assert.deepEqual(
+		columns.doing.map((t) => t.title),
+		["دو"],
+	);
+	assert.deepEqual(
+		columns.done.map((t) => t.title),
+		["سه", "چهار"],
+	);
+	assert.equal(
+		columns.todo.length + columns.doing.length + columns.done.length,
+		list.length,
+	);
+});
+
+test("stage survives a JSON round-trip and a task from before it existed", () => {
+	const payload = {
+		tasks: [task({ title: "در جریان", stage: "doing" })],
+		labels: [],
+		priorities: [],
+		projects: [],
+	};
+	const back = parseJsonImport(toJsonExport(payload));
+	assert.equal(back.tasks[0].stage, "doing");
+
+	// A row written before the field existed reads as «در نوبت».
+	assert.equal(normalizeTask({ title: "قدیمی" }).stage, "todo");
+	assert.equal(normalizeTask({ title: "قدیمی", stage: "done" }).stage, "todo");
 });
 
 test("a long title survives normalization — only an absurd one is cut", () => {

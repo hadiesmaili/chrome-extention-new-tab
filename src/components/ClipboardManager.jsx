@@ -100,7 +100,7 @@ function ClipCard({ clip, index, fa, onCopy, onPin, onRemove, onDownload }) {
 				data-clip-primary={index}
 				onClick={() => onCopy(clip)}
 				aria-label={`کپی ${label}`}
-				className="text-start p-3 pb-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-inset"
+				className="text-start p-3 pb-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
 			>
 				<span className="flex items-center gap-1.5 mb-2">
 					<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-elevated text-fgMuted border border-borderDark">
@@ -733,7 +733,7 @@ export default function ClipboardManager() {
 									aria-pressed={on}
 									className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
 										on
-											? "bg-emerald-500 text-white font-bold"
+											? "bg-primary text-onPrimary font-bold"
 											: "text-fgMuted hover:text-fg hover:bg-elevated"
 									}`}
 								>

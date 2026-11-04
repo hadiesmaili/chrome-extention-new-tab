@@ -18,6 +18,8 @@ import Welcome from "./components/Welcome";
 import { toFa } from "./lib/datetime";
 import { applyAppFont } from "./lib/fonts";
 import {
+	readLockedStateSync,
+	removeLockBackdrop,
 	saveLockedState,
 	subscribeLockedState,
 	writeLockPaint,
@@ -97,10 +99,27 @@ function Shell() {
 	const { stats: scheduleStats } = useSchedules();
 	const scheduleAttention = scheduleStats.attentionCount;
 	const faDigits = state.settings.faDigits;
-	/* Every new tab opens on the lock screen. Unlocking is a per-tab act and is
-	   deliberately not carried over: the stored state is never read back on open,
-	   so a tab unlocked a minute ago has no say over this one. */
-	const [locked, setLocked] = useState(true);
+	/* Whether a new tab opens on the lock screen is `lockScreen.lockOnOpen`.
+	   On — the default — every tab opens locked: unlocking is a per-tab act and
+	   deliberately not carried over, so a tab unlocked a minute ago has no say
+	   over this one. Off, the stored state is read back here instead, and the
+	   tab reopens however the last one was left.
+
+	   Read in a lazy initialiser rather than an effect: the lock screen has to
+	   be there on the first render or the dashboard shows through for a frame
+	   before it arrives. */
+	const lockOnOpen = state.settings.lockScreen.lockOnOpen !== false;
+	const [locked, setLocked] = useState(() =>
+		lockOnOpen ? true : readLockedStateSync(),
+	);
+
+	/* `paintLockBackdrop` runs before the store is readable and can only guess
+	   from the mirror in localStorage. When it guessed wrong — a tab opening
+	   unlocked — nothing else would ever take its stand-in down, because the
+	   lock screen that normally removes it is not going to mount. */
+	useEffect(() => {
+		if (!locked) removeLockBackdrop();
+	}, [locked]);
 	// Reopens on the tab last used. Validated against TABS, so a tab that was
 	// renamed or removed between versions falls back instead of blanking.
 	const [active, setActive] = useState(() =>
@@ -134,11 +153,15 @@ function Shell() {
 			css: wallpaperCss(lockScreenSettings.wallpaper),
 			opacity: lockScreenSettings.wallpaperOpacity,
 			blur: lockScreenSettings.wallpaperBlur,
+			// Carried in the same record so the pre-React paint can read it; see
+			// `paintLockBackdrop`.
+			lockOnOpen,
 		});
 	}, [
 		lockScreenSettings.wallpaper,
 		lockScreenSettings.wallpaperOpacity,
 		lockScreenSettings.wallpaperBlur,
+		lockOnOpen,
 	]);
 
 	/* A lock pressed in one open tab still reaches the others. The stored state
@@ -217,7 +240,7 @@ function Shell() {
 
 	return (
 		<>
-			<div className="min-h-screen flex flex-col antialiased selection:bg-emerald-500 selection:text-white">
+			<div className="min-h-screen flex flex-col antialiased selection:bg-primary selection:text-onPrimary">
 				<Welcome />
 				<header className="w-full px-4 sm:px-8 py-3.5 flex items-center justify-between gap-3 border-b border-borderDark/80 sticky top-0 z-40 bg-canvas/90 backdrop-blur-xl">
 					<button
@@ -251,7 +274,7 @@ function Shell() {
 									aria-current={on ? "page" : undefined}
 									className={`relative flex items-center h-11 gap-1.5 px-3 sm:px-4 py-1.5 rounded-full transition whitespace-nowrap ${
 										on
-											? "bg-emerald-500 text-white font-bold shadow-sm"
+											? "bg-primary text-onPrimary font-bold shadow-sm"
 											: "text-fgMuted hover:text-fg hover:bg-elevated"
 									}`}
 								>

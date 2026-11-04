@@ -14,16 +14,12 @@ import {
 import {
 	copyToClipboard,
 	countWords,
-	decodeBase64,
-	decodeJwt,
-	encodeBase64,
 	formatJson,
 	generateLorem,
 	generateNationalId,
 	generatePostalCode,
 	jsonStats,
 	minifyJson,
-	sha256,
 	tokenizeJson,
 	uuidV4,
 } from "../lib/tools";
@@ -57,10 +53,9 @@ const ImageToPdf = lazy(() => import("./ImageToPdf"));
    too waits until «کلیپ‌بورد» is picked. */
 const ClipboardManager = lazy(() => import("./ClipboardManager"));
 
-/* The JWT and URL panels are split out for weight rather than for cost: each
-   is a full two-mode tool, and neither is needed to render the rail. */
-const JwtTool = lazy(() => import("./JwtTool"));
-const UrlTool = lazy(() => import("./UrlTool"));
+/* The «مبدل» section carries the URL codecs and the whole JWT tool — the
+   HMAC signing and the claim tables included — so it waits its turn too. */
+const Transformer = lazy(() => import("./Transformer"));
 
 /* ------------------------------------------------------------ JSON tool -- */
 
@@ -110,7 +105,7 @@ const JsonIconBtn = ({
 		aria-pressed={active === undefined ? undefined : active}
 		className={`w-7 h-7 grid place-items-center rounded-lg border transition shrink-0 ${
 			active
-				? "bg-emerald-500 border-emerald-500 text-white"
+				? "bg-primary border-primary text-onPrimary"
 				: tone === "danger"
 					? "bg-surface/90 border-borderDark text-fgMuted hover:text-danger hover:border-rose-500/40"
 					: tone === "brand"
@@ -613,7 +608,7 @@ function LoremTool() {
 								onClick={() => setLang(key)}
 								className={`px-2.5 py-1 rounded-lg transition ${
 									lang === key
-										? "bg-emerald-500 text-white font-bold"
+										? "bg-primary text-onPrimary font-bold"
 										: "text-fgMuted hover:text-fg"
 								}`}
 							>
@@ -1040,135 +1035,6 @@ const SmallBtn = ({ children, className = "", ...rest }) => (
 	</button>
 );
 
-/* ---------------------------------------------------------- transformer -- */
-
-const MODES = [
-	{ key: "base64-encode", label: "Base64 رمزگذاری" },
-	{ key: "base64-decode", label: "Base64 رمزگشایی" },
-	{ key: "url-encode", label: "URL Encode" },
-	{ key: "url-decode", label: "URL Decode" },
-	{ key: "sha256", label: "هش SHA-256" },
-	{ key: "jwt", label: "رمزگشایی JWT" },
-];
-
-function Transformer() {
-	const toast = useToast();
-	const [mode, setMode] = useState("base64-encode");
-	const [input, setInput] = useState("DevTab Client");
-	const [output, setOutput] = useState("");
-	const [error, setError] = useState(null);
-
-	useEffect(() => {
-		let cancelled = false;
-		const compute = async () => {
-			try {
-				let result;
-				switch (mode) {
-					case "base64-encode":
-						result = encodeBase64(input);
-						break;
-					case "base64-decode":
-						result = decodeBase64(input);
-						break;
-					case "url-encode":
-						result = encodeURIComponent(input);
-						break;
-					case "url-decode":
-						result = decodeURIComponent(input);
-						break;
-					case "sha256":
-						result = await sha256(input);
-						break;
-					case "jwt":
-						result = JSON.stringify(decodeJwt(input), null, 2);
-						break;
-					default:
-						result = "";
-				}
-				if (!cancelled) {
-					setOutput(result);
-					setError(null);
-				}
-			} catch (err) {
-				if (!cancelled) {
-					setOutput("");
-					setError(err.message);
-				}
-			}
-		};
-		compute();
-		return () => {
-			cancelled = true;
-		};
-	}, [mode, input]);
-
-	return (
-		<Card className="p-5 sm:p-6 space-y-4">
-			<CardHead
-				icon="⇄"
-				title="مبدل متن و رمزنگاری"
-				subtitle="Base64، URL، SHA-256 و بازگشایی JWT — همگی در مرورگر"
-			/>
-
-			<div className="flex flex-wrap gap-1.5">
-				{MODES.map((m) => (
-					<button
-						key={m.key}
-						type="button"
-						onClick={() => setMode(m.key)}
-						className={`px-3 py-1.5 rounded-xl text-xs transition border ${
-							mode === m.key
-								? "bg-emerald-500 text-white font-bold border-emerald-500"
-								: "bg-canvas text-fgBody border-borderDark hover:bg-elevated"
-						}`}
-					>
-						{m.label}
-					</button>
-				))}
-			</div>
-
-			<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-				<Field label="ورودی">
-					<textarea
-						dir="ltr"
-						value={input}
-						onChange={(e) => setInput(e.target.value)}
-						spellCheck={false}
-						className="w-full h-32 bg-canvas border border-borderDark rounded-2xl code-font text-xs p-3 text-fgBody focus:outline-none focus:border-emerald-500 resize-y"
-					/>
-				</Field>
-				<Field label="خروجی">
-					<div className="relative">
-						<textarea
-							dir="ltr"
-							readOnly
-							value={error ? "" : output}
-							className="w-full h-32 bg-canvas border border-borderDark rounded-2xl code-font text-xs p-3 text-brandSoft focus:outline-none resize-y"
-						/>
-						<button
-							type="button"
-							onClick={async () => {
-								await copyToClipboard(output);
-								toast("خروجی کپی شد");
-							}}
-							disabled={!output}
-							className="absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-elevated text-xs text-fgBody hover:text-brand transition disabled:opacity-40"
-						>
-							کپی
-						</button>
-					</div>
-				</Field>
-			</div>
-
-			{error && (
-				<p className="text-xs text-danger bg-rose-500/10 border border-rose-500/20 px-3.5 py-2 rounded-xl">
-					✕ {error}
-				</p>
-			)}
-		</Card>
-	);
-}
-
 /* ------------------------------------------------------------------ tab -- */
 
 /* The rail's own order and labels — the same shape «تنظیمات» uses, so one tool
@@ -1184,7 +1050,7 @@ const SECTIONS = [
 	{
 		id: "transform",
 		label: "مبدل",
-		hint: "Base64، URL، SHA-256 و بازگشایی JWT",
+		hint: "Base64، SHA-256، کدگذاری آدرس و ابزار کامل JWT",
 		icon: Icons.bolt,
 		Panel: Transformer,
 	},
@@ -1208,20 +1074,6 @@ const SECTIONS = [
 		hint: "تبدیل قالب، فشرده‌سازی، تغییر اندازه، برش و حذف حاشیه شفاف",
 		icon: Icons.image,
 		Panel: ImageToolkit,
-	},
-	{
-		id: "jwt",
-		label: "JWT",
-		hint: "رمزگشایی، بررسی امضا و ساخت توکن با HMAC",
-		icon: Icons.key,
-		Panel: JwtTool,
-	},
-	{
-		id: "url",
-		label: "URL",
-		hint: "کدگذاری و کدگشایی آدرس و ویرایش پارامترهای پرس‌وجو",
-		icon: Icons.external,
-		Panel: UrlTool,
 	},
 	{
 		id: "clipboard",
@@ -1320,7 +1172,7 @@ export default function Tools() {
 							title={`${item.label} — ${item.hint}`}
 							className={`flex items-center h-11 gap-2 px-3 sm:px-4 py-1.5 rounded-2xl transition whitespace-nowrap ${
 								on
-									? "bg-emerald-500 text-white font-bold shadow-sm"
+									? "bg-primary text-onPrimary font-bold shadow-sm"
 									: "text-fgMuted hover:text-fg hover:bg-elevated"
 							}`}
 						>

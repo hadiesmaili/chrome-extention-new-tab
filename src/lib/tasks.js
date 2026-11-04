@@ -10,7 +10,7 @@
 import { pad2, persianDayMonth, toFa } from "./datetime.js";
 import { nanoId } from "./tools.js";
 
-export const TASKS_SCHEMA_VERSION = 2;
+export const TASKS_SCHEMA_VERSION = 3;
 
 /** Marks a file as ours on import; an older or foreign JSON is rejected. */
 export const EXPORT_KIND = "devtab-tasks";
@@ -154,6 +154,9 @@ export const emptyTask = (patch = {}) => {
 		title: "",
 		notes: "",
 		status: "open",
+		// Which kanban column the task sits in while it is open. «انجام‌شده» is
+		// not a value here — see `taskStage`.
+		stage: "todo",
 		priorityId: null,
 		projectId: null,
 		labelIds: [],
@@ -192,6 +195,7 @@ export function normalizeTask(raw) {
 		title: clampTitle(raw?.title ?? raw?.text, "بدون عنوان"),
 		notes: String(raw?.notes ?? "").slice(0, 4000),
 		status: done ? "done" : "open",
+		stage: clampStage(raw?.stage),
 		priorityId: raw?.priorityId ? String(raw.priorityId) : null,
 		projectId: raw?.projectId ? String(raw.projectId) : null,
 		labelIds: Array.isArray(raw?.labelIds) ? raw.labelIds.map(String) : [],
@@ -346,6 +350,54 @@ export function subtaskStats(task) {
 	return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
 }
 
+/* --------------------------------------------------------------- stages -- */
+
+// The kanban columns. «انجام‌شده» is deliberately not a stored stage — it is
+// `status`, the same field the checkbox in the linear view writes — so the two
+// views can never disagree about what is finished. A task keeps the working
+// stage it was in while it was open, which is where un-ticking it puts it back.
+export const STAGES = [
+	{ key: "todo", label: "در نوبت", tone: "cyan" },
+	{ key: "doing", label: "در حال انجام", tone: "amber" },
+	{ key: "done", label: "انجام‌شده", tone: "emerald" },
+];
+
+export const WORK_STAGES = ["todo", "doing"];
+
+const clampStage = (value) => (WORK_STAGES.includes(value) ? value : "todo");
+
+export const stageLabel = (key) =>
+	STAGES.find((s) => s.key === key)?.label ?? "";
+
+/** Which column a task belongs in: being done outranks the stored stage. */
+export const taskStage = (task) =>
+	task.status === "done" ? "done" : clampStage(task.stage);
+
+/** One array per column, each already in the order it was handed in. */
+export function groupByStage(tasks) {
+	const columns = { todo: [], doing: [], done: [] };
+	for (const task of tasks) columns[taskStage(task)].push(task);
+	return columns;
+}
+
+/**
+ * The task as it should look after being dropped in `stage`, or `null` if it is
+ * already there. Dropping on «انجام‌شده» is the same act as ticking the
+ * checkbox, so it goes through `toggleStatus` — which is also what lets the
+ * caller spawn the next occurrence of a recurring task from the result.
+ */
+export function moveToStage(task, stage, now = Date.now()) {
+	if (taskStage(task) === stage) return null;
+	if (stage === "done") return toggleStatus(task, now);
+	return {
+		...task,
+		stage: clampStage(stage),
+		status: "open",
+		completedAt: null,
+		updatedAt: now,
+	};
+}
+
 /* ------------------------------------------------------------- due dates -- */
 
 export const DAY_MS = 86400000;
@@ -439,6 +491,15 @@ export const DUE_FILTERS = [
 	{ key: "week", label: "این هفته" },
 	{ key: "none", label: "بی‌تاریخ" },
 ];
+
+// How the «تسک‌ها و اهداف» card lays itself out. The linear list and the board
+// read the same tasks through the same filters; only the grouping differs.
+export const VIEWS = [
+	{ key: "list", label: "خطی" },
+	{ key: "board", label: "کانبان" },
+];
+
+export const isView = (key) => VIEWS.some((v) => v.key === key);
 
 export const SORTS = [
 	{ key: "manual", label: "دستی" },
@@ -646,6 +707,7 @@ export function toCsvExport({
 	const header = [
 		"عنوان",
 		"وضعیت",
+		"مرحله",
 		"اولویت",
 		"پروژه",
 		"لیبل‌ها",
@@ -660,6 +722,7 @@ export function toCsvExport({
 		return [
 			t.title,
 			t.status === "done" ? "انجام‌شده" : "باز",
+			stageLabel(taskStage(t)),
 			(t.priorityId && priorityName.get(t.priorityId)) || "",
 			(t.projectId && projectName.get(t.projectId)) || "",
 			t.labelIds
@@ -707,6 +770,9 @@ export function toMarkdownExport(
 		lines.push(`## ${title}`, "");
 		for (const t of group) {
 			const meta = [
+				// Only «در حال انجام» is worth a word: «در نوبت» is what every open
+				// task is by default, and the checkbox already says «انجام‌شده».
+				taskStage(t) === "doing" ? `مرحله: ${stageLabel("doing")}` : "",
 				t.priorityId && priorityName.get(t.priorityId)
 					? `اولویت: ${priorityName.get(t.priorityId)}`
 					: "",

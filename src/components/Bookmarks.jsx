@@ -140,7 +140,7 @@ function PanelToolbar({ query, onQuery, placeholder, children }) {
 					value={query}
 					onChange={(e) => onQuery(e.target.value)}
 					placeholder={placeholder}
-					className="w-full bg-surface border border-borderDark rounded-xl ps-7 pe-7 py-1.5 text-[11px] text-fgBody placeholder:text-fgSubtle focus:outline-none focus:border-emerald-500/60 transition"
+					className="w-full bg-surface border border-borderDark rounded-xl ps-7 pe-7 py-1.5 text-[11px] text-fgBody placeholder:text-fgSubtle focus:outline-none focus:border-primary/60 transition"
 				/>
 				<Icons.filter className="w-3 h-3 text-fgSubtle absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
 				{query && (
@@ -352,7 +352,7 @@ function OpenTabsBody({ items, refresh, fa, toast }) {
 									aria-pressed={isSelected}
 									className={`w-4 h-4 shrink-0 grid place-items-center rounded border transition ${
 										isSelected
-											? "bg-emerald-500 border-emerald-500 text-white"
+											? "bg-primary border-primary text-onPrimary"
 											: "border-borderDark text-transparent hover:border-emerald-500/50"
 									}`}
 								>
