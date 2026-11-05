@@ -421,6 +421,30 @@ export const Icons = {
 			<circle cx="12" cy="12" r="2.5" />
 		</I>
 	),
+	mail: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<rect x="3" y="5" width="18" height="14" rx="2" />
+			<path d="M3.5 7l8.5 6 8.5-6" />
+		</I>
+	),
+	phone: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<path d="M7 3h3l1.5 4-2 1.5a12 12 0 006 6L17 12.5 21 14v3a2 2 0 01-2.2 2A16.5 16.5 0 015 5.2 2 2 0 017 3z" />
+		</I>
+	),
+	// Telegram's paper plane, drawn as an outline so it matches the rest of the set.
+	telegram: (p) => (
+		<I strokeWidth={1.7} {...p}>
+			<path d="M21 4L3 11l5 2 2 6 3-4 5 4 3-15z" />
+			<path d="M8 13l10-7-6 9" />
+		</I>
+	),
+	info: (p) => (
+		<I strokeWidth={1.8} {...p}>
+			<circle cx="12" cy="12" r="9" />
+			<path d="M12 11v5M12 8h.01" />
+		</I>
+	),
 };
 
 /* --------------------------------------------------------- brand glyphs -- */

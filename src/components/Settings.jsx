@@ -103,7 +103,7 @@ import { CURRENCIES } from "../lib/schedules";
 import { storageBytes } from "../lib/storage";
 import { SYNC_QUOTA_BYTES } from "../lib/synccodec";
 import { fromLegacyTasks } from "../lib/tasks";
-import { nanoId } from "../lib/tools";
+import { copyToClipboard, nanoId } from "../lib/tools";
 import { WALLPAPER_PRESETS, wallpaperCss } from "../lib/wallpapers";
 import { CITIES, DEFAULT_CITY, locateCity } from "../lib/weather";
 import { useSchedules } from "../schedules";
@@ -4292,6 +4292,101 @@ function HotkeysSection() {
 	);
 }
 
+/* Contact rows. `copy` is the raw value put on the clipboard — the label may be
+   shaped for reading («۰۹۱۹…» in Persian digits) while the copy stays dialable. */
+const CONTACTS = [
+	{
+		id: "telegram",
+		icon: Icons.telegram,
+		label: "تلگرام",
+		value: "@he_tlg",
+		copy: "he_tlg",
+		href: "https://t.me/he_tlg",
+	},
+	{
+		id: "phone",
+		icon: Icons.phone,
+		label: "تلفن",
+		value: "09193137090",
+		copy: "09193137090",
+		href: "tel:+989193137090",
+	},
+	{
+		id: "email",
+		icon: Icons.mail,
+		label: "ایمیل",
+		value: "h.esmaeili@gmail.com",
+		copy: "h.esmaeili@gmail.com",
+		href: "mailto:h.esmaeili@gmail.com",
+	},
+];
+
+function AboutSection() {
+	const toast = useToast();
+
+	return (
+		<SectionCard dot="bg-violet-400" title="درباره ما">
+			<div className="flex flex-col sm:flex-row sm:items-center gap-4">
+				{/* `public/` is copied to the extension root, so the path is relative
+				    to index.html — the same form `base: "./"` builds for. */}
+				{/* The cut-out copy, so the logo's white page does not show as a
+				    block on a dark theme. */}
+				<img
+					src="images/H_M_S-transparent.png"
+					alt="لوگوی هادی اسماعیلی"
+					className="h-24 w-auto shrink-0 self-center sm:self-start"
+				/>
+				<p className="text-xs text-fgBody leading-relaxed">
+					DevTab یک داشبورد شخصی برای تب جدید مرورگر است: تسک‌ها، یادداشت‌ها،
+					سررسیدها و یک جعبه‌ابزار توسعه‌دهنده، همگی در یک صفحه. تمام پردازش و
+					داده‌ها روی همین دستگاه می‌ماند و چیزی بدون خواست شما به بیرون نمی‌رود.
+					برای گزارش ایراد، پیشنهاد یا همکاری از راه‌های زیر در تماس باشید.
+				</p>
+			</div>
+
+			<div className="grid gap-2 sm:grid-cols-3">
+				{CONTACTS.map((item) => {
+					const Icon = item.icon;
+					return (
+						<div
+							key={item.id}
+							className="flex items-center gap-2 rounded-xl border border-borderDark bg-surface px-3 py-2"
+						>
+							<Icon className="w-4 h-4 shrink-0 text-brand" />
+							<span className="min-w-0 flex-1">
+								<span className="block text-[10px] text-fgMuted">
+									{item.label}
+								</span>
+								<a
+									href={item.href}
+									target="_blank"
+									rel="noreferrer"
+									dir="ltr"
+									className="block truncate text-[11px] text-fgBody hover:text-brand"
+								>
+									{item.value}
+								</a>
+							</span>
+							<button
+								type="button"
+								title="رونوشت"
+								aria-label={`رونوشت ${item.label}`}
+								className="shrink-0 rounded-lg p-1.5 text-fgMuted transition hover:bg-elevated hover:text-fg"
+								onClick={async () => {
+									if (await copyToClipboard(item.copy))
+										toast(`${item.label} رونوشت شد`);
+								}}
+							>
+								<Icons.copy className="w-3.5 h-3.5" />
+							</button>
+						</div>
+					);
+				})}
+			</div>
+		</SectionCard>
+	);
+}
+
 function DangerSection({ replaceAll }) {
 	const { resetAll: resetTasks } = useTasks();
 	const { resetAll: resetSchedules } = useSchedules();
@@ -4420,6 +4515,13 @@ const SECTIONS = [
 		hint: "کلیدهای جابه‌جایی بین تب‌ها",
 		icon: Icons.bolt,
 		Panel: HotkeysSection,
+	},
+	{
+		id: "about",
+		label: "درباره ما",
+		hint: "معرفی، تماس و راه‌های ارتباطی",
+		icon: Icons.info,
+		Panel: AboutSection,
 	},
 	{
 		id: "danger",
