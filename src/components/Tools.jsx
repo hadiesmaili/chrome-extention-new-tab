@@ -1134,31 +1134,28 @@ export default function Tools() {
 	};
 
 	return (
-		// The rail is a sibling of the `.fade-in` wrapper, not a child: `.fade-in`
-		// ends on `transform: translateY(0)` with `fill-mode: both`, and a non-`none`
-		// transform makes an element the containing block for its fixed descendants.
-		// Inside it, `lg:fixed` would pin to that `max-w-7xl` box instead of the
-		// viewport and never reach the window's edge.
-		<>
-			{/* The same pill nav as the header, stood on end: from `lg` up it is
-			    fixed to the right edge of the browser window and vertically centred.
-			    The page is `dir="rtl"`, so the physical `right-0`/`rounded-r-none`
-			    are deliberate — the logical `end-0`/`rounded-e-none` resolve to the
-			    left. `rounded-3xl` rather than `rounded-full`: with the labels in,
-			    the rail is tall and wide enough that a pill radius would curve into
-			    the first and last rows' text. Below `lg` it stays in flow above the
-			    panel and scrolls horizontally.
+		// Rail and panel are a flex row from `lg` up, both inside `main`'s
+		// `max-w-7xl` box, so the panel stays centred in the width the rail
+		// leaves it. The rail used to be `lg:fixed` to the window edge, which
+		// overlapped the panel at every width where the centred page is wider
+		// than the free side space (everything under ~1920px).
+		<div className="lg:flex lg:flex-row lg:items-start lg:gap-4">
+			{/* The same pill nav as the header, stood on end. In RTL the row's first
+			    item is the rightmost, so the rail lands on the right. `rounded-3xl`
+			    rather than `rounded-full`: with the labels in, the rail is tall and
+			    wide enough that a pill radius would curve into the first and last
+			    rows' text. Below `lg` it stays in flow above the panel and scrolls
+			    horizontally.
 
-			    Centring is `top-0 bottom-0` + `my-auto` on a fixed element, NOT the
-			    usual `top-1/2 -translate-y-1/2`: `.fade-in` animates `transform` and
-			    ends on `translateY(0)` with `fill-mode: both`, and an animated value
-			    beats a normal declaration in the cascade — it would overwrite the
-			    `-translate-y-1/2` and drop the rail half its height too low. Resolving
-			    the margin against both insets leaves no transform to clobber, and it
-			    re-centres on its own when the item count or the window changes. */}
+			    Between `lg` and `2xl` the row is not wide enough for a 13rem rail
+			    beside a readable panel, so there the rail is icons only
+			    (`lg:w-14`) and the labels come back at `2xl`.
+
+			    `lg:sticky` + `lg:self-start` keeps it in view down a long panel
+			    without the fixed-position overlap. */}
 			<nav
 				aria-label="دسته‌بندی ابزارها"
-				className="fade-in shrink-0 lg:fixed lg:right-4 lg:top-0 lg:bottom-0 lg:my-auto lg:h-fit lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:z-30 lg:w-52 flex lg:flex-col min-w-0 bg-surface border border-borderDark rounded-3xl  p-1 shadow-inner gap-1 text-xs sm:text-sm font-medium overflow-x-auto"
+				className="fade-in shrink-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:self-start lg:w-14 2xl:w-52 flex lg:flex-col min-w-0 bg-surface border border-borderDark rounded-3xl  p-1 shadow-inner gap-1 text-xs sm:text-sm font-medium overflow-x-auto"
 			>
 				{SECTIONS.map((item) => {
 					const on = item.id === section;
@@ -1170,23 +1167,25 @@ export default function Tools() {
 							onClick={() => setSection(item.id)}
 							aria-current={on ? "true" : undefined}
 							title={`${item.label} — ${item.hint}`}
-							className={`flex items-center h-11 gap-2 px-3 sm:px-4 py-1.5 rounded-2xl transition whitespace-nowrap ${
+							aria-label={item.label}
+							className={`flex items-center h-11 gap-2 px-3 sm:px-4 lg:px-0 lg:justify-center 2xl:px-4 2xl:justify-start py-1.5 rounded-2xl transition whitespace-nowrap ${
 								on
 									? "bg-primary text-onPrimary font-bold shadow-sm"
 									: "text-fgMuted hover:text-fg hover:bg-elevated"
 							}`}
 						>
 							<Icon className="w-4 h-4 shrink-0" />
-							<span>{item.label}</span>
+							{/* Hidden exactly where the rail is icons only. */}
+							<span className="lg:hidden 2xl:inline">{item.label}</span>
 						</button>
 					);
 				})}
 			</nav>
 
-			{/* The gutter that keeps the panel clear of the fixed rail: the rail's own
-			    `lg:w-52` (13rem) less the 1.5rem `main` already pads at `sm` and up. */}
+			{/* `min-w-0` so a wide child (a code pane, a long token) shrinks the
+			    panel's own box instead of pushing the rail off the row. */}
 			<div className="fade-in mt-4 lg:mt-0 min-w-0 w-full space-y-6">
-				<Card className="p-6">
+				<Card className="p-5 sm:p-6">
 					<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 						<div>
 							<div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs font-semibold mb-2">
@@ -1219,6 +1218,6 @@ export default function Tools() {
 					<Panel key={current.id} />
 				</Suspense>
 			</div>
-		</>
+		</div>
 	);
 }
