@@ -248,9 +248,15 @@ function Shell() {
 						className="flex items-center gap-2.5 group focus:outline-none shrink-0"
 						onClick={() => go("dashboard")}
 					>
-						<div className="w-9 h-9 rounded-[10px] bg-[#12845B] flex items-center justify-center text-white group-hover:scale-105 transition">
-							<Icons.logo className="w-5 h-5" />
-						</div>
+						{/* The cut-out logo, so no white block shows on a dark theme. It
+						    is a wide mark, so the height is fixed and the width follows
+						    rather than the old square tile. `public/` lands at the
+						    extension root, so the path is relative like `base: "./"`. */}
+						<img
+							src="images/H_M_S-transparent.png"
+							alt="DevTab"
+							className="h-9 w-auto group-hover:scale-105 transition"
+						/>
 						{/* <span className="text-xl sm:text-2xl font-black text-brand tracking-tight hidden sm:flex items-center gap-1.5">
             DevTab
             <span className="bg-emerald-500/20 border border-emerald-500/40 text-brand text-[10px] font-bold px-1.5 py-0.5 rounded-md">
