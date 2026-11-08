@@ -1997,28 +1997,162 @@ function FolderSyncCard() {
 }
 
 /**
- * All five storage cards.
+ * The five storage backends, as tiles.
  *
- * One tab rather than two: the choice between them is the actual decision a
- * reader comes here to make, and that choice cannot be made from inside either
- * one alone. Side by side below `xl` would squeeze each card's own two-column
- * button row into a single file, so they stack until there is room.
+ * Each card carries its own token field, warning box and button row, so all
+ * five open at once filled the tab with controls that belong to backends the
+ * reader is not using. The tile is the choice — hue, glyph, one line of what it
+ * is, and whether it is already wired up — and the card itself moves into a
+ * modal opened from it.
+ *
+ * Order puts the two backends that can actually round-trip on this install
+ * first (the Gist and the synced folder), then the three manual ones.
  */
-function StorageSection() {
+const STORAGE_TILES = [
+	{
+		key: "gist",
+		title: "گیست گیت‌هاب",
+		subtitle: "یک گیست محرمانه روی حساب گیت‌هاب — بدون سقف حجم.",
+		tint: GIST_TINT,
+		Card: GistSyncCard,
+		badge: (
+			<span dir="ltr" className="flex items-center gap-1.5">
+				<GitHubGlyph className="w-5 h-5" />
+				<Icons.braces className="w-5 h-5" />
+			</span>
+		),
+	},
+	{
+		key: "folder",
+		title: "پوشهٔ همگام‌شده",
+		subtitle: "فایل پشتیبان در پوشه‌ای روی همین سیستم — بدون حساب و توکن.",
+		tint: FOLDER_TINT,
+		Card: FolderSyncCard,
+		badge: <Icons.disk className="w-5 h-5" />,
+	},
+	{
+		key: "local",
+		title: "فایل محلی رمزنگاری‌شده",
+		subtitle: "گرفتن و بازگرداندن فایل پشتیبان روی همین مرورگر.",
+		tint: LOCAL_TINT,
+		Card: BackupCard,
+		badge: <Icons.lock className="w-5 h-5" />,
+	},
+	{
+		key: "cloud",
+		title: "فضای مشترک گوگل",
+		subtitle: "فضای همگام‌سازی حساب کروم — سهمیهٔ کوچک و محدود.",
+		tint: CLOUD_TINT,
+		Card: CloudSyncCard,
+		badge: <Icons.cloud className="w-5 h-5" />,
+	},
+	{
+		key: "drive",
+		title: "گوگل درایو",
+		subtitle: "پشتیبان دستی در پوشهٔ دادهٔ برنامه روی درایو.",
+		tint: DRIVE_TINT,
+		Card: DriveBackupCard,
+		badge: <Icons.cloud className="w-5 h-5" />,
+	},
+];
+
+/**
+ * Which backends are wired up right now, for the green badge on the tile.
+ *
+ * Both checks are silent reads of what is already stored — no token prompt and
+ * no permission request — because they run on mount, before the reader has
+ * pressed anything. The folder's handle survives a restart even when its
+ * permission does not, so a stored handle counts as configured; the card
+ * itself is where the re-grant button lives.
+ */
+function useStorageReady() {
+	const [ready, setReady] = useState({});
+
+	useEffect(() => {
+		let alive = true;
+		(async () => {
+			const [gist, folder] = await Promise.all([
+				hasGistToken().catch(() => false),
+				supportsFolderBackup
+					? loadBackupFolder().catch(() => null)
+					: Promise.resolve(null),
+			]);
+			if (alive) setReady({ gist, folder: Boolean(folder) });
+		})();
+		return () => {
+			alive = false;
+		};
+	}, []);
+
+	return ready;
+}
+
+function StorageTile({ tile, ready, onOpen }) {
 	return (
-		// `items-stretch` rather than `items-start`: the two cards hold different
-		// amounts of content, and letting the shorter one stop halfway makes the
-		// pair read as one card plus an afterthought instead of two choices.
-		<div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-4 items-stretch">
-			{/* Order is by how little the reader has to set up: the local file
-			    and Chrome's own sync need nothing, the Gist needs a token, the
-			    folder needs a sync client, and Drive needs a Cloud project. */}
-			<BackupCard />
-			<CloudSyncCard />
-			<GistSyncCard />
-			<FolderSyncCard />
-			<DriveBackupCard />
-		</div>
+		<button
+			type="button"
+			onClick={onOpen}
+			className={`relative flex h-full flex-col items-start gap-2 overflow-hidden rounded-2xl border p-5 text-start transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60 ${tile.tint.shell}`}
+		>
+			<div
+				aria-hidden="true"
+				className={`pointer-events-none absolute -top-16 start-[-3rem] h-40 w-40 rounded-full blur-2xl ${tile.tint.glow}`}
+			/>
+			<div
+				className={`relative flex items-center justify-center rounded-xl p-2.5 ${tile.tint.badge}`}
+			>
+				{tile.badge}
+			</div>
+			{/* The green pill, not a recoloured glyph: the card's own hue is how
+			    the reader tells the five apart, and tinting it on connect would
+			    take that apart. */}
+			{ready && (
+				<span className="absolute top-3 end-3 flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 px-2 py-0.5 text-[10px] text-brandSoft">
+					<Icons.refresh className="w-3 h-3" />
+					همگام
+				</span>
+			)}
+			<h3 className="relative text-sm font-bold text-fg flex items-center gap-2">
+				<span className={`w-2 h-2 rounded-full ${tile.tint.dot}`} />
+				{tile.title}
+			</h3>
+			<p className="relative text-[11px] text-fgMuted leading-relaxed">
+				{tile.subtitle}
+			</p>
+		</button>
+	);
+}
+
+function StorageSection() {
+	const ready = useStorageReady();
+	const [openKey, setOpenKey] = useState("");
+	const active = STORAGE_TILES.find((tile) => tile.key === openKey);
+
+	return (
+		<>
+			<div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
+				{STORAGE_TILES.map((tile) => (
+					<StorageTile
+						key={tile.key}
+						tile={tile}
+						ready={Boolean(ready[tile.key])}
+						onOpen={() => setOpenKey(tile.key)}
+					/>
+				))}
+			</div>
+			{/* One modal for whichever tile is open, so only the chosen card is
+			    mounted — each card reads its backend on mount, and mounting all
+			    five behind a closed dialog would do five of those reads for a
+			    card nobody opened. */}
+			<Modal
+				open={Boolean(active)}
+				title={active?.title ?? ""}
+				onClose={() => setOpenKey("")}
+				size="xl"
+			>
+				{active && <active.Card />}
+			</Modal>
+		</>
 	);
 }
 
