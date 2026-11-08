@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-firefox/
 *.crx
 *.pem
 .DS_Store
