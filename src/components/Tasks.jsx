@@ -388,9 +388,11 @@ function TaskBoardCard({
 	onDragEnter,
 	onDragEnd,
 }) {
-	const { toggleTask, removeTask } = useTasks();
+	const { toggleTask, toggleSubtask, removeTask } = useTasks();
+	const [open, setOpen] = useState(false);
 	const done = task.status === "done";
 	const stats = subtaskStats(task);
+	const expandable = stats.total > 0 || Boolean(task.notes.trim());
 
 	return (
 		// Every card on the board is draggable, in every sort mode: a drag across
@@ -450,7 +452,7 @@ function TaskBoardCard({
 				/>
 			</div>
 
-			{stats.total > 0 && (
+			{stats.total > 0 && !open && (
 				<div className="flex items-center gap-1.5">
 					<div className="flex-1 bg-surface rounded-full h-1 overflow-hidden">
 						<div
@@ -461,6 +463,63 @@ function TaskBoardCard({
 					<span className="text-[10px] text-fgSubtle shrink-0">
 						{num(stats.done, fa)}/{num(stats.total, fa)}
 					</span>
+				</div>
+			)}
+
+			{expandable && (
+				<button
+					type="button"
+					onClick={() => setOpen((v) => !v)}
+					aria-expanded={open}
+					className="text-[10px] text-fgMuted hover:text-fg flex items-center gap-1 transition"
+				>
+					{stats.total > 0 && (
+						<span>
+							{num(stats.done, fa)}/{num(stats.total, fa)}
+						</span>
+					)}
+					<span>{stats.total > 0 ? "ساب‌تسک" : "یادداشت"}</span>
+					<Icons.chevron
+						className={`w-3 h-3 transition ${open ? "rotate-180" : ""}`}
+					/>
+				</button>
+			)}
+
+			{open && (
+				// The subtask rows sit inside a draggable card, so each one stops its
+				// own pointerdown: otherwise a tick turns into the start of a drag.
+				// biome-ignore lint/a11y/noStaticElementInteractions: drag suppression on a wrapper whose children carry the real controls
+				<div
+					className="space-y-1.5 pt-1.5 border-t border-borderDark/60"
+					draggable={false}
+					onPointerDown={(e) => e.stopPropagation()}
+					onDragStart={(e) => e.preventDefault()}
+				>
+					{task.subtasks.map((s) => (
+						<label
+							key={s.id}
+							className="flex items-start gap-2 text-[10px] cursor-pointer"
+						>
+							<input
+								type="checkbox"
+								checked={s.done}
+								onChange={() => toggleSubtask(task.id, s.id)}
+								className="mt-0.5 w-3 h-3 rounded text-brand bg-surface border-borderDark focus:ring-0 cursor-pointer shrink-0"
+							/>
+							<span
+								className={
+									s.done ? "text-fgSubtle line-through" : "text-fgBody"
+								}
+							>
+								{s.title}
+							</span>
+						</label>
+					))}
+					{task.notes.trim() && (
+						<p className="text-[10px] text-fgMuted leading-relaxed whitespace-pre-wrap bg-surface border border-borderDark rounded-xl px-2 py-1.5">
+							{task.notes}
+						</p>
+					)}
 				</div>
 			)}
 		</div>

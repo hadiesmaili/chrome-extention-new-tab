@@ -2524,15 +2524,15 @@ function LockScreenSettings({ settings, setSettings }) {
 							data={PREVIEW_CLOCK_DATA}
 						/>
 					</div>
-					<button
-						type="button"
+					<Button
+						variant="primary"
 						onClick={() => setPickerOpen(true)}
-						title="انتخاب تصویر"
-						aria-label="انتخاب تصویر"
-						className="absolute top-2 end-2 z-20 w-8 h-8 rounded-full border border-white/30 bg-black/45 text-white flex items-center justify-center backdrop-blur-sm transition hover:bg-black/65"
+						title="تغییر  پس‌زمینه"
+						className="absolute top-2 end-2 z-20 shadow-lg "
 					>
-						<Icons.pencil className="w-4 h-4" />
-					</button>
+						<Icons.pencil className="w-4 h-4 shrink-0" />
+						<span>تغییر پس‌زمینه</span>
+					</Button>
 				</div>
 
 				<div className="lg:col-span-2 rounded-2xl bg-elevated/60 border border-borderDark/70 px-4 py-4 space-y-5">
