@@ -231,6 +231,16 @@ export function paintLockBackdrop() {
 	// is readable; absent — an install from before the setting — means locked,
 	// which is what every tab did then.
 	if (paint?.lockOnOpen === false && !readLockedStateSync()) return;
+	// The modern scene's photo, centred at `cover` like ModernLock draws it.
+	// Spelled out here rather than imported: this module stays free of React.
+	if (paint?.modern) {
+		const layer = document.createElement("div");
+		layer.id = BACKDROP_ID;
+		layer.setAttribute("aria-hidden", "true");
+		layer.style.cssText = `position:fixed;inset:0;z-index:90;background:#e8d5bf url("/images/lock-modern.jpg") center / cover no-repeat`;
+		document.body.append(layer);
+		return;
+	}
 	const preview = readLockWallpaperPreview();
 	const background = preview
 		? `url("${preview}") center / cover`

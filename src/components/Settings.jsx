@@ -110,6 +110,7 @@ import { useSchedules } from "../schedules";
 import { defaultState, useStore } from "../store";
 import { useTasks } from "../tasks";
 import { cellStyle, WidgetBody, WidgetGrid, widgetLabel } from "./LockWidgets";
+import { AnalogClock, MODERN_LOCK_IMAGE } from "./ModernLock";
 import {
 	Button,
 	Card,
@@ -2225,6 +2226,22 @@ const PREVIEW_CLOCK = {
 };
 const PREVIEW_CLOCK_DATA = { now: new Date(2026, 2, 21, 12, 30) };
 
+/* The two lock-screen layouts. The swatch is only the picker tile's ground. */
+const LOCK_STYLES = [
+	{
+		id: "classic",
+		label: "کلاسیک",
+		hint: "ویجت‌های قابل جابه‌جایی، همان چیدمان فعلی",
+		swatch: "linear-gradient(135deg,#0f172a,#334155)",
+	},
+	{
+		id: "modern",
+		label: "مدرن",
+		hint: "صحنهٔ ثابت اتاق نشیمن با ساعت، تقویم و آب‌وهوا",
+		swatch: "url(/images/lock-modern.jpg) 22% 30% / 260% auto",
+	},
+];
+
 /* The user's photo is a Blob in IndexedDB, not a value in settings, so every
    preview that wants to look like the real lock screen has to load it itself —
    otherwise it falls back to the preset gradient and shows the wrong
@@ -2494,62 +2511,147 @@ function LockScreenSettings({ settings, setSettings }) {
 				صفحهٔ قفل را نشان می‌دهد.
 			</p>
 
+			{/* The style decides the whole layout: «کلاسیک» is the widget grid
+			    edited under «ویجت‌ها», «مدرن» a fixed composition that reuses the
+			    same wallpaper, glass, weather and favourite links. */}
+			<div className="space-y-2">
+				<p className="text-xs font-semibold text-fg">سبک صفحهٔ قفل</p>
+				<div className="grid grid-cols-2 gap-2.5">
+					{LOCK_STYLES.map((option) => {
+						const on = (settings.style ?? "classic") === option.id;
+						return (
+							<button
+								key={option.id}
+								type="button"
+								aria-pressed={on}
+								onClick={() =>
+									setSettings({
+										lockScreen: { ...settings, style: option.id },
+									})
+								}
+								className={`relative flex items-center gap-3 rounded-xl border px-3 py-3 text-start transition ${
+									on
+										? "border-brand ring-2 ring-primary/40 bg-elevated"
+										: "border-borderDark hover:border-slate-500 bg-elevated/60"
+								}`}
+							>
+								<span
+									className="flex h-12 w-16 shrink-0 items-center justify-center rounded-lg overflow-hidden"
+									style={{ background: option.swatch }}
+									aria-hidden="true"
+								>
+									{option.id === "modern" ? (
+										<AnalogClock now={PREVIEW_CLOCK_DATA.now} size={34} />
+									) : (
+										<span className="rounded-md bg-white/30 px-1.5 py-0.5 text-[10px] font-black text-white">
+											۱۲:۳۰
+										</span>
+									)}
+								</span>
+								<span className="min-w-0">
+									<span className="block text-sm font-bold text-fg">
+										{option.label}
+									</span>
+									<span className="block text-[10px] leading-relaxed text-fgMuted">
+										{option.hint}
+									</span>
+								</span>
+								{on && (
+									<span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-primary text-onPrimary flex items-center justify-center">
+										<Icons.check className="w-3 h-3" />
+									</span>
+								)}
+							</button>
+						);
+					})}
+				</div>
+			</div>
+
 			{/* Preview and mixer sit side by side so a slider's effect is visible
 			    without scrolling; the preview takes the wider share of the row. */}
-			<div className="grid gap-3 lg:grid-cols-5 lg:items-stretch">
-				<div className="relative lg:col-span-3 h-32 lg:h-full lg:min-h-[13rem] rounded-2xl border border-borderDark bg-slate-950 flex items-center justify-center overflow-hidden text-white">
+			{settings.style === "modern" ? (
+				/* The modern scene is fixed — photo, layout and glass — so there is
+				   nothing here to tune; the preview is the scene itself. */
+				<div className="space-y-2">
 					<div
-						className="absolute inset-0 bg-cover bg-center"
+						className="relative aspect-[1746/901] w-full overflow-hidden rounded-2xl border border-borderDark"
 						style={{
-							background: wallpaperUrl
-								? `linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url("${wallpaperUrl}") center / cover`
-								: wallpaperCss(settings.wallpaper),
-							opacity: (settings.wallpaperOpacity ?? 100) / 100,
-							filter: `blur(${settings.wallpaperBlur ?? 0}px)`,
+							background: `url("${MODERN_LOCK_IMAGE}") center / cover`,
 						}}
-					/>
-					{/* The real clock card, not a mock of it, shrunk by a transform on
+					>
+						<div
+							className="absolute"
+							style={{
+								left: `${((422 - 153) / 1746) * 100}%`,
+								top: `${((288 - 153) / 901) * 100}%`,
+								width: `${(306 / 1746) * 100}%`,
+							}}
+						>
+							<AnalogClock now={PREVIEW_CLOCK_DATA.now} size="100%" />
+						</div>
+					</div>
+					<p className="text-[10px] text-fgSubtle leading-relaxed">
+						سبک مدرن یک صحنهٔ ثابت است: تصویر، چیدمان ساعت، تقویم، آب‌وهوا و نوار
+						برنامه‌ها قابل تغییر نیستند. برای تغییر پس‌زمینه یا ویجت‌ها سبک کلاسیک
+						را انتخاب کنید.
+					</p>
+				</div>
+			) : (
+				<div className="grid gap-3 lg:grid-cols-5 lg:items-stretch">
+					<div className="relative lg:col-span-3 h-32 lg:h-full lg:min-h-[13rem] rounded-2xl border border-borderDark bg-slate-950 flex items-center justify-center overflow-hidden text-white">
+						<div
+							className="absolute inset-0 bg-cover bg-center"
+							style={{
+								background: wallpaperUrl
+									? `linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url("${wallpaperUrl}") center / cover`
+									: wallpaperCss(settings.wallpaper),
+								opacity: (settings.wallpaperOpacity ?? 100) / 100,
+								filter: `blur(${settings.wallpaperBlur ?? 0}px)`,
+							}}
+						/>
+						{/* The real clock card, not a mock of it, shrunk by a transform on
 					    the way in — so the glass sliders act on the actual widget. This
 					    box is a swatch rather than a model of the screen, so the factor
 					    is a fixed one; «ویجت‌ها» scales its preview to the window. The
 					    sample time is fixed so the preview never ticks. */}
-					<div
-						className="relative z-10 flex h-full w-full items-center justify-center"
-						style={{ transform: "scale(0.26)" }}
-					>
-						<WidgetBody
-							widget={PREVIEW_CLOCK}
-							settings={settings}
-							interactive={false}
-							data={PREVIEW_CLOCK_DATA}
-						/>
+						<div
+							className="relative z-10 flex h-full w-full items-center justify-center"
+							style={{ transform: "scale(0.26)" }}
+						>
+							<WidgetBody
+								widget={PREVIEW_CLOCK}
+								settings={settings}
+								interactive={false}
+								data={PREVIEW_CLOCK_DATA}
+							/>
+						</div>
+						<Button
+							variant="primary"
+							onClick={() => setPickerOpen(true)}
+							title="تغییر  پس‌زمینه"
+							className="absolute top-2 end-2 z-20 shadow-lg "
+						>
+							<Icons.pencil className="w-4 h-4 shrink-0" />
+							<span>تغییر پس‌زمینه</span>
+						</Button>
 					</div>
-					<Button
-						variant="primary"
-						onClick={() => setPickerOpen(true)}
-						title="تغییر  پس‌زمینه"
-						className="absolute top-2 end-2 z-20 shadow-lg "
-					>
-						<Icons.pencil className="w-4 h-4 shrink-0" />
-						<span>تغییر پس‌زمینه</span>
-					</Button>
-				</div>
 
-				<div className="lg:col-span-2 rounded-2xl bg-elevated/60 border border-borderDark/70 px-4 py-4 space-y-5">
-					{controls.map((control) => (
-						<MixerSlider
-							key={control.key}
-							icon={control.icon}
-							label={control.label}
-							min={control.min}
-							max={control.max}
-							suffix={control.suffix}
-							value={settings[control.key] ?? defaults[control.key]}
-							onChange={(value) => setOption(control.key, value)}
-						/>
-					))}
+					<div className="lg:col-span-2 rounded-2xl bg-elevated/60 border border-borderDark/70 px-4 py-4 space-y-5">
+						{controls.map((control) => (
+							<MixerSlider
+								key={control.key}
+								icon={control.icon}
+								label={control.label}
+								min={control.min}
+								max={control.max}
+								suffix={control.suffix}
+								value={settings[control.key] ?? defaults[control.key]}
+								onChange={(value) => setOption(control.key, value)}
+							/>
+						))}
+					</div>
 				</div>
-			</div>
+			)}
 
 			<Modal
 				open={pickerOpen}
@@ -4613,7 +4715,16 @@ const SECTIONS = [
 		hint: "ویجت‌های صفحهٔ قفل و جای آن‌ها",
 		// The rail shows icons only, so this cannot repeat `grid` («ظاهر»).
 		icon: Icons.bookmark,
-		Panel: WidgetsSection,
+		// The modern scene has no widget grid, so there is nothing to lay out.
+		Panel: (props) =>
+			props.s.lockScreen?.style === "modern" ? (
+				<div className="bg-canvas border border-borderDark rounded-2xl p-5 text-[11px] text-fgMuted leading-relaxed">
+					صفحهٔ قفل روی سبک «مدرن» است که چیدمان ثابتی دارد. برای افزودن و
+					جابه‌جایی ویجت‌ها، در «صفحهٔ قفل» سبک «کلاسیک» را انتخاب کنید.
+				</div>
+			) : (
+				<WidgetsSection {...props} />
+			),
 	},
 	{
 		id: "pomodoro",

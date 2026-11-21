@@ -9,6 +9,7 @@ import { LOCK_GRID_GAP, LOCK_GRID_PAD } from "../lib/lockwidgets";
 import { wallpaperCss } from "../lib/wallpapers";
 import { fetchWeather } from "../lib/weather";
 import { cellStyle, WidgetBody, WidgetGrid } from "./LockWidgets";
+import ModernLock from "./ModernLock";
 import { Icons } from "./ui";
 
 /* `entering` is false when the tab opens on a state that was already locked:
@@ -86,6 +87,7 @@ export default function LockScreen({
 		weatherCity = "",
 		weatherCoords = null,
 		widgets = [],
+		style = "classic",
 	} = settings.lockScreen ?? {};
 	/* The glass settings a widget reads, plus the one app-level setting it needs:
 	   `faDigits` decides whether the countdown and the date labels are shown in
@@ -135,19 +137,27 @@ export default function LockScreen({
 				if (exiting && event.target === event.currentTarget) onExited?.();
 			}}
 		>
-			<div
-				className="absolute inset-0 scale-105 bg-cover bg-center transition-all duration-500"
-				style={{
-					// A user photo wins over the preset; `background` carries both, since
-					// a solid preset is a plain colour rather than an image.
-					background: wallpaperUrl
-						? `url("${wallpaperUrl}") center / cover`
-						: wallpaperCss(wallpaper),
-					opacity: wallpaperOpacity / 100,
-					filter: `blur(${wallpaperBlur}px)`,
-				}}
-			/>
-			<div className="absolute inset-0 bg-slate-950/20" />
+			{/* The modern scene brings its own photo, untouched by the wallpaper
+			    settings, so neither the wallpaper nor the veil is drawn under it. */}
+			{style === "modern" ? (
+				<ModernLock settings={widgetSettings} data={widgetData} />
+			) : (
+				<>
+					<div
+						className="absolute inset-0 scale-105 bg-cover bg-center transition-all duration-500"
+						style={{
+							// A user photo wins over the preset; `background` carries both,
+							// since a solid preset is a plain colour rather than an image.
+							background: wallpaperUrl
+								? `url("${wallpaperUrl}") center / cover`
+								: wallpaperCss(wallpaper),
+							opacity: wallpaperOpacity / 100,
+							filter: `blur(${wallpaperBlur}px)`,
+						}}
+					/>
+					<div className="absolute inset-0 bg-slate-950/20" />
+				</>
+			)}
 
 			{/* The unlock control sits exactly where the app header's lock button is,
           so the two swap in place as the screen locks and unlocks. The app row
@@ -184,7 +194,7 @@ export default function LockScreen({
 			    their own: the settings preview scales those same numbers by its own
 			    factor, which is what makes it an exact model of this screen instead of
 			    a layout that merely resembles it. */}
-			{widgets.length > 0 && (
+			{style !== "modern" && widgets.length > 0 && (
 				<WidgetGrid
 					className="pointer-events-none absolute inset-0 z-20"
 					style={{

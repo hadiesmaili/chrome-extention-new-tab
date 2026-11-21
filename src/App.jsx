@@ -156,11 +156,15 @@ function Shell() {
 			// Carried in the same record so the pre-React paint can read it; see
 			// `paintLockBackdrop`.
 			lockOnOpen,
+			// The modern scene has a fixed photo of its own; the backdrop paints
+			// that instead of the wallpaper.
+			modern: lockScreenSettings.style === "modern",
 		});
 	}, [
 		lockScreenSettings.wallpaper,
 		lockScreenSettings.wallpaperOpacity,
 		lockScreenSettings.wallpaperBlur,
+		lockScreenSettings.style,
 		lockOnOpen,
 	]);
 

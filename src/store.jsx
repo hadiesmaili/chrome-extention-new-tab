@@ -61,6 +61,9 @@ export const defaultState = () => ({
 			// tab did before the switch existed; off makes the stored lock state
 			// a startup state as well as a shared one (see lib/lockscreen.js).
 			lockOnOpen: true,
+			// "classic" is the widget grid; "modern" is the fixed composition in
+			// components/ModernLock.jsx (analog clock, calendar, weather, dock).
+			style: "classic",
 			wallpaper: DEFAULT_WALLPAPER,
 			// The weather chip on the clock card. Turning it off stops the
 			// network call too. `weatherCoords` is set when the city came from
@@ -175,6 +178,7 @@ const normalizeLockScreenSettings = (value, defaults) => {
 	settings.showWeather = settings.showWeather !== false;
 	// Absent in a backup from before the switch, which is the behaviour it had.
 	settings.lockOnOpen = settings.lockOnOpen !== false;
+	settings.style = settings.style === "modern" ? "modern" : "classic";
 	settings.weatherCity =
 		typeof settings.weatherCity === "string" && settings.weatherCity.trim()
 			? settings.weatherCity.trim()
