@@ -165,6 +165,58 @@ export function tokenizeJson(text) {
 	return tokens;
 }
 
+/**
+ * Finds the foldable objects/arrays in a (possibly half-typed) JSON document:
+ * every `{`/`[` whose matching closer sits on a later line. Returns a Map keyed
+ * by the opener's 0-based line → `{ end, openCol, closeCol }`. When several
+ * openers share a line (`[{`), the one spanning the most lines wins, so the
+ * gutter toggle on that line folds the outermost block.
+ *
+ * Lexical like `tokenizeJson`, so brackets inside strings are ignored and an
+ * unbalanced document still yields the blocks that do close.
+ */
+export function jsonFoldRanges(text) {
+	const ranges = new Map();
+	const stack = [];
+	let line = 0;
+	let col = 0;
+	for (let i = 0; i < text.length; i++, col++) {
+		const ch = text[i];
+		if (ch === "\n") {
+			line++;
+			col = -1;
+		} else if (ch === '"') {
+			// Skip the string, honouring escapes. Strings cannot span lines in
+			// valid JSON, but a half-typed one might — keep the line count honest.
+			for (i++, col++; i < text.length; i++, col++) {
+				if (text[i] === "\\") {
+					i++;
+					col++;
+				} else if (text[i] === '"') break;
+				else if (text[i] === "\n") {
+					line++;
+					col = -1;
+				}
+			}
+		} else if (ch === "{" || ch === "[") {
+			stack.push({ ch, line, col });
+		} else if (ch === "}" || ch === "]") {
+			const open = stack.pop();
+			if (!open || open.ch !== (ch === "}" ? "{" : "[")) continue;
+			if (line > open.line) {
+				const prev = ranges.get(open.line);
+				if (!prev || line > prev.end)
+					ranges.set(open.line, {
+						end: line,
+						openCol: open.col,
+						closeCol: col,
+					});
+			}
+		}
+	}
+	return ranges;
+}
+
 /** Counts keys/arrays so the formatter can report something more useful than "ok". */
 export function jsonStats(value) {
 	let keys = 0;

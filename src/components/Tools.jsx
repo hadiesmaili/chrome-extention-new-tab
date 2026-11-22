@@ -18,6 +18,7 @@ import {
 	generateLorem,
 	generateNationalId,
 	generatePostalCode,
+	jsonFoldRanges,
 	jsonStats,
 	minifyJson,
 	tokenizeJson,
@@ -62,6 +63,9 @@ const Transformer = lazy(() => import("./Transformer"));
 /** `text-xs` (12px) at `leading-relaxed` (1.625), pinned so the gutter, the
     textarea and the caret-line band share one row height. */
 const LINE_PX = 19.5;
+
+/** Shared empty fold set, so "nothing collapsed" is one stable reference. */
+const NO_FOLDS = new Set();
 
 /** Colours for `tokenizeJson`'s token types. These are theme tokens, not raw
     hex: the editor sits on `bg-canvas`, which is near-black under Obsidian/OLED
@@ -131,8 +135,45 @@ function JsonEditor({
 }) {
 	const gutterRef = useRef(null);
 	const highlightRef = useRef(null);
-	const lineCount = useMemo(() => value.split("\n").length, [value]);
-	const digits = String(lineCount).length;
+	const lines = useMemo(() => value.split("\n"), [value]);
+	const digits = String(lines.length).length;
+	const foldRanges = useMemo(() => jsonFoldRanges(value), [value]);
+	// Opener lines the user has collapsed. Line numbers mean nothing once the
+	// text changes, so any edit (format, minify, paste…) drops every fold.
+	// The set is stamped with the text it was made for, so a stale one is
+	// ignored on the very render the text changes instead of a frame later.
+	const [foldState, setFoldState] = useState({ for: value, lines: NO_FOLDS });
+	const folded = foldState.for === value ? foldState.lines : NO_FOLDS;
+	const isFolded = folded.size > 0;
+
+	const toggleFold = (line) => {
+		const next = new Set(folded);
+		if (next.has(line)) next.delete(line);
+		else next.add(line);
+		setFoldState({ for: value, lines: next });
+	};
+
+	// The rows actually shown: a collapsed block becomes one row, `{…}` joined
+	// with whatever trails its closer (`},`). Folds nested inside a collapsed
+	// block are skipped over with it but keep their state for when it reopens.
+	const rows = useMemo(() => {
+		if (!isFolded) return lines.map((text, line) => ({ line, text }));
+		const out = [];
+		for (let line = 0; line < lines.length; line++) {
+			const range = folded.has(line) && foldRanges.get(line);
+			if (range) {
+				out.push({
+					line,
+					text: `${lines[line].slice(0, range.openCol + 1)}…${lines[range.end].slice(range.closeCol)}`,
+				});
+				line = range.end;
+			} else out.push({ line, text: lines[line] });
+		}
+		return out;
+	}, [lines, folded, foldRanges, isFolded]);
+	// While anything is collapsed the textarea shows this folded copy read-only:
+	// an edit there could not be mapped back onto the hidden text.
+	const shown = isFolded ? rows.map((r) => r.text).join("\n") : value;
 	// The caret line is tracked by hand: a textarea cannot style one of its own
 	// lines, so the highlight is a band painted behind the text.
 	const [caretLine, setCaretLine] = useState(0);
@@ -141,8 +182,8 @@ function JsonEditor({
 
 	// Only tokenized once highlighting is on, so the plain editor pays nothing.
 	const tokens = useMemo(
-		() => (highlight ? tokenizeJson(value) : null),
-		[highlight, value],
+		() => (highlight ? tokenizeJson(shown) : null),
+		[highlight, shown],
 	);
 
 	const syncScroll = (e) => {
@@ -174,22 +215,44 @@ function JsonEditor({
 				aria-hidden="true"
 				className="shrink-0 overflow-hidden select-none bg-elevated/60 border-e border-borderDark text-fgMuted code-font text-xs py-4 text-end"
 				style={{
-					width: `calc(${digits}ch + 1.5rem)`,
+					width: `calc(${digits}ch + 1.5rem + 14px)`,
 					lineHeight: `${LINE_PX}px`,
 				}}
 			>
 				{/* The horizontal padding sits on each row, not on the column, so a
-				    highlighted row's background spans the full gutter width. */}
-				{Array.from({ length: lineCount }, (_, i) => i).map((i) => (
-					<div
-						key={i}
-						className={`px-2 ${
-							focused && i === caretLine ? "bg-emerald-500/15 text-brand" : ""
-						}`}
-					>
-						{i + 1}
-					</div>
-				))}
+				    highlighted row's background spans the full gutter width. Rows
+				    carry their original line number, so a fold leaves a visible gap
+				    in the numbering just like a code editor. */}
+				{rows.map(({ line }, i) => {
+					const foldable = foldRanges.has(line);
+					const closed = folded.has(line);
+					return (
+						<div
+							key={line}
+							className={`flex items-center justify-end gap-1 ps-2 pe-1 ${
+								focused && i === caretLine ? "bg-emerald-500/15 text-brand" : ""
+							}`}
+						>
+							<span>{line + 1}</span>
+							{foldable ? (
+								<button
+									type="button"
+									tabIndex={-1}
+									onMouseDown={(e) => e.preventDefault()}
+									onClick={() => toggleFold(line)}
+									title={closed ? "باز کردن" : "جمع کردن"}
+									className={`w-2.5 shrink-0 leading-none transition hover:text-brand ${
+										closed ? "text-brand" : ""
+									}`}
+								>
+									{closed ? "▸" : "▾"}
+								</button>
+							) : (
+								<span className="w-2.5 shrink-0" />
+							)}
+						</div>
+					);
+				})}
 			</div>
 			<div className="relative flex-1 min-w-0 h-full">
 				{/* The caret line's band. It lives behind the transparent textarea and
@@ -226,7 +289,11 @@ function JsonEditor({
 					</pre>
 				)}
 				<textarea
-					value={value}
+					value={shown}
+					readOnly={isFolded}
+					title={
+						isFolded ? "برای ویرایش، بخش‌های جمع‌شده را باز کنید" : undefined
+					}
 					onChange={(e) => {
 						onChange(e.target.value);
 						trackCaret(e);
