@@ -370,30 +370,199 @@ const clampN = (value, min, max) => Math.min(max, Math.max(min, value));
    the time to the box's width; slightly generous so it never overflows. */
 const DIGIT_EM = 0.62;
 
+/* Today's row of the forecast strip, which carries the day's high and low. */
+const todayOf = (weather) => weather?.days?.find((day) => day.isToday) ?? null;
+
+/** «دیروز» / «امروز» for the two days that have their own name. */
+const forecastLabel = (day) => {
+	if (day.isToday) return "امروز";
+	if (day.isPast) return "دیروز";
+	return weekdayFa(new Date(day.date));
+};
+
+/* The Gregorian date, in Persian month names, for the clock's richest date
+   block. The numbering system follows the digits setting. */
+const gregorianDate = (now, fa) =>
+	new Intl.DateTimeFormat(
+		fa ? "fa-IR-u-ca-gregory" : "fa-IR-u-ca-gregory-nu-latn",
+		{ day: "numeric", month: "long", year: "numeric" },
+	).format(now);
+
+/* The day's high and low, as the dashboard hero shows them. Each figure is
+   laid out left to right so its arrow stays in front of the number inside
+   the right-to-left page. */
+function HighLow({ day, num }) {
+	if (!day) return null;
+	return (
+		<span className="inline-flex items-center gap-[0.6em] tabular-nums">
+			<span dir="ltr" className="font-semibold text-rose-200">
+				↑{num(day.max)}°
+			</span>
+			<span dir="ltr" className="text-sky-200">
+				↓{num(day.min)}°
+			</span>
+		</span>
+	);
+}
+
+/* The current reading at its largest: a big glyph and temperature, with the
+   condition and the day's high and low stacked beside them. */
+function WeatherCard({ weather, num, withCity }) {
+	return (
+		<span className="flex items-center justify-center gap-[0.6em]">
+			<WeatherGlyph
+				icon={weather.icon}
+				className="h-[2.4em] w-[2.4em] shrink-0 text-amber-200"
+			/>
+			<span
+				className={`text-[2em] font-black leading-none text-white ${SHADOW}`}
+			>
+				{num(weather.temperature)}°
+			</span>
+			<span className="flex min-w-0 flex-col items-start gap-[0.15em] text-start leading-tight">
+				<span className="truncate font-semibold text-white">
+					{weather.label}
+					{withCity && (
+						<span className="font-normal text-white/65"> · {weather.city}</span>
+					)}
+				</span>
+				<HighLow day={todayOf(weather)} num={num} />
+			</span>
+		</span>
+	);
+}
+
+/* Yesterday, today and the next three days side by side, today selected —
+   the dashboard hero's strip, in the lock screen's glass. */
+function WeatherStrip({ days, num, width }) {
+	return (
+		<span className="grid grid-cols-5 gap-[0.4em]" style={{ width }}>
+			{days.map((day) => (
+				<span
+					key={day.date}
+					className={`flex min-w-0 flex-col items-center gap-[0.25em] rounded-[0.6em] px-[0.2em] py-[0.4em] outline outline-1 -outline-offset-1 ${
+						day.isToday
+							? "bg-white/25 outline-white/40"
+							: `bg-white/10 outline-white/15 ${day.isPast ? "opacity-60" : ""}`
+					}`}
+				>
+					<span
+						className={`max-w-full truncate text-[0.7em] leading-tight ${
+							day.isToday ? "font-bold text-white" : "text-white/75"
+						}`}
+					>
+						{forecastLabel(day)}
+					</span>
+					<WeatherGlyph
+						icon={day.icon}
+						className="h-[1.4em] w-[1.4em] shrink-0 text-amber-200"
+					/>
+					<span className="flex items-baseline gap-[0.25em] leading-tight tabular-nums">
+						<span className="text-[0.9em] font-bold text-white">
+							{num(day.max)}°
+						</span>
+						<span className="text-[0.7em] text-white/65">{num(day.min)}°</span>
+					</span>
+				</span>
+			))}
+		</span>
+	);
+}
+
+/* Every way the parts under the clock's headline can be arranged, richest
+   first. Each part has a few forms, each with its height and width in units
+   of the sub-type size `m`; `score` ranks the arrangements, the weather's
+   forms weighing most so a clock with room to spare spends it on the
+   forecast. `gap` is the space between two stacked parts, also in `m`. */
+const STACK_GAP = 0.5;
+function clockArrangements({ date, weather, showTime, hasDays }) {
+	const dateForms = date
+		? [
+				{ date: "rich", h: 4.8, w: 13, score: 1 },
+				{ date: "row", h: 1.5, w: 12, score: 0 },
+			]
+		: [{ h: 0, w: 0, score: 0 }];
+	let weatherForms = [{ h: 0, w: 0, score: 0 }];
+	if (weather && !showTime && !date)
+		// The temperature is the headline: what is left is the condition line
+		// and the strip under it.
+		weatherForms = [
+			hasDays && {
+				weather: "strip",
+				h: 1.5 + STACK_GAP + 5.3,
+				w: 19,
+				score: 4,
+			},
+			{ weather: "info", h: 1.5, w: 14, score: 2 },
+			{ h: 0, w: 0, score: 0 },
+		];
+	else if (weather)
+		weatherForms = [
+			hasDays && {
+				weather: "strip",
+				h: 2.6 + STACK_GAP + 5.3,
+				w: 19,
+				score: 4,
+			},
+			{ weather: "card", h: 2.6, w: 15, score: 2 },
+			{ weather: "chip", h: 1.8, w: 12, score: 0 },
+		];
+	const out = [];
+	for (const d of dateForms)
+		for (const w of weatherForms.filter(Boolean)) {
+			const both = d.h > 0 && w.h > 0;
+			out.push({
+				date: d.date,
+				weather: w.weather,
+				h: d.h + w.h + (both ? STACK_GAP : 0),
+				w: Math.max(d.w, w.w),
+				score: d.score + w.score,
+			});
+		}
+	// The plainest date and chip side by side, on one line, when wide enough.
+	if (date && weather)
+		out.push({
+			date: "row",
+			weather: "chip",
+			oneRow: true,
+			h: 1.8,
+			w: 26,
+			score: 0.5,
+		});
+	return out.sort((a, b) => b.score - a.score);
+}
+
 /* The clock. One design that fills whatever box it is given:
 
    - In a wide, short box the time sits beside a column with the weekday, the
      date and the temperature.
    - Otherwise the time is the headline and the date and weather sit under
-     it, on one line when there is room and on two when there is not.
+     it, on one line when there is room and stacked when there is not.
 
-   The type is sized from the box: the time as large as fits, the rest in
-   proportion to it. Detail is added as room allows — the year and the season
-   pill to the date, the condition and the city to the weather — so a small
-   clock is short rather than cramped.
+   The type is sized from the box: the time as large as fits, the rest grown
+   to fill what the time leaves. Detail is added as room allows — the year,
+   the season and the Gregorian date to the date; the condition, the day's
+   high and low, a bigger glyph and the five-day strip to the weather — so a
+   small clock is short rather than cramped and a large one is not empty.
 
-   Each part — time, date, weather — can be turned off in settings, and the
-   layout promotes whatever is left: a clock with the time off leads with the
-   date, one with only the weather leads with the temperature. */
+   Each part — time, seconds, date, weather — can be turned off in settings,
+   and the layout gives what is left the room: a clock without seconds or the
+   date has a larger weather block, one without the weather a fuller date; a
+   clock with the time off leads with the date, one with only the weather
+   leads with the temperature. */
 function ClockWidget({ widget, settings, data }) {
 	const [ref, box] = useBox();
 	const { color, showTime, showSeconds, showDate, showWeather } = widget.props;
 	const now = asDate(data.now);
-	const { num, jalali, weekday, monthName, season } = dateFacts(now, settings);
+	const { fa, num, jalali, weekday, monthName, season } = dateFacts(
+		now,
+		settings,
+	);
 	const time = num(clockParts(now).slice(0, showSeconds ? 8 : 5));
 	const tint = { color: CLOCK_COLORS[color]?.css ?? "#ffffff" };
 	const weather = showWeather ? data.weather : null;
 	const date = showDate && jalali ? jalali : null;
+	const days = weather?.days ?? [];
 
 	const pad = clampN(Math.min(box.w, box.h) * 0.08, 6, 28);
 	const iw = Math.max(0, box.w - pad * 2);
@@ -404,8 +573,14 @@ function ClockWidget({ widget, settings, data }) {
 	let body = null;
 	if (box.w > 0 && sideways) {
 		const T = Math.min(ih * 0.62, (iw * 0.5) / (chars * DIGIT_EM));
-		const m = clampN(T * 0.26, 9, 18);
-		const room = iw - T * chars * DIGIT_EM;
+		const room = iw - T * chars * DIGIT_EM - pad * 1.8;
+		const today = todayOf(weather);
+		// The column's height in units of `m`: weekday and date, then the
+		// weather — one line beside the date, a larger reading on its own.
+		const base = (date ? 2.9 : 0) + (weather ? (date ? 1.4 : 3.2) : 0);
+		const fit = (h) => Math.min(ih / h, room / 7, T * 0.38, 26);
+		const withHighLow = Boolean(today) && fit(base + 1.4) >= 11;
+		const m = clampN(fit(base + (withHighLow ? 1.4 : 0)), 9, 26);
 		body = (
 			<span className="flex items-center" style={{ gap: pad }}>
 				<time
@@ -428,18 +603,40 @@ function ClockWidget({ widget, settings, data }) {
 							</span>
 						</>
 					)}
-					{weather && (
-						<span className="flex items-center gap-[0.35em] text-[0.85em] font-semibold text-white">
-							<WeatherGlyph
-								icon={weather.icon}
-								className="h-[1.2em] w-[1.2em] shrink-0 text-amber-200"
-							/>
-							{num(weather.temperature)}°
-							{room > m * 12 && (
-								<span className="font-normal text-white/75">
-									{weather.label}
+					{weather &&
+						(date ? (
+							<span className="flex items-center gap-[0.35em] text-[0.85em] font-semibold text-white">
+								<WeatherGlyph
+									icon={weather.icon}
+									className="h-[1.2em] w-[1.2em] shrink-0 text-amber-200"
+								/>
+								{num(weather.temperature)}°
+								{room > m * 12 && (
+									<span className="font-normal text-white/75">
+										{weather.label}
+									</span>
+								)}
+							</span>
+						) : (
+							<>
+								<span className="flex items-center gap-[0.35em]">
+									<WeatherGlyph
+										icon={weather.icon}
+										className="h-[1.6em] w-[1.6em] shrink-0 text-amber-200"
+									/>
+									<span className="text-[1.5em] font-black leading-none text-white">
+										{num(weather.temperature)}°
+									</span>
 								</span>
-							)}
+								<span className="truncate text-[0.85em] text-white/80">
+									{weather.label}
+									{room > m * 11 ? ` · ${weather.city}` : ""}
+								</span>
+							</>
+						))}
+					{withHighLow && (
+						<span className="text-[0.8em]">
+							<HighLow day={today} num={num} />
 						</span>
 					)}
 				</span>
@@ -448,55 +645,143 @@ function ClockWidget({ widget, settings, data }) {
 	} else if (box.w > 0) {
 		// The headline: the time, or failing that the date, or the temperature.
 		const leadChars = showTime ? chars : date ? 5 : 3.5;
-		const below = (showTime ? [date, weather] : date ? [weather] : []).filter(
-			Boolean,
-		).length;
+		const weatherLead = !showTime && !date;
+		const options = clockArrangements({
+			date,
+			weather,
+			showTime,
+			hasDays: days.length > 0,
+		});
+		const hasBelow = options.some((option) => option.h > 0);
+		const widthT = (iw * 0.8) / (leadChars * DIGIT_EM);
 		let T = Math.min(
-			(iw * 0.8) / (leadChars * DIGIT_EM),
-			ih * (below ? 0.48 : 0.68),
+			widthT,
+			ih * (weatherLead ? 0.58 : hasBelow ? 0.48 : 0.68),
 		);
-		const m = clampN(T * 0.22, 9, 18);
-		const oneRow = below === 2 && iw >= m * 26;
-		const rows = oneRow ? 1 : below;
-		const need = T * 1.05 + rows * m * 1.8;
-		if (need > ih) T = Math.max(14, (ih - rows * m * 1.8) / 1.05);
-		const fullDate = iw >= m * 18;
-		const withSeason = iw >= m * 24 && (!weather || !oneRow);
 
-		const dateRow = date && (
-			<span className="flex flex-wrap items-center justify-center gap-[0.4em]">
-				<span className="font-bold text-white">{weekday}</span>
-				<span className="text-white/85">
-					{showTime
-						? fullDate
-							? `${num(date.day)} ${monthName} ${num(date.year)}`
-							: `${num(date.day)} ${monthName}`
-						: num(date.year)}
-				</span>
-				{withSeason && (
-					<span className="rounded-md bg-white/25 px-[0.5em] py-[0.1em] text-[0.75em] text-white/80 outline outline-1 -outline-offset-1 outline-white/20">
-						{season}
+		// The richest arrangement whose type still reads comfortably at the size
+		// the room left under the headline allows — a rich form drawn small is
+		// worse than a plain one drawn large. The plain forms settle for less.
+		const avail = ih - T * 1.23;
+		const sizeFor = (option) =>
+			Math.min(avail / option.h, iw / option.w, T * 0.4, 30);
+		let pick = options.find(
+			(option) =>
+				option.h === 0 || sizeFor(option) >= (option.score > 0 ? 13 : 10),
+		);
+		let m;
+		if (pick?.h === 0) {
+			// Nothing fits under the headline: it gets the whole box.
+			T = Math.min(widthT, ih * 0.68);
+			m = clampN(T * 0.22, 9, 18);
+		} else if (pick) {
+			m = sizeFor(pick);
+		} else {
+			// Not even the plainest form fits at a readable size: keep it at the
+			// smallest and shrink the headline to make room.
+			pick = options[options.length - 1];
+			m = clampN(Math.min(T * 0.22, iw / pick.w), 9, 18);
+			if (T * 1.23 + pick.h * m > ih)
+				T = Math.max(14, (ih - pick.h * m) / 1.23);
+		}
+		const oneRow = Boolean(pick?.oneRow);
+		const fullDate = iw >= m * 18;
+		const withSeason = iw >= m * 24 && !oneRow;
+		const dateText = showTime
+			? fullDate
+				? `${num(date?.day)} ${monthName} ${num(date?.year)}`
+				: `${num(date?.day)} ${monthName}`
+			: num(date?.year);
+		const seasonPill = (
+			<span className="rounded-md bg-white/25 px-[0.5em] py-[0.1em] text-[0.75em] text-white/80 outline outline-1 -outline-offset-1 outline-white/20">
+				{season}
+			</span>
+		);
+
+		let dateBlock = null;
+		if (date && pick?.date === "rich")
+			dateBlock = (
+				<span className="flex flex-col items-center gap-[0.25em] leading-snug">
+					<span className="text-[1.3em] font-bold leading-tight text-white">
+						{weekday}
 					</span>
-				)}
-			</span>
-		);
-		const weatherRow = weather && (showTime || date) && (
-			<span className="inline-flex items-center gap-[0.4em] rounded-full bg-white/15 px-[0.7em] py-[0.15em] outline outline-1 -outline-offset-1 outline-white/25">
-				<WeatherGlyph
-					icon={weather.icon}
-					className="h-[1.15em] w-[1.15em] shrink-0 text-amber-200"
-				/>
-				<span className="font-bold text-white">
-					{num(weather.temperature)}°
+					<span className="flex flex-wrap items-center justify-center gap-[0.4em] text-white/85">
+						{dateText}
+						{iw >= m * 14 && seasonPill}
+					</span>
+					<span className="text-[0.8em] text-white/65">
+						{gregorianDate(now, fa)}
+					</span>
 				</span>
-				{iw >= m * 14 && (
-					<span className="text-[0.85em] text-white/85">{weather.label}</span>
-				)}
-				{iw >= m * 22 && !oneRow && (
-					<span className="text-[0.85em] text-white/65">· {weather.city}</span>
-				)}
-			</span>
+			);
+		else if (date && pick?.date === "row")
+			dateBlock = (
+				<span className="flex flex-wrap items-center justify-center gap-[0.4em]">
+					<span className="font-bold text-white">{weekday}</span>
+					<span className="text-white/85">{dateText}</span>
+					{withSeason && seasonPill}
+				</span>
+			);
+
+		const stripWidth = Math.min(iw, m * 24);
+		const strip = pick?.weather === "strip" && (
+			<WeatherStrip days={days} num={num} width={stripWidth} />
 		);
+		let weatherBlock = null;
+		if (!weather || !pick?.weather) weatherBlock = null;
+		else if (weatherLead)
+			// The temperature is already the headline: under it go the condition,
+			// the day's high and low, and the strip when there is room.
+			weatherBlock = (
+				<span
+					className="flex flex-col items-center"
+					style={{ gap: m * STACK_GAP }}
+				>
+					<span className="flex flex-wrap items-center justify-center gap-x-[0.8em] gap-y-[0.2em]">
+						<span className="font-semibold text-white">
+							{weather.label}
+							{iw >= m * 16 && (
+								<span className="font-normal text-white/65">
+									{" "}
+									· {weather.city}
+								</span>
+							)}
+						</span>
+						<HighLow day={todayOf(weather)} num={num} />
+					</span>
+					{strip}
+				</span>
+			);
+		else if (pick.weather === "card" || pick.weather === "strip")
+			weatherBlock = (
+				<span
+					className="flex flex-col items-center"
+					style={{ gap: m * STACK_GAP }}
+				>
+					<WeatherCard weather={weather} num={num} withCity={iw >= m * 21} />
+					{strip}
+				</span>
+			);
+		else
+			weatherBlock = (
+				<span className="inline-flex items-center gap-[0.4em] rounded-full bg-white/15 px-[0.7em] py-[0.15em] outline outline-1 -outline-offset-1 outline-white/25">
+					<WeatherGlyph
+						icon={weather.icon}
+						className="h-[1.15em] w-[1.15em] shrink-0 text-amber-200"
+					/>
+					<span className="font-bold text-white">
+						{num(weather.temperature)}°
+					</span>
+					{iw >= m * 14 && (
+						<span className="text-[0.85em] text-white/85">{weather.label}</span>
+					)}
+					{iw >= m * 22 && !oneRow && (
+						<span className="text-[0.85em] text-white/65">
+							· {weather.city}
+						</span>
+					)}
+				</span>
+			);
 
 		let lead;
 		if (showTime)
@@ -534,15 +819,17 @@ function ClockWidget({ widget, settings, data }) {
 		body = (
 			<span className="flex flex-col items-center" style={{ gap: T * 0.18 }}>
 				{lead}
-				{rows > 0 && (
+				{(dateBlock || weatherBlock) && (
 					<span
-						className={`flex items-center justify-center gap-x-[0.8em] gap-y-[0.4em] ${
-							oneRow ? "flex-row flex-wrap" : "flex-col"
+						className={`flex items-center justify-center ${
+							oneRow
+								? "flex-row flex-wrap gap-x-[0.8em] gap-y-[0.4em]"
+								: "flex-col"
 						}`}
-						style={{ fontSize: m }}
+						style={{ fontSize: m, gap: oneRow ? undefined : m * STACK_GAP }}
 					>
-						{dateRow}
-						{weatherRow}
+						{dateBlock}
+						{weatherBlock}
 					</span>
 				)}
 			</span>
@@ -592,8 +879,10 @@ function MonthGrid({
 	}, [view.year, view.month]);
 	const isCurrent = view.year === today.year && view.month === today.month;
 	const weeks = cells.length / 7;
-	// Title and weekday rows take 1.3 and 0.8 of a week row.
-	const rowH = height / (weeks + 2.1);
+	// The title, the weekday letters and every week share one row pitch, so the
+	// gap from the title to the letters, from the letters to the first week and
+	// between weeks all read the same.
+	const rowH = height / (weeks + 2);
 	const colW = width / 7;
 	const unit = Math.min(rowH, colW);
 	const font = clampN(unit * 0.36, 8, 17);
@@ -605,7 +894,7 @@ function MonthGrid({
 		<div className="flex flex-col" style={{ width, height, fontSize: font }}>
 			<div
 				className="flex items-center gap-[0.2em] px-[0.3em]"
-				style={{ height: rowH * 1.3 }}
+				style={{ height: rowH }}
 			>
 				<span className="min-w-0 flex-1 truncate text-[1.15em] font-semibold text-white">
 					{JALALI_MONTHS[view.month - 1]}
@@ -651,7 +940,7 @@ function MonthGrid({
 
 			<div
 				className="grid flex-1 grid-cols-7 text-center"
-				style={{ gridTemplateRows: `${rowH * 0.8}px repeat(${weeks}, 1fr)` }}
+				style={{ gridTemplateRows: `repeat(${weeks + 1}, 1fr)` }}
 			>
 				{JALALI_WEEKDAYS.map((name, index) => (
 					<span
