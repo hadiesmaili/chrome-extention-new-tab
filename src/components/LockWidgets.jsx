@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { clockParts, jalaliSeason, toFa, weekdayFa } from "../lib/datetime";
 import {
 	isLeapJalaliYear,
@@ -178,7 +185,7 @@ function LinksWidget({ widget, interactive, onOpenSettings }) {
 	const { title, links } = widget.props;
 	// Two rows of the finer grid is the height one row used to be, so the
 	// title-plus-wrapped-tiles layout waits for a third row.
-	const wide = widget.h > 2;
+	const wide = widget.h > 4;
 	// The threshold counts cells against GRID_COLS rather than a fixed number: a
 	// widget under a quarter of the screen is about 64px of usable width, which
 	// is one tile and nothing else, so its tiles and gaps are the tighter ones.
@@ -186,7 +193,7 @@ function LinksWidget({ widget, interactive, onOpenSettings }) {
 	// One row is about 60px tall, which the full-size icon plus its name would
 	// overflow — so a one-row widget keeps the layout and takes the smaller
 	// icon, rather than laying the tile out some other way.
-	const compact = widget.h < 2;
+	const compact = widget.h < 3;
 	// The strip hides its scrollbar, so the drag is the only way past the tiles
 	// that overflow. The wrapped layout grows downward instead and is left to
 	// the wheel, which needs no handle of its own.
@@ -204,11 +211,11 @@ function LinksWidget({ widget, interactive, onOpenSettings }) {
 	   These are the only sizes: the settings preview draws this same strip at
 	   these same numbers and scales the whole widget down, so it is a model of
 	   the lock screen rather than a second layout of it. */
-	const iconSize = compact ? 39 : 54;
-	const tileClass = compact ? "w-14" : narrow ? "w-16" : "w-20";
+	const iconSize = compact ? 30 : 42;
+	const tileClass = compact ? "w-14" : narrow ? "w-14" : "w-16";
 	/* The card is gone, so a name now sits on the wallpaper itself: the shadow is
 	   what keeps it legible over a light photo. */
-	const labelClass = `${compact ? "text-[9px] leading-3" : "text-[11px] leading-4"} [text-shadow:0_1px_6px_rgba(0,0,0,0.55)]`;
+	const labelClass = `${compact ? "text-[9px] leading-3" : "text-[10px] leading-4"} [text-shadow:0_1px_6px_rgba(0,0,0,0.55)]`;
 	const tileClasses = `shrink-0 flex flex-col items-center ${compact ? "gap-0.5" : "gap-1"} ${tileClass} rounded-2xl px-0.5 py-1 ${
 		interactive ? "transition hover:bg-white/15" : ""
 	}`;
@@ -337,9 +344,14 @@ const SHADOW = "[text-shadow:0_4px_20px_rgba(0,0,0,0.25)]";
 function useBox() {
 	const ref = useRef(null);
 	const [box, setBox] = useState({ w: 0, h: 0 });
-	useEffect(() => {
+	// A layout effect, measured once up front, so the first frame the user
+	// sees is already laid out to the box rather than empty until the
+	// observer's first callback. `clientWidth`/`clientHeight` are layout sizes,
+	// which the settings preview's scale transform does not change.
+	useLayoutEffect(() => {
 		const el = ref.current;
 		if (!el) return undefined;
+		setBox({ w: el.clientWidth, h: el.clientHeight });
 		const observer = new ResizeObserver(([entry]) => {
 			const { width, height } = entry.contentRect;
 			setBox((prev) =>
@@ -383,7 +395,7 @@ function ClockWidget({ widget, settings, data }) {
 	const weather = showWeather ? data.weather : null;
 	const date = showDate && jalali ? jalali : null;
 
-	const pad = clampN(Math.min(box.w, box.h) * 0.09, 8, 36);
+	const pad = clampN(Math.min(box.w, box.h) * 0.08, 6, 28);
 	const iw = Math.max(0, box.w - pad * 2);
 	const ih = Math.max(0, box.h - pad * 2);
 	const chars = showSeconds ? 8 : 5;
@@ -391,8 +403,8 @@ function ClockWidget({ widget, settings, data }) {
 
 	let body = null;
 	if (box.w > 0 && sideways) {
-		const T = Math.min(ih * 0.8, (iw * 0.6) / (chars * DIGIT_EM));
-		const m = clampN(T * 0.26, 10, 22);
+		const T = Math.min(ih * 0.62, (iw * 0.5) / (chars * DIGIT_EM));
+		const m = clampN(T * 0.26, 9, 18);
 		const room = iw - T * chars * DIGIT_EM;
 		body = (
 			<span className="flex items-center" style={{ gap: pad }}>
@@ -439,8 +451,11 @@ function ClockWidget({ widget, settings, data }) {
 		const below = (showTime ? [date, weather] : date ? [weather] : []).filter(
 			Boolean,
 		).length;
-		let T = Math.min(iw / (leadChars * DIGIT_EM), ih * (below ? 0.62 : 0.85));
-		const m = clampN(T * 0.2, 10, 24);
+		let T = Math.min(
+			(iw * 0.8) / (leadChars * DIGIT_EM),
+			ih * (below ? 0.48 : 0.68),
+		);
+		const m = clampN(T * 0.22, 9, 18);
 		const oneRow = below === 2 && iw >= m * 26;
 		const rows = oneRow ? 1 : below;
 		const need = T * 1.05 + rows * m * 1.8;
@@ -581,8 +596,8 @@ function MonthGrid({
 	const rowH = height / (weeks + 2.1);
 	const colW = width / 7;
 	const unit = Math.min(rowH, colW);
-	const font = clampN(unit * 0.42, 9, 22);
-	const dot = unit * 0.86;
+	const font = clampN(unit * 0.36, 8, 17);
+	const dot = unit * 0.8;
 	const arrow =
 		"flex items-center justify-center rounded-full text-white/60 transition hover:bg-white/15 hover:text-white";
 
@@ -702,10 +717,10 @@ function CalendarWidget({ widget, settings, data, interactive }) {
 	// Months away from today's; 0 is the current month.
 	const [offset, setOffset] = useState(0);
 
-	const pad = clampN(Math.min(box.w, box.h) * 0.07, 8, 24);
+	const pad = clampN(Math.min(box.w, box.h) * 0.07, 6, 20);
 	const iw = Math.max(0, box.w - pad * 2);
 	const ih = Math.max(0, box.h - pad * 2);
-	const tile = ih < 170 || iw < 200;
+	const tile = ih < 150 || iw < 170;
 	const panel = !tile && iw >= ih * 1.45 && iw >= 400;
 
 	const gregorian = showGregorian
@@ -716,9 +731,35 @@ function CalendarWidget({ widget, settings, data, interactive }) {
 		: "";
 
 	let body = null;
-	if (jalali && box.w > 0 && tile) {
-		const D = Math.min(ih * 0.72, iw * 0.3);
-		const m = clampN(D * 0.24, 10, 20);
+	/* A narrow or upright box: today stacked in one column — month, day,
+	   weekday — since there is no width for the day and the text side by side. */
+	if (jalali && box.w > 0 && tile && (iw < 180 || ih > iw * 0.9)) {
+		const D = Math.min(ih * 0.5, iw * 0.55);
+		const m = clampN(D * 0.3, 8, 14);
+		body = (
+			<span
+				className="flex min-w-0 flex-col items-center text-center leading-tight"
+				style={{ fontSize: m, gap: m * 0.2 }}
+			>
+				<span className="max-w-full truncate font-semibold text-white/75">
+					{monthName}
+				</span>
+				<span
+					className={`font-black leading-none ${SHADOW}`}
+					style={{ color: accent, fontSize: D }}
+				>
+					{num(jalali.day)}
+				</span>
+				{ih >= D + m * 3 && (
+					<span className="max-w-full truncate font-bold text-white">
+						{weekday}
+					</span>
+				)}
+			</span>
+		);
+	} else if (jalali && box.w > 0 && tile) {
+		const D = Math.min(ih * 0.6, iw * 0.24);
+		const m = clampN(D * 0.26, 9, 16);
 		body = (
 			<span className="flex items-center" style={{ gap: pad }}>
 				<span className="flex shrink-0 flex-col items-center leading-none">
@@ -779,8 +820,8 @@ function CalendarWidget({ widget, settings, data, interactive }) {
 				jalaliToJdn(jalali.year, jalali.month, jalali.day) -
 				jalaliToJdn(jalali.year, 1, 1) +
 				1;
-			const D = Math.min(panelW * 0.45, ih * 0.36);
-			const m = clampN(D * 0.2, 10, 20);
+			const D = Math.min(panelW * 0.36, ih * 0.28);
+			const m = clampN(D * 0.24, 9, 16);
 			body = (
 				<span className="flex items-stretch" style={{ gap, height: ih }}>
 					<span
@@ -887,7 +928,7 @@ function SearchWidget({ widget, settings, interactive }) {
 	const { engines, engine: preferred } = widget.props;
 	const [rootRef, box] = useBox();
 	// Sized from the bar's own height, so a taller box is a larger bar.
-	const font = clampN(box.h * 0.36, 11, 24);
+	const font = clampN(box.h * 0.3, 10, 18);
 	const iconPx = Math.round(font * 1.25);
 	const [query, setQuery] = useState("");
 	const [engine, setEngine] = useState(preferred);
@@ -980,7 +1021,10 @@ function SearchWidget({ widget, settings, interactive }) {
 						onChange={(event) => setQuery(event.target.value)}
 						placeholder={`جست‌وجو در ${label}`}
 						aria-label={`جست‌وجو در ${label}`}
-						dir="auto"
+						// An empty `dir="auto"` field resolves to LTR, which reverses the
+						// Persian placeholder; it is RTL until something is typed, and
+						// then follows what was typed.
+						dir={query ? "auto" : "rtl"}
 						autoComplete="off"
 						spellCheck={false}
 						className="min-w-0 flex-1 bg-transparent text-white placeholder:text-white/60 outline-none [&::-webkit-search-cancel-button]:hidden"

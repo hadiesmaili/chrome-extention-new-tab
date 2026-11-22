@@ -109,6 +109,7 @@ import { CITIES, DEFAULT_CITY, locateCity } from "../lib/weather";
 import { useSchedules } from "../schedules";
 import { defaultState, useStore } from "../store";
 import { useTasks } from "../tasks";
+import { useLockWeather } from "./LockScreen";
 import { cellStyle, WidgetBody, WidgetGrid, widgetLabel } from "./LockWidgets";
 import {
 	Button,
@@ -2210,27 +2211,6 @@ function MixerSlider({ icon: Icon, label, value, min, max, suffix, onChange }) {
 	);
 }
 
-/* The background preview draws the real clock widget, so it needs a widget and
-   a `data` bag like the lock screen hands over. Both are frozen samples: a
-   fixed time keeps the preview from ticking while sliders are dragged, and the
-   4×4 box is the clock's own default size, so the card's proportions match. */
-const PREVIEW_CLOCK = {
-	id: "preview-clock",
-	type: "clock",
-	x: 0,
-	y: 0,
-	w: 8,
-	h: 6,
-	props: {
-		color: "white",
-		showTime: true,
-		showSeconds: false,
-		showDate: true,
-		showWeather: true,
-	},
-};
-const PREVIEW_CLOCK_DATA = { now: new Date(2026, 2, 21, 12, 30) };
-
 /* The user's photo is a Blob in IndexedDB, not a value in settings, so every
    preview that wants to look like the real lock screen has to load it itself —
    otherwise it falls back to the preset gradient and shows the wrong
@@ -2267,7 +2247,7 @@ function useLockWallpaperUrl(onError) {
 	return [url, show];
 }
 
-function LockScreenSettings({ settings, setSettings }) {
+function LockScreenSettings({ settings, faDigits, setSettings }) {
 	const toast = useToast();
 	const onWallpaperError = useCallback(
 		() => toast("تصویر قفل بارگذاری نشد", "error"),
@@ -2503,49 +2483,24 @@ function LockScreenSettings({ settings, setSettings }) {
 			{/* Preview and mixer sit side by side so a slider's effect is visible
 			    without scrolling; the preview takes the wider share of the row. */}
 			<div className="grid gap-3 lg:grid-cols-5 lg:items-stretch">
-				<div className="relative lg:col-span-3 h-32 lg:h-full lg:min-h-[13rem] rounded-2xl border border-borderDark bg-slate-950 flex items-center justify-center overflow-hidden text-white">
-					<div
-						className="absolute inset-0 bg-cover bg-center"
-						style={{
-							background: wallpaperUrl
-								? `linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url("${wallpaperUrl}") center / cover`
-								: wallpaperCss(settings.wallpaper),
-							opacity: (settings.wallpaperOpacity ?? 100) / 100,
-							filter: `blur(${settings.wallpaperBlur ?? 0}px)`,
-						}}
-					/>
-					{/* The real clock card, not a mock of it, shrunk by a transform on
-					    the way in — so the glass sliders act on the actual widget. This
-					    box is a swatch rather than a model of the screen, so the factor
-					    is a fixed one; «ویجت‌ها» scales its preview to the window. The
-					    sample time is fixed so the preview never ticks. */}
-					<div
-						className="relative z-10 flex h-full w-full items-center justify-center"
-						style={{ transform: "scale(0.26)" }}
+				{/* The whole lock screen, live: every widget as it is placed, so a
+				    wallpaper or glass change is seen on the real layout. */}
+				<div className="lg:col-span-3">
+					<LockPreview
+						settings={settings}
+						faDigits={faDigits}
+						wallpaperUrl={wallpaperUrl}
 					>
-						{/* The large clock fills its box, so it is given a box the size
-						    of the card on a typical screen. */}
-						<div
-							className="shrink-0"
-							style={{ width: "32rem", height: "19rem" }}
+						<Button
+							variant="primary"
+							onClick={() => setPickerOpen(true)}
+							title="تغییر  پس‌زمینه"
+							className="absolute top-2 end-2 z-20 shadow-lg "
 						>
-							<WidgetBody
-								widget={PREVIEW_CLOCK}
-								settings={settings}
-								interactive={false}
-								data={PREVIEW_CLOCK_DATA}
-							/>
-						</div>
-					</div>
-					<Button
-						variant="primary"
-						onClick={() => setPickerOpen(true)}
-						title="تغییر  پس‌زمینه"
-						className="absolute top-2 end-2 z-20 shadow-lg "
-					>
-						<Icons.pencil className="w-4 h-4 shrink-0" />
-						<span>تغییر پس‌زمینه</span>
-					</Button>
+							<Icons.pencil className="w-4 h-4 shrink-0" />
+							<span>تغییر پس‌زمینه</span>
+						</Button>
+					</LockPreview>
 				</div>
 
 				<div className="lg:col-span-2 rounded-2xl bg-elevated/60 border border-borderDark/70 px-4 py-4 space-y-5">
@@ -2908,6 +2863,86 @@ function usePreviewScale(boxRef) {
 	};
 }
 
+/* The whole lock screen, drawn small and read-only from the saved settings:
+ * the wallpaper as it is set, every widget where and as large as it is
+ * placed, the time ticking and the real weather. It is the same model the
+ * «ویجت‌ها» editor draws — the screen's own grid, scaled by one factor — so
+ * what it shows is what locking will show. `children` are drawn over it. */
+function LockPreview({ settings, faDigits, wallpaperUrl, children }) {
+	const boxRef = useRef(null);
+	const { scale, aspectRatio } = usePreviewScale(boxRef);
+	const [now, setNow] = useState(() => new Date());
+	useEffect(() => {
+		const timer = window.setInterval(() => setNow(new Date()), 1000);
+		return () => window.clearInterval(timer);
+	}, []);
+	const weather = useLockWeather(settings);
+	const widgets = settings.widgets ?? [];
+	const widgetSettings = { ...settings, faDigits };
+	const data = { now, weather };
+
+	return (
+		<div
+			ref={boxRef}
+			className="relative w-full overflow-hidden rounded-2xl border border-borderDark bg-slate-950 text-white"
+			style={{ aspectRatio }}
+		>
+			<div
+				className="absolute inset-0"
+				style={{
+					background: wallpaperUrl
+						? `url("${wallpaperUrl}") center / cover`
+						: wallpaperCss(settings.wallpaper),
+					opacity: (settings.wallpaperOpacity ?? 100) / 100,
+					// The blur is in screen pixels, so it shrinks with the screen.
+					filter: `blur(${(settings.wallpaperBlur ?? 0) * scale}px)`,
+				}}
+			/>
+			<div className="absolute inset-0 bg-slate-950/20" />
+			{scale > 0 && (
+				<WidgetGrid
+					className="pointer-events-none absolute inset-0"
+					style={{
+						gap: LOCK_GRID_GAP * scale,
+						paddingTop: LOCK_GRID_PAD.top * scale,
+						paddingBottom: LOCK_GRID_PAD.bottom * scale,
+						paddingInline: LOCK_GRID_PAD.inline * scale,
+						gridAutoRows: "minmax(0, 1fr)",
+					}}
+				>
+					{widgets.map((widget) => (
+						<div
+							key={widget.id}
+							className="relative min-w-0"
+							style={cellStyle(widget)}
+						>
+							{/* Laid out at full size and scaled down whole, as in the
+							    widget editor, so nothing inside is re-tuned for the
+							    preview. */}
+							<div
+								className="absolute top-0 right-0 origin-top-right"
+								style={{
+									width: `${100 / scale}%`,
+									height: `${100 / scale}%`,
+									transform: `scale(${scale})`,
+								}}
+							>
+								<WidgetBody
+									widget={widget}
+									settings={widgetSettings}
+									interactive={false}
+									data={data}
+								/>
+							</div>
+						</div>
+					))}
+				</WidgetGrid>
+			)}
+			{children}
+		</div>
+	);
+}
+
 function WidgetsSection({ s, setSettings }) {
 	const toast = useToast();
 	const onWallpaperError = useCallback(
@@ -2928,22 +2963,10 @@ function WidgetsSection({ s, setSettings }) {
 	// size and position, drawn in place of the stored one until release.
 	const [resize, setResize] = useState(null);
 
-	/* `now` is taken once per render rather than ticked: this is a layout
-	   preview, not a running clock. */
-	/* The weather is a sample rather than a lookup, so the layouts that show
-	   it can be judged here without a request on every settings render. */
-	const widgetData = {
-		now: Date.now(),
-		weather:
-			settings.showWeather === false
-				? null
-				: {
-						icon: "cloudSun",
-						temperature: 22,
-						label: "کمی ابری",
-						city: settings.weatherCity || "تهران",
-					},
-	};
+	// The real reading, as on the lock screen; `now` is taken once per render
+	// rather than ticked, since this is a layout editor, not a running clock.
+	const weather = useLockWeather(settings);
+	const widgetData = { now: Date.now(), weather };
 	const widgetSettings = { ...settings, faDigits: s.faDigits };
 	// The widget whose panel is open. Read from the live list rather than held
 	// in state, so an edit shows up in the panel it was made in.
@@ -3144,6 +3167,12 @@ function WidgetsSection({ s, setSettings }) {
 				// aspect-ratio box leaves the width alone and stretches the shape,
 				// which would stop the preview matching the real screen.
 				style={{ aspectRatio, maxWidth: "39rem" }}
+				// A press on the empty screen, outside every widget, clears the
+				// selection; widgets (and their corner handles) are buttons, so a
+				// press on one is told apart by its target.
+				onPointerDown={(event) => {
+					if (!event.target.closest("button")) setEditing(null);
+				}}
 			>
 				<div
 					className="absolute inset-0 bg-cover bg-center"
@@ -4773,7 +4802,11 @@ const SECTIONS = [
 		hint: "پس‌زمینه، شیشه و آب‌وهوا",
 		icon: Icons.lock,
 		Panel: ({ s, setSettings }) => (
-			<LockScreenSettings settings={s.lockScreen} setSettings={setSettings} />
+			<LockScreenSettings
+				settings={s.lockScreen}
+				faDigits={s.faDigits}
+				setSettings={setSettings}
+			/>
 		),
 	},
 	{

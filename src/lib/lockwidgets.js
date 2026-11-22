@@ -17,12 +17,11 @@
 
 import { nanoId } from "./tools";
 
-/* 16 columns: fine enough that a widget's box can be sized close to its
-   content, so the box the settings preview draws is the widget itself. The
-   grid was 8 columns wide before; `migrateGridColumns` rescales an old
-   layout. Rows were left as they were. */
-export const GRID_COLS = 16;
-export const GRID_ROWS = 12;
+/* 32 × 24: fine enough that a widget can be sized in small steps, and that a
+   small widget is a small box. The grid was 8 × 12 and then 16 × 12 before;
+   `migrateGridColumns` rescales a layout saved on either. */
+export const GRID_COLS = 32;
+export const GRID_ROWS = 24;
 
 /* The lock screen's own grid metrics, in CSS pixels — the gap between cells and
    the inset of the whole grid, whose top row is kept clear of the unlock
@@ -31,13 +30,14 @@ export const GRID_ROWS = 12;
    own scale factor, so a widget sits in the same place and at the same relative
    size in both. These are the values at `sm` and up, which is the shape the
    preview models; a window narrower than that is inset a little less. */
-export const LOCK_GRID_GAP = 8;
+// Small, since a gap sits between every pair of the 32 columns.
+export const LOCK_GRID_GAP = 4;
 export const LOCK_GRID_PAD = { top: 72, bottom: 32, inline: 32 };
 
 /* Where the clock widget goes when it is created, and where the migration
    puts it for an install that predates it: the middle of the grid, which is
    where the clock card used to be painted. */
-const CLOCK_BOX = { x: 4, y: 3, w: 8, h: 6 };
+const CLOCK_BOX = { x: 10, y: 7, w: 12, h: 8 };
 
 /** How many link tiles the strip shows. The tenth slot is the «افزودن لینک»
     tile, which is why this is nine rather than ten: the widget is a shortcut
@@ -146,7 +146,7 @@ export const WIDGET_TYPES = {
 		hint: "ساعت، تاریخ خورشیدی و آب‌وهوا — جای آن قابل جابه‌جایی است",
 		/* Any box from 2×2 up: the widget measures the box it is given and
 		   lays its content out to fill it. */
-		min: [2, 2],
+		min: [4, 4],
 		max: [GRID_COLS, GRID_ROWS],
 		create: () => ({
 			...CLOCK_BOX,
@@ -186,14 +186,15 @@ export const WIDGET_TYPES = {
 	calendar: {
 		label: "تقویم خورشیدی",
 		hint: "امروز و ماه جاری به تقویم خورشیدی",
-		// Below 3×2 there is no room for even today's date.
-		min: [3, 2],
+		// Down to a narrow column: below about 180px the calendar stacks today's
+		// date — month, day, weekday — instead of laying it out side by side.
+		min: [3, 3],
 		max: [GRID_COLS, GRID_ROWS],
 		create: () => ({
-			w: 4,
-			h: 5,
+			w: 7,
+			h: 9,
 			x: 0,
-			y: 3,
+			y: 6,
 			props: {
 				title: "تقویم",
 				color: "amber",
@@ -212,14 +213,14 @@ export const WIDGET_TYPES = {
 		hint: "چند سایت کنار هم، با یک کلیک در همین تب باز می‌شوند",
 		/* Up to three rows deep: the strip reflows to whatever box it is given,
 		   and past three rows it stops being a strip. */
-		min: [1, 1],
-		max: [GRID_COLS, 3],
+		min: [2, 2],
+		max: [GRID_COLS, 6],
 		// Bottom row, full width: the place the horizontal strip was designed for.
 		create: () => ({
 			w: GRID_COLS,
-			h: 1,
+			h: 2,
 			x: 0,
-			y: GRID_ROWS - 1,
+			y: GRID_ROWS - 2,
 			props: { title: "لینک‌های مورد علاقه", links: [] },
 		}),
 		normalizeProps: (props, defaults) => ({
@@ -243,14 +244,14 @@ export const WIDGET_TYPES = {
 		label: "جست‌وجو",
 		hint: "جست‌وجو در گوگل یا موتور دلخواه",
 		// A bar: one or two rows deep, and wide enough to type into.
-		min: [3, 1],
-		max: [GRID_COLS, 2],
+		min: [6, 2],
+		max: [GRID_COLS, 4],
 		// Medium, centred, in the row above the clock's default box.
 		create: () => ({
-			w: 8,
-			h: 1,
-			x: 4,
-			y: 1,
+			w: 12,
+			h: 2,
+			x: 10,
+			y: 3,
 			props: {
 				title: "جست‌وجو",
 				engines: ["google"],
@@ -370,26 +371,30 @@ export function normalizeWidgets(value) {
 	return out;
 }
 
-/* Rescales a layout saved on the old 8-column grid to the current one.
-   `gridCols` records which grid a layout was saved on; a layout without it
-   predates the change. Columns only — the rows did not change. Runs before
-   `normalizeWidgets`, which would otherwise clamp the old numbers as if they
-   were already on the new grid. */
+/* Rescales a layout saved on an older, coarser grid to the current one.
+   `gridCols` and `gridRows` record which grid a layout was saved on; a layout
+   without them predates them — 8 columns without `gridCols`, 12 rows without
+   `gridRows`. Runs before `normalizeWidgets`, which would otherwise clamp the
+   old numbers as if they were already on the new grid. */
 export function migrateGridColumns(settings) {
-	if (settings.gridCols === GRID_COLS) return settings;
-	const factor = GRID_COLS / (Number(settings.gridCols) || 8);
+	if (settings.gridCols === GRID_COLS && settings.gridRows === GRID_ROWS)
+		return settings;
+	const fx = GRID_COLS / (Number(settings.gridCols) || 8);
+	const fy = GRID_ROWS / (Number(settings.gridRows) || 12);
 	const widgets = Array.isArray(settings.widgets)
 		? settings.widgets.map((widget) =>
 				widget && typeof widget === "object"
 					? {
 							...widget,
-							x: Math.round(Number(widget.x) * factor),
-							w: Math.round(Number(widget.w) * factor),
+							x: Math.round(Number(widget.x) * fx),
+							w: Math.round(Number(widget.w) * fx),
+							y: Math.round(Number(widget.y) * fy),
+							h: Math.round(Number(widget.h) * fy),
 						}
 					: widget,
 			)
 		: settings.widgets;
-	return { ...settings, widgets, gridCols: GRID_COLS };
+	return { ...settings, widgets, gridCols: GRID_COLS, gridRows: GRID_ROWS };
 }
 
 /* The clock used to be painted in the middle of the screen, outside the grid

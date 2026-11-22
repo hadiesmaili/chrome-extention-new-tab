@@ -11,6 +11,38 @@ import { fetchWeather } from "../lib/weather";
 import { cellStyle, WidgetBody, WidgetGrid } from "./LockWidgets";
 import { Icons } from "./ui";
 
+/* The weather the lock screen's widgets show, for the lock-screen settings
+   given. Shared with the settings previews, so they show the same reading.
+
+   Weather is decoration: a failed lookup leaves the chip out rather than
+   showing an error over the clock. lib/weather.js caches, so remounting on
+   every new tab does not mean a request every time. */
+export function useLockWeather({
+	showWeather = true,
+	weatherCity = "",
+	weatherCoords = null,
+} = {}) {
+	const [weather, setWeather] = useState(null);
+	// Depended on as primitives: `weatherCoords` is a fresh object on every
+	// store read, which as a dependency would refetch on every render.
+	const lat = weatherCoords?.lat;
+	const lon = weatherCoords?.lon;
+	useEffect(() => {
+		// Cleared up front so a stale city's reading never outlives a change.
+		setWeather(null);
+		if (!showWeather) return;
+		const controller = new AbortController();
+		fetchWeather({ name: weatherCity, lat, lon }, { signal: controller.signal })
+			.then(setWeather)
+			.catch((error) => {
+				if (error.name !== "AbortError")
+					console.error("Unable to load the lock-screen weather", error);
+			});
+		return () => controller.abort();
+	}, [showWeather, weatherCity, lat, lon]);
+	return weather;
+}
+
 /* `entering` is false when the tab opens on a state that was already locked:
    the screen is simply there, with no slide. The exit keeps its animation
    either way, since the animation's end is what unmounts the screen. */
@@ -95,27 +127,7 @@ export default function LockScreen({
 		faDigits: settings.faDigits,
 	};
 
-	/* Weather is decoration: a failed lookup leaves the chip out rather than
-	   showing an error over the clock. lib/weather.js caches, so remounting on
-	   every new tab does not mean a request every time. */
-	const [weather, setWeather] = useState(null);
-	// Depended on as primitives: `weatherCoords` is a fresh object on every
-	// store read, which as a dependency would refetch on every render.
-	const lat = weatherCoords?.lat;
-	const lon = weatherCoords?.lon;
-	useEffect(() => {
-		// Cleared up front so a stale city's reading never outlives a change.
-		setWeather(null);
-		if (!showWeather) return;
-		const controller = new AbortController();
-		fetchWeather({ name: weatherCity, lat, lon }, { signal: controller.signal })
-			.then(setWeather)
-			.catch((error) => {
-				if (error.name !== "AbortError")
-					console.error("Unable to load the lock-screen weather", error);
-			});
-		return () => controller.abort();
-	}, [showWeather, weatherCity, lat, lon]);
+	const weather = useLockWeather({ showWeather, weatherCity, weatherCoords });
 
 	/* What the widgets read but do not own. `now` is a Date, not an epoch: the
 	   clock widget formats it, and it is the clock's own tick, so no widget

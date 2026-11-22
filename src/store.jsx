@@ -188,9 +188,10 @@ const normalizeLockScreenSettings = (value, defaults) => {
 	const { lat, lon } = settings.weatherCoords ?? {};
 	settings.weatherCoords =
 		Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
-	// The grid went from 8 columns to 16; an older layout is rescaled first.
+	// The grid has been made finer twice; an older layout is rescaled first.
 	const rescaled = migrateGridColumns(settings);
 	settings.gridCols = rescaled.gridCols;
+	settings.gridRows = rescaled.gridRows;
 	settings.widgets = normalizeWidgets(rescaled.widgets);
 	// The clock became a widget; an install from before that has none in its
 	// list and is given one here, once.
