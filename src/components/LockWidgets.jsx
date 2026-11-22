@@ -1,12 +1,21 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clockParts, jalaliSeason, toFa, weekdayFa } from "../lib/datetime";
-import { JALALI_MONTHS, toJalali } from "../lib/jalali";
+import {
+	isLeapJalaliYear,
+	JALALI_MONTHS,
+	JALALI_WEEKDAYS,
+	jalaliMonthGrid,
+	jalaliToJdn,
+	toJalali,
+} from "../lib/jalali";
 import {
 	CLOCK_COLORS,
 	GRID_COLS,
 	GRID_ROWS,
 	hostLabel,
 	MAX_LINKS,
+	SEARCH_ENGINES,
+	searchUrl,
 	WIDGET_TYPES,
 } from "../lib/lockwidgets";
 import { Icons } from "./ui";
@@ -301,111 +310,728 @@ function LinksWidget({ widget, interactive, onOpenSettings }) {
 	);
 }
 
-/* The clock. This is the card that used to be painted in the middle of the
-   screen, markup and type scale unchanged — the glass, the calendar pill, the
-   8xl digits, the date line, the divider and the weather chip.
-
-   It is not laid out to its cell count. Scaling that card to an arbitrary
-   number of cells is what broke the design, so the card keeps its own width
-   (`min(92vw,32rem)`) and its own padding, and the widget's 4×4 box is only the
-   anchor it is centred on — the card is free to reach past that box, which is
-   why the cell must not clip it. The only thing the user moves is where the
-   anchor sits; the only thing the user styles is the digit colour and which of
-   the three lines show.
-
-   The settings previews draw this very card and scale it down whole — the card
-   itself knows nothing about them, so the preview is the design rather than a
-   second layout of it. */
-function ClockWidget({ widget, settings, data }) {
-	const { color, showSeconds, showDate, showWeather } = widget.props;
-	const now = data.now instanceof Date ? data.now : new Date(data.now);
+/* What every clock and calendar layout reads off the current moment, worked
+   out once so the layouts differ only in what they show and how. */
+function dateFacts(now, settings) {
 	const fa = settings.faDigits !== false;
-	const digits = clockParts(now).slice(0, showSeconds ? 8 : 5);
-
 	const jalali = toJalali(now);
-	const season = jalali ? jalaliSeason(jalali.month) : "";
-	const dateLine = jalali
-		? `${jalali.day} ${JALALI_MONTHS[jalali.month - 1]} ${jalali.year}`
-		: "";
+	return {
+		fa,
+		num: (value) => (fa ? toFa(value) : String(value)),
+		jalali,
+		weekday: weekdayFa(now),
+		monthName: jalali ? JALALI_MONTHS[jalali.month - 1] : "",
+		season: jalali ? jalaliSeason(jalali.month) : "",
+	};
+}
+
+const asDate = (value) => (value instanceof Date ? value : new Date(value));
+const SHADOW = "[text-shadow:0_4px_20px_rgba(0,0,0,0.25)]";
+
+/* The box a widget is drawn in, in CSS pixels, kept current as it is resized.
+   Widgets size their content from it rather than from a named size, so a
+   widget dragged a cell wider or taller re-lays itself to fill the new box.
+   In the settings preview the widget is laid out at full size and scaled by a
+   transform, which a ResizeObserver does not see — so the preview measures
+   the same box the lock screen does. */
+function useBox() {
+	const ref = useRef(null);
+	const [box, setBox] = useState({ w: 0, h: 0 });
+	useEffect(() => {
+		const el = ref.current;
+		if (!el) return undefined;
+		const observer = new ResizeObserver(([entry]) => {
+			const { width, height } = entry.contentRect;
+			setBox((prev) =>
+				prev.w === width && prev.h === height ? prev : { w: width, h: height },
+			);
+		});
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, []);
+	return [ref, box];
+}
+
+const clampN = (value, min, max) => Math.min(max, Math.max(min, value));
+
+/* Roughly how wide one character of the clock's digits is, in em. Used to fit
+   the time to the box's width; slightly generous so it never overflows. */
+const DIGIT_EM = 0.62;
+
+/* The clock. One design that fills whatever box it is given:
+
+   - In a wide, short box the time sits beside a column with the weekday, the
+     date and the temperature.
+   - Otherwise the time is the headline and the date and weather sit under
+     it, on one line when there is room and on two when there is not.
+
+   The type is sized from the box: the time as large as fits, the rest in
+   proportion to it. Detail is added as room allows — the year and the season
+   pill to the date, the condition and the city to the weather — so a small
+   clock is short rather than cramped.
+
+   Each part — time, date, weather — can be turned off in settings, and the
+   layout promotes whatever is left: a clock with the time off leads with the
+   date, one with only the weather leads with the temperature. */
+function ClockWidget({ widget, settings, data }) {
+	const [ref, box] = useBox();
+	const { color, showTime, showSeconds, showDate, showWeather } = widget.props;
+	const now = asDate(data.now);
+	const { num, jalali, weekday, monthName, season } = dateFacts(now, settings);
+	const time = num(clockParts(now).slice(0, showSeconds ? 8 : 5));
+	const tint = { color: CLOCK_COLORS[color]?.css ?? "#ffffff" };
 	const weather = showWeather ? data.weather : null;
+	const date = showDate && jalali ? jalali : null;
 
-	return (
-		/* The anchor. It fills the cell, centres the card on it and lets the card
-		   overflow, so a card wider than four columns is still whole. */
-		<div
-			className="relative flex h-full w-full items-center justify-center overflow-visible"
-			aria-hidden="true"
-		>
-			<Glass
-				settings={settings}
-				/* The card's own size, not the cell's. */
-				className="w-[min(92vw,32rem)] shrink-0 select-none rounded-[2rem] px-8 py-10 text-center sm:px-14 sm:py-12"
-			>
-				{/* {showDate && (
-					<span className="inline-flex items-center gap-2 rounded-full bg-white/25 px-3.5 py-1 outline outline-1 -outline-offset-1 outline-white/40">
-						<span className="text-xs font-semibold leading-4 text-white/90">
-							تقویم خورشیدی
-						</span>
-						<Icons.calendar className="h-3.5 w-3.5 text-white/75" />
-					</span>
-				)} */}
+	const pad = clampN(Math.min(box.w, box.h) * 0.09, 8, 36);
+	const iw = Math.max(0, box.w - pad * 2);
+	const ih = Math.max(0, box.h - pad * 2);
+	const chars = showSeconds ? 8 : 5;
+	const sideways = showTime && (date || weather) && box.w >= box.h * 2.3;
 
+	let body = null;
+	if (box.w > 0 && sideways) {
+		const T = Math.min(ih * 0.8, (iw * 0.6) / (chars * DIGIT_EM));
+		const m = clampN(T * 0.26, 10, 22);
+		const room = iw - T * chars * DIGIT_EM;
+		body = (
+			<span className="flex items-center" style={{ gap: pad }}>
 				<time
-					className="mt-4 block text-8xl font-black leading-[0.95] [text-shadow:0_4px_20px_rgba(0,0,0,0.25)]"
-					style={{ color: CLOCK_COLORS[color]?.css ?? "#ffffff" }}
+					className={`shrink-0 font-black leading-none ${SHADOW}`}
+					style={{ ...tint, fontSize: T }}
 					dir="ltr"
 				>
-					{fa ? toFa(digits) : digits}
+					{time}
 				</time>
+				<span
+					className="flex min-w-0 flex-col border-s border-white/25"
+					style={{ fontSize: m, gap: m * 0.25, paddingInlineStart: pad * 0.8 }}
+				>
+					{date && (
+						<>
+							<span className="truncate font-bold text-white">{weekday}</span>
+							<span className="truncate text-[0.85em] text-white/80">
+								{num(date.day)} {monthName}
+								{room > m * 9 ? ` ${num(date.year)}` : ""}
+							</span>
+						</>
+					)}
+					{weather && (
+						<span className="flex items-center gap-[0.35em] text-[0.85em] font-semibold text-white">
+							<WeatherGlyph
+								icon={weather.icon}
+								className="h-[1.2em] w-[1.2em] shrink-0 text-amber-200"
+							/>
+							{num(weather.temperature)}°
+							{room > m * 12 && (
+								<span className="font-normal text-white/75">
+									{weather.label}
+								</span>
+							)}
+						</span>
+					)}
+				</span>
+			</span>
+		);
+	} else if (box.w > 0) {
+		// The headline: the time, or failing that the date, or the temperature.
+		const leadChars = showTime ? chars : date ? 5 : 3.5;
+		const below = (showTime ? [date, weather] : date ? [weather] : []).filter(
+			Boolean,
+		).length;
+		let T = Math.min(iw / (leadChars * DIGIT_EM), ih * (below ? 0.62 : 0.85));
+		const m = clampN(T * 0.2, 10, 24);
+		const oneRow = below === 2 && iw >= m * 26;
+		const rows = oneRow ? 1 : below;
+		const need = T * 1.05 + rows * m * 1.8;
+		if (need > ih) T = Math.max(14, (ih - rows * m * 1.8) / 1.05);
+		const fullDate = iw >= m * 18;
+		const withSeason = iw >= m * 24 && (!weather || !oneRow);
 
-				{/* Weekday, date and season read right-to-left as one line; the season
-				    sits in its own pill at the end, as in the design. */}
-				{showDate && (
+		const dateRow = date && (
+			<span className="flex flex-wrap items-center justify-center gap-[0.4em]">
+				<span className="font-bold text-white">{weekday}</span>
+				<span className="text-white/85">
+					{showTime
+						? fullDate
+							? `${num(date.day)} ${monthName} ${num(date.year)}`
+							: `${num(date.day)} ${monthName}`
+						: num(date.year)}
+				</span>
+				{withSeason && (
+					<span className="rounded-md bg-white/25 px-[0.5em] py-[0.1em] text-[0.75em] text-white/80 outline outline-1 -outline-offset-1 outline-white/20">
+						{season}
+					</span>
+				)}
+			</span>
+		);
+		const weatherRow = weather && (showTime || date) && (
+			<span className="inline-flex items-center gap-[0.4em] rounded-full bg-white/15 px-[0.7em] py-[0.15em] outline outline-1 -outline-offset-1 outline-white/25">
+				<WeatherGlyph
+					icon={weather.icon}
+					className="h-[1.15em] w-[1.15em] shrink-0 text-amber-200"
+				/>
+				<span className="font-bold text-white">
+					{num(weather.temperature)}°
+				</span>
+				{iw >= m * 14 && (
+					<span className="text-[0.85em] text-white/85">{weather.label}</span>
+				)}
+				{iw >= m * 22 && !oneRow && (
+					<span className="text-[0.85em] text-white/65">· {weather.city}</span>
+				)}
+			</span>
+		);
+
+		let lead;
+		if (showTime)
+			lead = (
+				<time
+					className={`block font-black leading-none ${SHADOW}`}
+					style={{ ...tint, fontSize: T }}
+					dir="ltr"
+				>
+					{time}
+				</time>
+			);
+		else if (date)
+			lead = (
+				<span
+					className={`block font-black leading-none ${SHADOW}`}
+					style={{ ...tint, fontSize: T * 0.8 }}
+				>
+					{num(date.day)} {monthName}
+				</span>
+			);
+		else
+			lead = (
+				<span className="flex items-center gap-[0.3em]" style={{ fontSize: T }}>
+					<WeatherGlyph
+						icon={weather?.icon}
+						className="h-[0.9em] w-[0.9em] shrink-0 text-amber-200"
+					/>
+					<span className={`font-black leading-none ${SHADOW}`} style={tint}>
+						{num(weather?.temperature ?? "")}°
+					</span>
+				</span>
+			);
+
+		body = (
+			<span className="flex flex-col items-center" style={{ gap: T * 0.18 }}>
+				{lead}
+				{rows > 0 && (
+					<span
+						className={`flex items-center justify-center gap-x-[0.8em] gap-y-[0.4em] ${
+							oneRow ? "flex-row flex-wrap" : "flex-col"
+						}`}
+						style={{ fontSize: m }}
+					>
+						{dateRow}
+						{weatherRow}
+					</span>
+				)}
+			</span>
+		);
+	}
+
+	return (
+		<div ref={ref} className="h-full w-full" aria-hidden="true">
+			<Glass
+				settings={settings}
+				className="flex h-full w-full select-none items-center justify-center overflow-hidden text-center"
+				style={{
+					borderRadius: clampN(Math.min(box.w, box.h) * 0.16, 14, 32),
+					padding: pad,
+				}}
+			>
+				{body}
+			</Glass>
+		</div>
+	);
+}
+
+/* One month, Saturday first, laid out to fill `width` × `height`: the title
+   row, the weekday letters and one row per week share the height, the seven
+   columns share the width, and the type and the day circles are sized from
+   the resulting cell. Days of the neighbouring months are left blank and a
+   trailing empty week is dropped. Today is filled with the accent colour and
+   Fridays are tinted.
+
+   The arrows and «امروز» exist only on the lock screen: in the settings
+   preview the whole widget is the drag handle, and a button may not sit
+   inside the button that draws it. */
+function MonthGrid({
+	view,
+	today,
+	accent,
+	num,
+	interactive,
+	onStep,
+	width,
+	height,
+}) {
+	const cells = useMemo(() => {
+		const all = jalaliMonthGrid(view.year, view.month);
+		const last = all.findLastIndex((cell) => cell.inMonth);
+		return all.slice(0, Math.ceil((last + 1) / 7) * 7);
+	}, [view.year, view.month]);
+	const isCurrent = view.year === today.year && view.month === today.month;
+	const weeks = cells.length / 7;
+	// Title and weekday rows take 1.3 and 0.8 of a week row.
+	const rowH = height / (weeks + 2.1);
+	const colW = width / 7;
+	const unit = Math.min(rowH, colW);
+	const font = clampN(unit * 0.42, 9, 22);
+	const dot = unit * 0.86;
+	const arrow =
+		"flex items-center justify-center rounded-full text-white/60 transition hover:bg-white/15 hover:text-white";
+
+	return (
+		<div className="flex flex-col" style={{ width, height, fontSize: font }}>
+			<div
+				className="flex items-center gap-[0.2em] px-[0.3em]"
+				style={{ height: rowH * 1.3 }}
+			>
+				<span className="min-w-0 flex-1 truncate text-[1.15em] font-semibold text-white">
+					{JALALI_MONTHS[view.month - 1]}
+					<span className="ms-[0.4em] font-normal text-white/55">
+						{num(view.year)}
+					</span>
+				</span>
+				{interactive && (
 					<>
-						<p className="mt-4 flex flex-wrap items-center justify-center gap-2">
-							<span className="text-lg font-bold leading-7 text-white">
-								{weekdayFa(now)}،
-							</span>
-							<span className="text-lg font-medium leading-7 text-white/90">
-								{fa ? toFa(dateLine) : dateLine}
-							</span>
-							<span className="rounded-md bg-white/25 px-2 py-0.5 text-xs font-medium leading-4 text-white/80 outline outline-1 -outline-offset-1 outline-white/20">
-								{season}
-							</span>
-						</p>
-						<span
-							className="mx-auto mt-3 block h-px w-48 bg-white/30"
-							aria-hidden="true"
-						/>
+						{!isCurrent && (
+							<button
+								type="button"
+								onClick={() => onStep(0)}
+								className="rounded-full px-[0.5em] py-[0.15em] text-[0.85em] font-semibold text-white/70 transition hover:bg-white/15 hover:text-white"
+							>
+								امروز
+							</button>
+						)}
+						{/* RTL: the earlier month is to the right. */}
+						<button
+							type="button"
+							onClick={() => onStep(-1)}
+							title="ماه قبل"
+							aria-label="ماه قبل"
+							className={arrow}
+							style={{ width: unit * 0.8, height: unit * 0.8 }}
+						>
+							<Icons.chevron className="h-[1em] w-[1em] -rotate-90" />
+						</button>
+						<button
+							type="button"
+							onClick={() => onStep(1)}
+							title="ماه بعد"
+							aria-label="ماه بعد"
+							className={arrow}
+							style={{ width: unit * 0.8, height: unit * 0.8 }}
+						>
+							<Icons.chevron className="h-[1em] w-[1em] rotate-90" />
+						</button>
 					</>
 				)}
+			</div>
 
-				{weather && (
-					<p className="mt-4 inline-flex items-center gap-2.5 rounded-full bg-white/20 px-4 py-1.5 shadow-sm outline outline-1 -outline-offset-1 outline-white/30 backdrop-blur-[6px]">
-						<WeatherGlyph
-							icon={weather.icon}
-							className="h-5 w-5 text-amber-200"
-						/>
-						<span className="text-sm font-bold leading-5 text-white">
-							{fa ? toFa(weather.temperature) : weather.temperature}°
+			<div
+				className="grid flex-1 grid-cols-7 text-center"
+				style={{ gridTemplateRows: `${rowH * 0.8}px repeat(${weeks}, 1fr)` }}
+			>
+				{JALALI_WEEKDAYS.map((name, index) => (
+					<span
+						key={name}
+						className={`flex items-center justify-center text-[0.85em] font-medium ${
+							index === 6 ? "text-rose-200/70" : "text-white/45"
+						}`}
+					>
+						{name}
+					</span>
+				))}
+				{cells.map((day, index) => {
+					const key = `${day.year}-${day.month}-${day.day}`;
+					if (!day.inMonth) return <span key={key} />;
+					const isToday = isCurrent && day.day === today.day;
+					return (
+						<span key={key} className="flex items-center justify-center">
+							<span
+								className={`flex items-center justify-center rounded-full ${
+									isToday
+										? "font-bold text-slate-900"
+										: index % 7 === 6
+											? "text-rose-200/90"
+											: "text-white/85"
+								}`}
+								style={{
+									width: dot,
+									height: dot,
+									...(isToday ? { backgroundColor: accent } : {}),
+								}}
+							>
+								{num(day.day)}
+							</span>
 						</span>
-						<span className="text-xs font-medium leading-4 text-white/85">
-							{weather.label}
+					);
+				})}
+			</div>
+		</div>
+	);
+}
+
+/* The Jalali calendar. One design that fills whatever box it is given:
+
+   - Too small for a month, it is today as a tear-off tile — the month over
+     a large day number, and beside it the weekday, month and year, and the
+     Gregorian date when there is height for it.
+   - Otherwise it is the month grid, stretched over the box.
+   - In a box wide enough for both, a panel for today sits beside the grid —
+     weekday, day, month and season, the Gregorian date and how far into the
+     year it is.
+
+   The month shown can be browsed on the lock screen; that view is not stored
+   and returns to today the next time the screen is drawn. */
+function CalendarWidget({ widget, settings, data, interactive }) {
+	const [ref, box] = useBox();
+	const { color, showGregorian } = widget.props;
+	const now = asDate(data.now);
+	const { fa, num, jalali, weekday, monthName, season } = dateFacts(
+		now,
+		settings,
+	);
+	const accent = CLOCK_COLORS[color]?.css ?? "#fcd34d";
+	// Months away from today's; 0 is the current month.
+	const [offset, setOffset] = useState(0);
+
+	const pad = clampN(Math.min(box.w, box.h) * 0.07, 8, 24);
+	const iw = Math.max(0, box.w - pad * 2);
+	const ih = Math.max(0, box.h - pad * 2);
+	const tile = ih < 170 || iw < 200;
+	const panel = !tile && iw >= ih * 1.45 && iw >= 400;
+
+	const gregorian = showGregorian
+		? now.toLocaleDateString(
+				fa ? "fa-IR-u-ca-gregory" : "fa-IR-u-ca-gregory-nu-latn",
+				{ day: "numeric", month: "long", year: "numeric" },
+			)
+		: "";
+
+	let body = null;
+	if (jalali && box.w > 0 && tile) {
+		const D = Math.min(ih * 0.72, iw * 0.3);
+		const m = clampN(D * 0.24, 10, 20);
+		body = (
+			<span className="flex items-center" style={{ gap: pad }}>
+				<span className="flex shrink-0 flex-col items-center leading-none">
+					<span
+						className="font-semibold text-white/75"
+						style={{ fontSize: m * 0.85 }}
+					>
+						{monthName}
+					</span>
+					<span
+						className={`font-black ${SHADOW}`}
+						style={{ color: accent, fontSize: D, marginTop: D * 0.06 }}
+					>
+						{num(jalali.day)}
+					</span>
+				</span>
+				<span
+					className="flex min-w-0 flex-col border-s border-white/25"
+					style={{ fontSize: m, gap: m * 0.2, paddingInlineStart: pad }}
+				>
+					<span className="truncate text-[1.15em] font-bold text-white">
+						{weekday}
+					</span>
+					<span className="truncate text-white/80">
+						{monthName} {num(jalali.year)}
+					</span>
+					{gregorian && ih >= m * 4.2 && (
+						<span className="truncate text-[0.85em] text-white/60">
+							{gregorian}
 						</span>
-						<span className="h-1 w-1 rounded-full bg-white/50" />
-						<span className="text-xs leading-4 text-white/70">
-							{weather.city}
+					)}
+				</span>
+			</span>
+		);
+	} else if (jalali && box.w > 0) {
+		const total = jalali.year * 12 + (jalali.month - 1) + offset;
+		const view = { year: Math.floor(total / 12), month: (total % 12) + 1 };
+		const onStep = (step) =>
+			setOffset((current) => (step === 0 ? 0 : current + step));
+		const gap = panel ? pad * 1.2 : 0;
+		const panelW = panel ? iw * 0.36 : 0;
+		const grid = (
+			<MonthGrid
+				view={view}
+				today={jalali}
+				accent={accent}
+				num={num}
+				interactive={interactive}
+				onStep={onStep}
+				width={iw - panelW - gap}
+				height={ih}
+			/>
+		);
+		if (!panel) body = grid;
+		else {
+			const yearLength = isLeapJalaliYear(jalali.year) ? 366 : 365;
+			const dayOfYear =
+				jalaliToJdn(jalali.year, jalali.month, jalali.day) -
+				jalaliToJdn(jalali.year, 1, 1) +
+				1;
+			const D = Math.min(panelW * 0.45, ih * 0.36);
+			const m = clampN(D * 0.2, 10, 20);
+			body = (
+				<span className="flex items-stretch" style={{ gap, height: ih }}>
+					<span
+						className="flex shrink-0 flex-col items-center justify-center border-e border-white/15 text-center"
+						style={{
+							width: panelW,
+							gap: m * 0.4,
+							paddingInlineEnd: gap,
+							fontSize: m,
+						}}
+					>
+						<span className="text-[1.2em] font-bold text-white">{weekday}</span>
+						<span
+							className={`font-black leading-none ${SHADOW}`}
+							style={{ color: accent, fontSize: D }}
+						>
+							{num(jalali.day)}
 						</span>
-					</p>
-				)}
+						<span className="flex flex-wrap items-center justify-center gap-[0.4em]">
+							<span className="font-medium text-white/90">
+								{monthName} {num(jalali.year)}
+							</span>
+							<span className="rounded-md bg-white/25 px-[0.45em] py-[0.1em] text-[0.75em] text-white/80 outline outline-1 -outline-offset-1 outline-white/20">
+								{season}
+							</span>
+						</span>
+						{gregorian && (
+							<span className="text-[0.8em] text-white/65">{gregorian}</span>
+						)}
+						{ih >= D * 3 && (
+							<span className="mt-[0.4em] w-full max-w-[10em] space-y-[0.3em]">
+								<span className="block h-1 overflow-hidden rounded-full bg-white/20">
+									<span
+										className="block h-full rounded-full"
+										style={{
+											width: `${(dayOfYear / yearLength) * 100}%`,
+											backgroundColor: accent,
+										}}
+									/>
+								</span>
+								<span className="block text-[0.7em] text-white/65">
+									روز {num(dayOfYear)} از {num(yearLength)}
+								</span>
+							</span>
+						)}
+					</span>
+					{grid}
+				</span>
+			);
+		}
+	}
+
+	return (
+		<div ref={ref} className="h-full w-full">
+			<Glass
+				settings={settings}
+				className="flex h-full w-full select-none items-center justify-center overflow-hidden"
+				style={{
+					borderRadius: clampN(Math.min(box.w, box.h) * 0.12, 14, 28),
+					padding: pad,
+				}}
+			>
+				{body}
 			</Glass>
+		</div>
+	);
+}
+
+/* The engine's own icon, small and bare — no tile around it, since it sits
+   inside the bar. Falls back to the engine's first letter, as `Favicon` does. */
+function EngineIcon({ engine, size }) {
+	const [failed, setFailed] = useState(false);
+	const spec = SEARCH_ENGINES[engine] ?? SEARCH_ENGINES.google;
+	if (failed)
+		return (
+			<span
+				className="inline-flex shrink-0 items-center justify-center rounded-md bg-white/25 font-bold text-white"
+				style={{ width: size, height: size, fontSize: Math.round(size * 0.6) }}
+			>
+				{spec.label.charAt(0).toUpperCase()}
+			</span>
+		);
+	return (
+		<img
+			src={`https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(hostLabel(spec.home))}`}
+			alt=""
+			width={size}
+			height={size}
+			className="shrink-0 rounded-sm object-contain"
+			onError={() => setFailed(true)}
+		/>
+	);
+}
+
+/* A search bar on glass. Enter sends the query to the selected engine in this
+   same tab — not a new one, as asked of the widget. With more than one engine
+   enabled, the icon at the start of the bar opens a menu to switch between
+   them; the switch lasts until the lock screen is next drawn, and the engine
+   set in settings is what it starts on.
+
+   `interactive` is false in the settings preview, where the bar is drawn as a
+   plain box so a press drags the widget instead of focusing a field. */
+function SearchWidget({ widget, settings, interactive }) {
+	const { engines, engine: preferred } = widget.props;
+	const [rootRef, box] = useBox();
+	// Sized from the bar's own height, so a taller box is a larger bar.
+	const font = clampN(box.h * 0.36, 11, 24);
+	const iconPx = Math.round(font * 1.25);
+	const [query, setQuery] = useState("");
+	const [engine, setEngine] = useState(preferred);
+	const [menu, setMenu] = useState(false);
+	const inputRef = useRef(null);
+	const switchable = engines.length > 1;
+
+	// A change made in settings wins over a switch made on the bar.
+	useEffect(() => setEngine(preferred), [preferred]);
+
+	// The menu closes on a press anywhere outside the bar, or on Escape.
+	useEffect(() => {
+		if (!menu) return undefined;
+		const onDown = (event) => {
+			if (!rootRef.current?.contains(event.target)) setMenu(false);
+		};
+		const onKey = (event) => {
+			if (event.key === "Escape") setMenu(false);
+		};
+		document.addEventListener("pointerdown", onDown);
+		document.addEventListener("keydown", onKey);
+		return () => {
+			document.removeEventListener("pointerdown", onDown);
+			document.removeEventListener("keydown", onKey);
+		};
+	}, [menu, rootRef]);
+
+	const submit = (event) => {
+		event.preventDefault();
+		const url = searchUrl(engine, query);
+		if (url) window.location.assign(url);
+	};
+
+	const pick = (key) => {
+		setEngine(key);
+		setMenu(false);
+		inputRef.current?.focus();
+	};
+
+	const label = SEARCH_ENGINES[engine]?.label ?? "";
+	const barClass = "flex w-full items-center rounded-full";
+	// The bar is its whole cell, so it is exactly the box it is placed in.
+	const barStyle = {
+		height: "100%",
+		fontSize: font,
+		gap: font * 0.6,
+		paddingInline: clampN(box.h * 0.35, 8, 24),
+	};
+
+	if (!interactive)
+		return (
+			<div ref={rootRef} className="flex h-full w-full items-center">
+				<Glass settings={settings} className={barClass} style={barStyle}>
+					<EngineIcon engine={engine} size={iconPx} />
+					<span className="min-w-0 flex-1 truncate text-white/60">
+						جست‌وجو در {label}
+					</span>
+					<Icons.search className="h-[1.15em] w-[1.15em] shrink-0 text-white/70" />
+				</Glass>
+			</div>
+		);
+
+	return (
+		<div ref={rootRef} className="relative flex h-full w-full items-center">
+			<Glass
+				settings={settings}
+				className={`${barClass} focus-within:border-white/60`}
+				style={barStyle}
+			>
+				<form onSubmit={submit} className="contents">
+					{switchable ? (
+						<button
+							type="button"
+							onClick={() => setMenu((open) => !open)}
+							aria-haspopup="true"
+							aria-expanded={menu}
+							title={`موتور جست‌وجو: ${label}`}
+							className="flex shrink-0 items-center gap-1 rounded-full p-1 transition hover:bg-white/15"
+						>
+							<EngineIcon engine={engine} size={iconPx} />
+							<Icons.chevron className="h-3 w-3 text-white/70" />
+						</button>
+					) : (
+						<EngineIcon engine={engine} size={iconPx} />
+					)}
+					<input
+						ref={inputRef}
+						type="search"
+						value={query}
+						onChange={(event) => setQuery(event.target.value)}
+						placeholder={`جست‌وجو در ${label}`}
+						aria-label={`جست‌وجو در ${label}`}
+						dir="auto"
+						autoComplete="off"
+						spellCheck={false}
+						className="min-w-0 flex-1 bg-transparent text-white placeholder:text-white/60 outline-none [&::-webkit-search-cancel-button]:hidden"
+					/>
+					<button
+						type="submit"
+						title="جست‌وجو"
+						aria-label="جست‌وجو"
+						className="shrink-0 rounded-full p-1 text-white/75 transition hover:bg-white/15 hover:text-white"
+					>
+						<Icons.search className="h-[1.15em] w-[1.15em]" />
+					</button>
+				</form>
+			</Glass>
+
+			{menu && (
+				<ul
+					aria-label="موتور جست‌وجو"
+					className="absolute top-full right-0 z-30 mt-2 min-w-44 overflow-hidden rounded-2xl border border-white/20 bg-slate-900/80 p-1 shadow-2xl backdrop-blur-xl"
+				>
+					{engines.map((key) => (
+						<li key={key}>
+							<button
+								type="button"
+								aria-pressed={key === engine}
+								onClick={() => pick(key)}
+								className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-white transition hover:bg-white/15 ${
+									key === engine ? "bg-white/10 font-semibold" : ""
+								}`}
+							>
+								<EngineIcon engine={key} size={18} />
+								<span className="flex-1 text-start">
+									{SEARCH_ENGINES[key].label}
+								</span>
+								{key === engine && (
+									<Icons.check className="h-3.5 w-3.5 text-emerald-300" />
+								)}
+							</button>
+						</li>
+					))}
+				</ul>
+			)}
 		</div>
 	);
 }
 
 const RENDERERS = {
 	clock: ClockWidget,
+	calendar: CalendarWidget,
 	links: LinksWidget,
+	search: SearchWidget,
 };
 
 /* One widget's body, with no grid placement of its own.

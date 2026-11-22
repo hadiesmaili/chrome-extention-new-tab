@@ -7,7 +7,11 @@ import {
 	useState,
 } from "react";
 import { DEFAULT_APP_FONT, isAppFont } from "./lib/fonts";
-import { migrateClockWidget, normalizeWidgets } from "./lib/lockwidgets";
+import {
+	migrateClockWidget,
+	migrateGridColumns,
+	normalizeWidgets,
+} from "./lib/lockwidgets";
 import { emptyBoard, migrateLegacyNote, normalizeBoard } from "./lib/noteboard";
 import { DEFAULT_ENDPOINT, DEFAULT_SYSTEM_PROMPT } from "./lib/ollama";
 import { loadState, saveState } from "./lib/storage";
@@ -184,7 +188,10 @@ const normalizeLockScreenSettings = (value, defaults) => {
 	const { lat, lon } = settings.weatherCoords ?? {};
 	settings.weatherCoords =
 		Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
-	settings.widgets = normalizeWidgets(settings.widgets);
+	// The grid went from 8 columns to 16; an older layout is rescaled first.
+	const rescaled = migrateGridColumns(settings);
+	settings.gridCols = rescaled.gridCols;
+	settings.widgets = normalizeWidgets(rescaled.widgets);
 	// The clock became a widget; an install from before that has none in its
 	// list and is given one here, once.
 	return migrateClockWidget(settings);

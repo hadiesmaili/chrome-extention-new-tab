@@ -94,9 +94,9 @@ import {
 	MAX_LINKS,
 	nearestFreeSlot,
 	placeWidget,
-	resizeWidget,
+	resizeFromCorner,
+	SEARCH_ENGINES,
 	safeUrl,
-	sizeOf,
 	WIDGET_TYPES,
 } from "../lib/lockwidgets";
 import { CURRENCIES } from "../lib/schedules";
@@ -2219,9 +2219,15 @@ const PREVIEW_CLOCK = {
 	type: "clock",
 	x: 0,
 	y: 0,
-	w: 4,
-	h: 4,
-	props: { color: "white", showSeconds: false, showDate: true },
+	w: 8,
+	h: 6,
+	props: {
+		color: "white",
+		showTime: true,
+		showSeconds: false,
+		showDate: true,
+		showWeather: true,
+	},
 };
 const PREVIEW_CLOCK_DATA = { now: new Date(2026, 2, 21, 12, 30) };
 
@@ -2517,12 +2523,19 @@ function LockScreenSettings({ settings, setSettings }) {
 						className="relative z-10 flex h-full w-full items-center justify-center"
 						style={{ transform: "scale(0.26)" }}
 					>
-						<WidgetBody
-							widget={PREVIEW_CLOCK}
-							settings={settings}
-							interactive={false}
-							data={PREVIEW_CLOCK_DATA}
-						/>
+						{/* The large clock fills its box, so it is given a box the size
+						    of the card on a typical screen. */}
+						<div
+							className="shrink-0"
+							style={{ width: "32rem", height: "19rem" }}
+						>
+							<WidgetBody
+								widget={PREVIEW_CLOCK}
+								settings={settings}
+								interactive={false}
+								data={PREVIEW_CLOCK_DATA}
+							/>
+						</div>
 					</div>
 					<Button
 						variant="primary"
@@ -2848,6 +2861,14 @@ const GRID_CELLS = Array.from(
 	}),
 );
 
+/* The four resize handles, by physical corner. */
+const RESIZE_CORNERS = [
+	{ key: "tr", className: "-top-1.5 -right-1.5 cursor-nesw-resize" },
+	{ key: "tl", className: "-top-1.5 -left-1.5 cursor-nwse-resize" },
+	{ key: "br", className: "-bottom-1.5 -right-1.5 cursor-nwse-resize" },
+	{ key: "bl", className: "-bottom-1.5 -left-1.5 cursor-nesw-resize" },
+];
+
 /* How much smaller the preview is than the lock screen it models.
  *
  * The preview takes the window's own shape and one scale factor, so everything
@@ -2903,10 +2924,26 @@ function WidgetsSection({ s, setSettings }) {
 	// pointer is over, so the ghost follows whole cells rather than pixels.
 	const [drag, setDrag] = useState(null);
 	const [editing, setEditing] = useState(null);
+	// `{ id, corner, box }` while a corner handle is dragged; `box` is the live
+	// size and position, drawn in place of the stored one until release.
+	const [resize, setResize] = useState(null);
 
 	/* `now` is taken once per render rather than ticked: this is a layout
 	   preview, not a running clock. */
-	const widgetData = { now: Date.now() };
+	/* The weather is a sample rather than a lookup, so the layouts that show
+	   it can be judged here without a request on every settings render. */
+	const widgetData = {
+		now: Date.now(),
+		weather:
+			settings.showWeather === false
+				? null
+				: {
+						icon: "cloudSun",
+						temperature: 22,
+						label: "کمی ابری",
+						city: settings.weatherCity || "تهران",
+					},
+	};
 	const widgetSettings = { ...settings, faDigits: s.faDigits };
 	// The widget whose panel is open. Read from the live list rather than held
 	// in state, so an edit shows up in the panel it was made in.
@@ -2935,10 +2972,63 @@ function WidgetsSection({ s, setSettings }) {
 			),
 		);
 
-	const changeSize = (widget, sizeKey) => {
-		const next = resizeWidget(widget, sizeKey, widgets);
-		if (next === widget) return toast("این اندازه در شبکه جا نمی‌شود", "error");
-		patchWidget(widget.id, next);
+	/* The physical cell under the pointer — `col` counted from the left, as
+	   `resizeFromCorner` expects — clamped onto the grid. */
+	const physicalCell = (event) => {
+		const rect = gridRef.current?.getBoundingClientRect();
+		if (!rect) return null;
+		const padInline = LOCK_GRID_PAD.inline * scale;
+		const colWidth = (rect.width - padInline * 2) / GRID_COLS;
+		const rowHeight =
+			(rect.height - (LOCK_GRID_PAD.top + LOCK_GRID_PAD.bottom) * scale) /
+			GRID_ROWS;
+		const col = Math.floor((event.clientX - rect.left - padInline) / colWidth);
+		const row = Math.floor(
+			(event.clientY - rect.top - LOCK_GRID_PAD.top * scale) / rowHeight,
+		);
+		return {
+			col: Math.min(GRID_COLS - 1, Math.max(0, col)),
+			row: Math.min(GRID_ROWS - 1, Math.max(0, row)),
+		};
+	};
+
+	/* Resizing by a corner handle. The widget is redrawn at the live box while
+	   the corner moves, so its content can be seen re-laying itself; the box is
+	   written only on release, and only if it does not overlap a neighbour. The
+	   handle's events stop here, so the press never also starts a move. */
+	const startResize = (event, widget, corner) => {
+		if (event.button !== 0) return;
+		event.stopPropagation();
+		event.currentTarget.setPointerCapture?.(event.pointerId);
+		setResize({ id: widget.id, corner, box: widget });
+	};
+
+	const moveResize = (event) => {
+		if (!resize) return;
+		event.stopPropagation();
+		const widget = widgets.find((item) => item.id === resize.id);
+		const cell = physicalCell(event);
+		if (!widget || !cell) return;
+		const box = resizeFromCorner(widget, resize.corner, cell);
+		const prev = resize.box;
+		if (
+			box.x !== prev.x ||
+			box.y !== prev.y ||
+			box.w !== prev.w ||
+			box.h !== prev.h
+		)
+			setResize({ ...resize, box });
+	};
+
+	const endResize = (event) => {
+		if (!resize) return;
+		event.stopPropagation();
+		const { id, box } = resize;
+		setResize(null);
+		const peers = widgets.filter((item) => item.id !== id);
+		if (!fits(box, peers))
+			return toast("این اندازه روی ویجت دیگری می‌افتد", "error");
+		patchWidget(id, { x: box.x, y: box.y, w: box.w, h: box.h });
 	};
 
 	/* The cell under the pointer. The grid is read from the DOM rather than
@@ -3016,6 +3106,12 @@ function WidgetsSection({ s, setSettings }) {
 		drag?.moved === true
 			? (widgets.find((item) => item.id === drag.id) ?? null)
 			: null;
+	const resizeTaken = resize
+		? !fits(
+				resize.box,
+				widgets.filter((item) => item.id !== resize.id),
+			)
+		: false;
 	const ghostTaken = dragging
 		? !fits(
 				{ ...dragging, x: drag.x, y: drag.y },
@@ -3029,10 +3125,11 @@ function WidgetsSection({ s, setSettings }) {
 				ویجت‌های صفحهٔ قفل
 			</h3>
 			<p className="text-[11px] text-fgMuted leading-relaxed">
-				روی هر ویجت در پیش‌نمایش کلیک کنید تا اندازه و تنظیماتش باز شود، یا آن را
-				بکشید تا روی شبکهٔ {toFa(GRID_COLS)}×{toFa(GRID_ROWS)} خانه‌ای جابه‌جا شود.
-				خودِ صفحهٔ قفل فقط نمایشی است و تنها لینک‌ها و دکمهٔ قفل‌گشایی در آن
-				کلیک‌شدنی‌اند.
+				روی هر ویجت در پیش‌نمایش کلیک کنید تا انتخاب شود و تنظیماتش باز شود؛
+				گوشه‌های ویجت انتخاب‌شده را بکشید تا خانه‌به‌خانه روی شبکهٔ {toFa(GRID_COLS)}
+				×{toFa(GRID_ROWS)} بزرگ یا کوچک شود، و خودِ ویجت را بکشید تا جابه‌جا شود.
+				خودِ صفحهٔ قفل فقط نمایشی است و تنها لینک‌ها، نوار جست‌وجو و دکمهٔ قفل‌گشایی
+				در آن کلیک‌شدنی‌اند.
 			</p>
 
 			{/* The preview: the lock screen itself, drawn small. The box takes the
@@ -3087,7 +3184,7 @@ function WidgetsSection({ s, setSettings }) {
 				>
 					{/* The empty cells, drawn only while a drag is in flight so the
 					    preview is not a permanent chequerboard. */}
-					{dragging &&
+					{(dragging || resize) &&
 						GRID_CELLS.map((cell) => (
 							<span
 								key={cell.key}
@@ -3108,51 +3205,85 @@ function WidgetsSection({ s, setSettings }) {
 							aria-hidden="true"
 						/>
 					)}
-					{widgets.map((widget) => (
-						<button
-							key={widget.id}
-							type="button"
-							onPointerDown={(event) => startDrag(event, widget)}
-							onPointerMove={moveDrag}
-							onPointerUp={endDrag}
-							onPointerCancel={() => setDrag(null)}
-							// A press whose release never arrives — the capture is taken
-							// away, the window loses focus — would otherwise leave the grid
-							// lines and the drop ghost on screen for good.
-							onLostPointerCapture={() => setDrag(null)}
-							title={`${widgetLabel(widget.type)} — کلیک برای تنظیمات، کشیدن برای جابه‌جایی`}
-							className={`relative min-w-0 cursor-grab rounded-xl text-start transition ${
-								dragging?.id === widget.id
-									? "opacity-40"
-									: "hover:ring-2 hover:ring-primary/60"
-							} ${editing === widget.id ? "ring-2 ring-primary ring-offset-2 ring-offset-slate-950" : ""}`}
-							style={{ ...cellStyle(widget), touchAction: "none" }}
-						>
-							{/* The widget at its real size, scaled down whole. That is what
-							    keeps the preview a model of the lock screen: the body is laid
-							    out against a cell the size of the real one, so nothing inside
-							    it is re-tuned for the preview. The box is `1/scale` of the
-							    cell and shrinks back onto it exactly; the origin is the top
-							    inline-start corner, which is the right one on this RTL page. */}
-							{scale > 0 && (
-								<div
-									className="absolute top-0 right-0 origin-top-right"
-									style={{
-										width: `${100 / scale}%`,
-										height: `${100 / scale}%`,
-										transform: `scale(${scale})`,
-									}}
-								>
-									<WidgetBody
-										widget={widget}
-										settings={widgetSettings}
-										interactive={false}
-										data={widgetData}
-									/>
-								</div>
-							)}
-						</button>
-					))}
+					{widgets.map((widget) => {
+						// Mid-resize, the widget is drawn at the box being dragged out.
+						const resizing = resize?.id === widget.id;
+						const live = resizing ? resize.box : widget;
+						const selected = editing === widget.id && !dragging;
+						return (
+							<button
+								key={widget.id}
+								type="button"
+								onPointerDown={(event) => startDrag(event, widget)}
+								onPointerMove={moveDrag}
+								onPointerUp={endDrag}
+								onPointerCancel={() => setDrag(null)}
+								// A press whose release never arrives — the capture is taken
+								// away, the window loses focus — would otherwise leave the grid
+								// lines and the drop ghost on screen for good.
+								onLostPointerCapture={() => setDrag(null)}
+								title={`${widgetLabel(widget.type)} — کلیک برای انتخاب، کشیدن برای جابه‌جایی`}
+								className={`relative min-w-0 cursor-grab rounded-xl text-start transition ${
+									dragging?.id === widget.id
+										? "opacity-40"
+										: "hover:ring-2 hover:ring-primary/60"
+								} ${
+									selected
+										? `ring-2 ring-offset-2 ring-offset-slate-950 ${
+												resizing && resizeTaken
+													? "ring-rose-400"
+													: "ring-primary"
+											}`
+										: ""
+								} ${resizing ? "z-20" : ""}`}
+								style={{ ...cellStyle(live), touchAction: "none" }}
+							>
+								{/* The widget at its real size, scaled down whole. That is what
+								    keeps the preview a model of the lock screen: the body is laid
+								    out against a cell the size of the real one, so nothing inside
+								    it is re-tuned for the preview. The box is `1/scale` of the
+								    cell and shrinks back onto it exactly; the origin is the top
+								    inline-start corner, which is the right one on this RTL page. */}
+								{scale > 0 && (
+									<div
+										className="pointer-events-none absolute top-0 right-0 origin-top-right"
+										style={{
+											width: `${100 / scale}%`,
+											height: `${100 / scale}%`,
+											transform: `scale(${scale})`,
+										}}
+									>
+										<WidgetBody
+											widget={live}
+											settings={widgetSettings}
+											interactive={false}
+											data={widgetData}
+										/>
+									</div>
+								)}
+
+								{/* The selected widget's four corner handles. Dragging one
+								    resizes the widget a whole cell at a time, with the
+								    opposite corner held where it is. */}
+								{selected &&
+									RESIZE_CORNERS.map((corner) => (
+										<span
+											key={corner.key}
+											onPointerDown={(event) =>
+												startResize(event, widget, corner.key)
+											}
+											onPointerMove={moveResize}
+											onPointerUp={endResize}
+											onPointerCancel={() => setResize(null)}
+											onLostPointerCapture={() => setResize(null)}
+											className={`absolute z-30 h-3.5 w-3.5 rounded-full border-2 border-white bg-primary shadow-md transition hover:scale-125 ${corner.className}`}
+											style={{ touchAction: "none" }}
+											aria-hidden="true"
+										/>
+									))}
+							</button>
+						);
+					})}
 				</WidgetGrid>
 			</div>
 
@@ -3165,14 +3296,13 @@ function WidgetsSection({ s, setSettings }) {
 					widget={selected}
 					onClose={() => setEditing(null)}
 					onRemove={() => removeWidget(selected.id)}
-					onSize={(key) => changeSize(selected, key)}
 					onChange={(props) => patchWidget(selected.id, { props })}
 				/>
 			) : (
 				<p className="rounded-xl border border-dashed border-borderDark bg-elevated/40 px-4 py-3 text-center text-[11px] text-fgSubtle">
 					{widgets.length === 0
 						? "هنوز ویجتی اضافه نشده است. از دکمه‌های زیر یکی اضافه کنید."
-						: "برای تغییر اندازه و تنظیمات، روی یک ویجت در پیش‌نمایش بالا کلیک کنید."}
+						: "روی یک ویجت در پیش‌نمایش بالا کلیک کنید تا تنظیماتش باز شود و گوشه‌هایش برای تغییر اندازه ظاهر شوند."}
 				</p>
 			)}
 
@@ -3199,79 +3329,9 @@ function WidgetsSection({ s, setSettings }) {
 	);
 }
 
-/* The size picker. The matrix is as wide as the grid and three rows deep, and
-   every cell in it is a real size — the resizable types offer the whole
-   rectangle set, so nothing here is dimmed. The sweep is `hover`, held while
-   the pointer is inside. */
-const SIZE_MATRIX_COLS = GRID_COLS;
-const SIZE_MATRIX_ROWS = 3;
-
-function SizeMatrix({ sizes, widget, onSize }) {
-	const [hover, setHover] = useState(null);
-	const active = sizeOf(widget.w, widget.h);
-	// The rectangle the sweep is drawn for: the pointer while hovering, the
-	// current size otherwise, so the chosen shape stays filled in.
-	const shown = hover ?? { w: widget.w, h: widget.h };
-
-	return (
-		<div className="space-y-1.5">
-			<fieldset
-				aria-label="اندازهٔ ویجت"
-				/* `min-w-0` undoes the `min-inline-size: min-content` a fieldset
-				   carries by default, which would otherwise stretch the matrix. */
-				className="inline-grid min-w-0 gap-0.5 rounded-lg border border-borderDark bg-canvas p-1"
-				style={{
-					gridTemplateColumns: `repeat(${SIZE_MATRIX_COLS}, minmax(0, 1fr))`,
-				}}
-				onMouseLeave={() => setHover(null)}
-			>
-				{Array.from({ length: SIZE_MATRIX_COLS * SIZE_MATRIX_ROWS }, (_, i) => {
-					const w = (i % SIZE_MATRIX_COLS) + 1;
-					const h = Math.floor(i / SIZE_MATRIX_COLS) + 1;
-					const key = sizeOf(w, h);
-					const offered = sizes.includes(key);
-					// A cell is lit when it falls inside the swept rectangle, which
-					// always starts at the first cell — the same reading as a
-					// spreadsheet selection.
-					const lit = w <= shown.w && h <= shown.h;
-					const chosen = key === active;
-					return (
-						<button
-							key={key}
-							type="button"
-							disabled={!offered}
-							onClick={() => onSize(key)}
-							onMouseEnter={() => offered && setHover({ w, h })}
-							onFocus={() => offered && setHover({ w, h })}
-							aria-pressed={chosen}
-							aria-label={`${w} ستون در ${h} ردیف`}
-							title={
-								offered
-									? `${w} ستون در ${h} ردیف`
-									: "این اندازه برای این ویجت نیست"
-							}
-							className={`h-5 w-5 rounded-sm border transition ${
-								offered
-									? lit
-										? "border-primary bg-primary/60"
-										: "border-borderDark bg-elevated/60 hover:border-emerald-500/60"
-									: "cursor-not-allowed border-borderDark/40 bg-elevated/20"
-							}`}
-						/>
-					);
-				})}
-			</fieldset>
-			{/* The live reading of the sweep, so the rectangle has a number too. */}
-			<p className="text-[10px] font-medium text-fgMuted" dir="ltr">
-				{shown.w} × {shown.h}
-			</p>
-		</div>
-	);
-}
-
-/* One widget's settings, opened by clicking it in the preview: what it is, how
-   big it is, its own options, and the one button that removes it. */
-function WidgetPanel({ widget, onClose, onRemove, onSize, onChange }) {
+/* One widget's settings, opened by clicking it in the preview: what it is,
+   its own options, and the one button that removes it. */
+function WidgetPanel({ widget, onClose, onRemove, onChange }) {
 	const spec = WIDGET_TYPES[widget.type];
 	return (
 		<div className="rounded-xl border border-emerald-500/40 bg-elevated/60 p-4 space-y-3">
@@ -3293,25 +3353,9 @@ function WidgetPanel({ widget, onClose, onRemove, onSize, onChange }) {
 				</Button>
 			</div>
 
-			{/* Size and options share one row: the matrix is narrow and fixed, so
-			    the space beside it is where the type's own editor goes rather
-			    than empty panel. A type with one shape — the clock, which is a
-			    fixed card — gets no matrix, and its editor takes the whole row. */}
-			<div
-				className={`grid gap-3 lg:items-start ${
-					spec.sizes.length > 1 ? "lg:grid-cols-[auto,minmax(0,1fr)]" : ""
-				}`}
-			>
-				{spec.sizes.length > 1 && (
-					/* Hovering sweeps the rectangle from the first cell to the pointer,
-					   so the shape is chosen by drawing it rather than by reading a
-					   list of digits. */
-					<Field label="اندازه">
-						<SizeMatrix sizes={spec.sizes} widget={widget} onSize={onSize} />
-					</Field>
-				)}
-				<WidgetEditor widget={widget} onChange={onChange} />
-			</div>
+			{/* The size is set by dragging a corner of the widget in the preview,
+			    so the panel holds only the type's own options. */}
+			<WidgetEditor widget={widget} onChange={onChange} />
 		</div>
 	);
 }
@@ -3319,32 +3363,61 @@ function WidgetPanel({ widget, onClose, onRemove, onSize, onChange }) {
 /* What the clock card may show, as one group: the label is what the chip says,
    the hint is its tooltip. `key` is the prop each chip writes. */
 const CLOCK_PARTS = [
+	{ key: "showTime", label: "ساعت", hint: "عددهای ساعت" },
 	{ key: "showSeconds", label: "ثانیه", hint: "مثل ۱۲:۳۰:۴۵ به جای ۱۲:۳۰" },
 	{
 		key: "showDate",
-		label: "تاریخ و فصل",
-		hint: "روز هفته، تاریخ خورشیدی و برچسب فصل",
+		label: "تاریخ",
+		hint: "روز هفته و تاریخ خورشیدی — در اندازهٔ کوچک کوتاه‌تر",
 	},
 	{ key: "showWeather", label: "آب‌وهوا", hint: "دما و وضعیت شهر انتخابی" },
 ];
 
-/* The options of one widget, beside the size matrix. Only the two types the
-   registry offers are handled: the links strip has an editor of its own, and
-   everything else here is the clock's. The clock shows no heading, so it is
-   not offered one. */
+/* The parts that make up what the clock shows. Seconds are a detail of the
+   time rather than a part, so they do not count toward keeping one on. */
+const CLOCK_MAIN_PARTS = ["showTime", "showDate", "showWeather"];
+
+/* What the calendar may show beyond the Jalali date itself. */
+const CALENDAR_PARTS = [
+	{
+		key: "showGregorian",
+		label: "تاریخ میلادی",
+		hint: "در اندازهٔ کوچک و بزرگ، زیر تاریخ خورشیدی",
+	},
+];
+
+/* Why a part chip cannot be pressed right now, or null when it can. */
+function partLock(type, props, key) {
+	if (type !== "clock") return null;
+	if (key === "showSeconds" && !props.showTime) return "اول ساعت را روشن کنید";
+	const on = CLOCK_MAIN_PARTS.filter((item) => props[item]);
+	if (props[key] && on.length === 1 && on[0] === key)
+		return "دست‌کم یکی از ساعت، تاریخ یا آب‌وهوا باید روشن بماند";
+	return null;
+}
+
+/* The options of one widget, beside the size picker. The links strip and the
+   search bar have editors of their own; the clock and the calendar share this
+   one — an accent colour and a row of part chips. Neither shows a heading, so
+   neither is offered one. */
 function WidgetEditor({ widget, onChange }) {
 	const { props, type } = widget;
 	const patch = (next) => onChange({ ...props, ...next });
 
 	if (type === "links")
 		return <LinksWidgetEditor widget={widget} onChange={onChange} />;
+	if (type === "search")
+		return <SearchWidgetEditor widget={widget} onChange={onChange} />;
+
+	const calendar = type === "calendar";
+	const parts = calendar ? CALENDAR_PARTS : CLOCK_PARTS;
 
 	return (
 		<div className="space-y-3">
 			{/* Swatches alone, with the colour name in the tooltip: the colour is
 			    the thing being chosen, and six named chips cost a whole row of
 			    width to say what the circle already says. */}
-			<Field label="رنگ عدد ساعت">
+			<Field label={calendar ? "رنگ روز جاری" : "رنگ عدد ساعت"}>
 				<div className="flex flex-wrap gap-1.5">
 					{Object.entries(CLOCK_COLORS).map(([key, tone]) => {
 						const on = props.color === key;
@@ -3378,16 +3451,18 @@ function WidgetEditor({ widget, onChange }) {
 			    these three read as one group — what the clock shows. */}
 			<Field label="چه چیزی نمایش داده شود">
 				<div className="flex flex-wrap gap-1.5">
-					{CLOCK_PARTS.map((part) => {
+					{parts.map((part) => {
 						const on = props[part.key] === true;
+						const lock = partLock(type, props, part.key);
 						return (
 							<button
 								key={part.key}
 								type="button"
 								onClick={() => patch({ [part.key]: !on })}
+								disabled={lock !== null}
 								aria-pressed={on}
-								title={part.hint}
-								className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
+								title={lock ?? part.hint}
+								className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
 									on
 										? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
 										: "border-borderDark bg-canvas text-fgMuted hover:border-emerald-500/50 hover:text-fg"
@@ -3411,11 +3486,105 @@ function WidgetEditor({ widget, onChange }) {
 			</Field>
 
 			{/* The one caveat that is not obvious from the chip itself. */}
-			{props.showWeather && (
+			{!calendar && props.showWeather && (
 				<p className="text-[10px] text-fgSubtle leading-relaxed">
 					اگر آب‌وهوا در بخش «پس‌زمینه و شیشه» خاموش باشد، اینجا هم چیزی نمی‌آید.
 				</p>
 			)}
+		</div>
+	);
+}
+
+/* The search bar's engines: a chip per engine turns it on or off, and the
+   star on an enabled one makes it the engine the bar starts on. One engine
+   always stays on, since a bar with none could not search. */
+function SearchWidgetEditor({ widget, onChange }) {
+	const { props } = widget;
+	const { engines, engine } = props;
+
+	const toggle = (key) => {
+		if (engines.includes(key)) {
+			if (engines.length === 1) return;
+			const next = engines.filter((item) => item !== key);
+			onChange({
+				...props,
+				engines: next,
+				engine: engine === key ? next[0] : engine,
+			});
+		} else {
+			onChange({ ...props, engines: [...engines, key] });
+		}
+	};
+
+	return (
+		<div className="space-y-3">
+			<Field label="موتورهای جست‌وجو">
+				<div className="flex flex-wrap gap-1.5">
+					{Object.entries(SEARCH_ENGINES).map(([key, spec]) => {
+						const on = engines.includes(key);
+						return (
+							<button
+								key={key}
+								type="button"
+								onClick={() => toggle(key)}
+								aria-pressed={on}
+								title={
+									on && engines.length === 1
+										? "دست‌کم یک موتور باید روشن بماند"
+										: spec.label
+								}
+								className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
+									on
+										? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
+										: "border-borderDark bg-canvas text-fgMuted hover:border-emerald-500/50 hover:text-fg"
+								}`}
+							>
+								<span
+									className={`flex h-3.5 w-3.5 items-center justify-center rounded-[4px] border ${
+										on
+											? "border-primary bg-primary text-onPrimary"
+											: "border-borderDark bg-elevated"
+									}`}
+									aria-hidden="true"
+								>
+									{on && <Icons.check className="h-2.5 w-2.5" />}
+								</span>
+								{spec.label}
+							</button>
+						);
+					})}
+				</div>
+			</Field>
+
+			{engines.length > 1 && (
+				<Field label="موتور پیش‌فرض">
+					<div className="flex flex-wrap gap-1.5">
+						{engines.map((key) => {
+							const on = key === engine;
+							return (
+								<button
+									key={key}
+									type="button"
+									onClick={() => onChange({ ...props, engine: key })}
+									aria-pressed={on}
+									className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
+										on
+											? "border-primary bg-primary/15 text-fg"
+											: "border-borderDark bg-canvas text-fgMuted hover:border-emerald-500/50 hover:text-fg"
+									}`}
+								>
+									{SEARCH_ENGINES[key].label}
+								</button>
+							);
+						})}
+					</div>
+				</Field>
+			)}
+
+			<p className="text-[10px] text-fgSubtle leading-relaxed">
+				نتیجه در همین تب باز می‌شود. با بیش از یک موتور، روی آیکون ابتدای نوار در
+				صفحهٔ قفل بزنید تا بین آن‌ها جابه‌جا شوید.
+			</p>
 		</div>
 	);
 }

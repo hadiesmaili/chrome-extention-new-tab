@@ -17,7 +17,11 @@
 
 import { nanoId } from "./tools";
 
-export const GRID_COLS = 8;
+/* 16 columns: fine enough that a widget's box can be sized close to its
+   content, so the box the settings preview draws is the widget itself. The
+   grid was 8 columns wide before; `migrateGridColumns` rescales an old
+   layout. Rows were left as they were. */
+export const GRID_COLS = 16;
 export const GRID_ROWS = 12;
 
 /* The lock screen's own grid metrics, in CSS pixels — the gap between cells and
@@ -30,33 +34,10 @@ export const GRID_ROWS = 12;
 export const LOCK_GRID_GAP = 8;
 export const LOCK_GRID_PAD = { top: 72, bottom: 32, inline: 32 };
 
-/** How deep the resizable rectangles go; the clock's fixed box is taller. */
-const MAX_SIZE_ROWS = 3;
-
-/** Every rectangle up to the grid's width and `MAX_SIZE_ROWS` deep, in reading
-    order, so a size picker can lay them out as a matrix with no gaps. */
-export const LINK_SIZES = Array.from(
-	{ length: MAX_SIZE_ROWS * GRID_COLS },
-	(_, index) =>
-		`${(index % GRID_COLS) + 1}x${Math.floor(index / GRID_COLS) + 1}`,
-);
-
-/** Every size a widget may take, as `[cols, rows]`, keyed by its label. */
-const SIZES = {
-	...Object.fromEntries(
-		LINK_SIZES.map((key) => [key, key.split("x").map(Number)]),
-	),
-	// The clock's own box, which is fixed and deeper than the matrix.
-	"4x4": [4, 4],
-};
-
-export const sizeOf = (w, h) => `${w}x${h}`;
-export const sizeDims = (key) => SIZES[key] ?? null;
-
 /* Where the clock widget goes when it is created, and where the migration
    puts it for an install that predates it: the middle of the grid, which is
    where the clock card used to be painted. */
-const CLOCK_BOX = { x: 2, y: 4, w: 4, h: 4 };
+const CLOCK_BOX = { x: 4, y: 3, w: 8, h: 6 };
 
 /** How many link tiles the strip shows. The tenth slot is the «افزودن لینک»
     tile, which is why this is nine rather than ten: the widget is a shortcut
@@ -76,23 +57,85 @@ export const CLOCK_COLORS = {
 export const isClockColor = (key) =>
 	Object.hasOwn(CLOCK_COLORS, String(key ?? ""));
 
+/* The engines the search widget can send a query to. `url` takes the query
+   appended, already encoded; `home` is only used for the engine's favicon. */
+export const SEARCH_ENGINES = {
+	google: {
+		label: "Google",
+		url: "https://www.google.com/search?q=",
+		home: "https://www.google.com",
+	},
+	bing: {
+		label: "Bing",
+		url: "https://www.bing.com/search?q=",
+		home: "https://www.bing.com",
+	},
+	duckduckgo: {
+		label: "DuckDuckGo",
+		url: "https://duckduckgo.com/?q=",
+		home: "https://duckduckgo.com",
+	},
+	brave: {
+		label: "Brave",
+		url: "https://search.brave.com/search?q=",
+		home: "https://search.brave.com",
+	},
+	yandex: {
+		label: "Yandex",
+		url: "https://yandex.com/search/?text=",
+		home: "https://yandex.com",
+	},
+	youtube: {
+		label: "YouTube",
+		url: "https://www.youtube.com/results?search_query=",
+		home: "https://www.youtube.com",
+	},
+	github: {
+		label: "GitHub",
+		url: "https://github.com/search?q=",
+		home: "https://github.com",
+	},
+	wikipedia: {
+		label: "ویکی‌پدیا",
+		url: "https://fa.wikipedia.org/w/index.php?search=",
+		home: "https://fa.wikipedia.org",
+	},
+	perplexity: {
+		label: "Perplexity",
+		url: "https://www.perplexity.ai/search?q=",
+		home: "https://www.perplexity.ai",
+	},
+};
+
+export const isSearchEngine = (key) =>
+	Object.hasOwn(SEARCH_ENGINES, String(key ?? ""));
+
+/** The address a query goes to on `engine`; "" for an empty query. */
+export function searchUrl(engine, query) {
+	const spec = SEARCH_ENGINES[engine] ?? SEARCH_ENGINES.google;
+	const text = String(query ?? "").trim();
+	return text ? `${spec.url}${encodeURIComponent(text)}` : "";
+}
+
 /** The widget's own heading. Shared by every type that shows one. */
 const normalizeTitle = (props, fallback) =>
 	typeof props?.title === "string" && props.title.trim()
 		? props.title.trim().slice(0, 40)
 		: fallback;
 
-/* The type registry. `sizes` is an allowlist — a widget can only ever be one
-   of the shapes its type declares, so there is no free resize and no size the
-   widget's own markup was never laid out for.
+/* The type registry. `min` and `max` bound a widget's box as `[cols, rows]`;
+   within them the size is free, set by dragging a corner in the settings
+   preview, and each renderer measures its box and lays its content out to
+   fill it.
 
-   Only `clock` and `links` are offered. The list-style widgets that mirrored
+   Only `clock`, `calendar`, `links` and `search` are offered. The list-style widgets that mirrored
    tasks, instalments, notes and the pomodoro were taken out again, to be
    rethought later; a stored widget of one of those types is dropped by
    `normalizeWidgets`, since nothing here can render it any more.
 
-   The clock is read-only, and `links` offers no control beyond navigating
-   away: the lock screen must not become a way around the lock. */
+   The clock is read-only, the calendar only browses months, and `links` and
+   `search` offer no control beyond
+   navigating away: the lock screen must not become a way around the lock. */
 export const WIDGET_TYPES = {
 	/* The clock. It was a fixed card painted in the middle of the screen until
 	   it became a widget like any other, so it can be moved, resized, recoloured
@@ -101,41 +144,76 @@ export const WIDGET_TYPES = {
 	clock: {
 		label: "ساعت",
 		hint: "ساعت، تاریخ خورشیدی و آب‌وهوا — جای آن قابل جابه‌جایی است",
-		/* One shape only. The clock is the card it always was, with the type and
-		   the spacing it was designed at; scaling that card to an arbitrary cell
-		   count is what made it look broken, so the box is fixed and only its
-		   position is the user's to choose. The 4×4 box is the anchor the card is
-		   centred on — the card keeps its own size and may reach past the box. */
-		sizes: ["4x4"],
+		/* Any box from 2×2 up: the widget measures the box it is given and
+		   lays its content out to fill it. */
+		min: [2, 2],
+		max: [GRID_COLS, GRID_ROWS],
 		create: () => ({
 			...CLOCK_BOX,
 			props: {
 				title: "ساعت",
 				color: "white",
+				showTime: true,
 				showSeconds: false,
 				showDate: true,
 				showWeather: true,
 			},
 		}),
-		normalizeProps: (props, defaults) => ({
-			title: normalizeTitle(props, defaults.title),
-			color: isClockColor(props?.color) ? props.color : defaults.color,
+		normalizeProps: (props, defaults) => {
 			// The clock is read at a glance, so every part of it is on unless the
 			// user turned it off — seconds are the exception, being the one part
 			// that is motion rather than information.
-			showSeconds: props?.showSeconds === true,
-			showDate: props?.showDate !== false,
-			showWeather: props?.showWeather !== false,
+			const parts = {
+				showTime: props?.showTime !== false,
+				showDate: props?.showDate !== false,
+				showWeather: props?.showWeather !== false,
+			};
+			// A card with every part off would be an empty pane of glass.
+			if (!parts.showTime && !parts.showDate && !parts.showWeather)
+				parts.showTime = true;
+			return {
+				title: normalizeTitle(props, defaults.title),
+				color: isClockColor(props?.color) ? props.color : defaults.color,
+				...parts,
+				showSeconds: props?.showSeconds === true,
+			};
+		},
+	},
+
+	/* A Jalali calendar: today's date as a tile, the month grid, or the month
+	   grid beside a panel for today. Browsing to another month is the only
+	   control it has, and it changes nothing stored. */
+	calendar: {
+		label: "تقویم خورشیدی",
+		hint: "امروز و ماه جاری به تقویم خورشیدی",
+		// Below 3×2 there is no room for even today's date.
+		min: [3, 2],
+		max: [GRID_COLS, GRID_ROWS],
+		create: () => ({
+			w: 4,
+			h: 5,
+			x: 0,
+			y: 3,
+			props: {
+				title: "تقویم",
+				color: "amber",
+				showGregorian: true,
+			},
+		}),
+		normalizeProps: (props, defaults) => ({
+			title: normalizeTitle(props, defaults.title),
+			color: isClockColor(props?.color) ? props.color : defaults.color,
+			showGregorian: props?.showGregorian !== false,
 		}),
 	},
 
 	links: {
 		label: "لینک‌های مورد علاقه",
 		hint: "چند سایت کنار هم، با یک کلیک در همین تب باز می‌شوند",
-		/* Every rectangle up to the full grid width and three rows deep: the
-		   strip reflows to whatever box it is given, so there is no shape here
-		   to withhold, and the size picker can offer the whole matrix. */
-		sizes: LINK_SIZES,
+		/* Up to three rows deep: the strip reflows to whatever box it is given,
+		   and past three rows it stops being a strip. */
+		min: [1, 1],
+		max: [GRID_COLS, 3],
 		// Bottom row, full width: the place the horizontal strip was designed for.
 		create: () => ({
 			w: GRID_COLS,
@@ -155,6 +233,41 @@ export const WIDGET_TYPES = {
 						.slice(0, 24)
 				: [],
 		}),
+	},
+
+	/* A search bar. A query opens the engine's results in this same tab, like
+	   a link tile does — it navigates away and offers nothing else, so the lock
+	   stays a lock. `engines` is the set the bar can switch between and
+	   `engine` is the one it starts on. */
+	search: {
+		label: "جست‌وجو",
+		hint: "جست‌وجو در گوگل یا موتور دلخواه",
+		// A bar: one or two rows deep, and wide enough to type into.
+		min: [3, 1],
+		max: [GRID_COLS, 2],
+		// Medium, centred, in the row above the clock's default box.
+		create: () => ({
+			w: 8,
+			h: 1,
+			x: 4,
+			y: 1,
+			props: {
+				title: "جست‌وجو",
+				engines: ["google"],
+				engine: "google",
+			},
+		}),
+		normalizeProps: (props, defaults) => {
+			const engines = Array.isArray(props?.engines)
+				? [...new Set(props.engines.filter(isSearchEngine))]
+				: [];
+			const list = engines.length ? engines : defaults.engines;
+			return {
+				title: normalizeTitle(props, defaults.title),
+				engines: list,
+				engine: list.includes(props?.engine) ? props.engine : list[0],
+			};
+		},
 	},
 };
 
@@ -222,13 +335,10 @@ function normalizeWidget(widget, seen) {
 		clampInt(widget.w, 1, GRID_COLS, fallback.w),
 		clampInt(widget.h, 1, GRID_ROWS, fallback.h),
 	];
-	/* A size the type no longer offers — a links widget stored at `8x4` before
-	   the set was capped at three rows, say — falls back to the shape the type
-	   creates itself, which is a sensible widget rather than the first entry of
-	   an allowlist that happens to be a single cell. */
-	if (!spec.sizes.includes(sizeOf(w, h))) {
-		[w, h] = [fallback.w, fallback.h];
-	}
+	// Kept within what the type allows, rather than reset: a box a little
+	// out of bounds is still the size the user meant.
+	w = Math.min(spec.max[0], Math.max(spec.min[0], w));
+	h = Math.min(spec.max[1], Math.max(spec.min[1], h));
 
 	const id = typeof widget.id === "string" && widget.id ? widget.id : nanoId();
 	return {
@@ -258,6 +368,28 @@ export function normalizeWidgets(value) {
 		out.push(next);
 	}
 	return out;
+}
+
+/* Rescales a layout saved on the old 8-column grid to the current one.
+   `gridCols` records which grid a layout was saved on; a layout without it
+   predates the change. Columns only — the rows did not change. Runs before
+   `normalizeWidgets`, which would otherwise clamp the old numbers as if they
+   were already on the new grid. */
+export function migrateGridColumns(settings) {
+	if (settings.gridCols === GRID_COLS) return settings;
+	const factor = GRID_COLS / (Number(settings.gridCols) || 8);
+	const widgets = Array.isArray(settings.widgets)
+		? settings.widgets.map((widget) =>
+				widget && typeof widget === "object"
+					? {
+							...widget,
+							x: Math.round(Number(widget.x) * factor),
+							w: Math.round(Number(widget.w) * factor),
+						}
+					: widget,
+			)
+		: settings.widgets;
+	return { ...settings, widgets, gridCols: GRID_COLS };
 }
 
 /* The clock used to be painted in the middle of the screen, outside the grid
@@ -318,21 +450,48 @@ export function placeWidget(widget, others) {
 	return slot ? { ...widget, ...slot } : null;
 }
 
-/** Changes a widget's size, keeping it on the grid and off its neighbours. */
-export function resizeWidget(widget, sizeKey, others) {
-	const dims = sizeDims(sizeKey);
-	if (!dims || !WIDGET_TYPES[widget.type]?.sizes.includes(sizeKey))
-		return widget;
-	const [w, h] = dims;
-	const box = {
+/* Resizes a widget by dragging one of its corners to a cell.
+
+   `corner` is physical — "tl", "tr", "bl" or "br" — and `cell` is the cell
+   under the pointer, with `col` counted from the physical left. The page is
+   RTL, so the stored `x` counts from the right; the maths is done on physical
+   edges and converted back at the end. The corner opposite the one dragged
+   stays put, and the box is held within the type's bounds and the grid.
+   Whether the result overlaps a neighbour is left to the caller, which shows
+   it while the drag is in flight. */
+export function resizeFromCorner(widget, corner, cell) {
+	const spec = WIDGET_TYPES[widget.type];
+	if (!spec) return widget;
+	const [minW, minH] = spec.min;
+	const [maxW, maxH] = spec.max;
+	let left = GRID_COLS - widget.x - widget.w;
+	let right = GRID_COLS - 1 - widget.x;
+	let top = widget.y;
+	let bottom = widget.y + widget.h - 1;
+	const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+	if (corner.includes("l"))
+		left = clamp(cell.col, Math.max(0, right - maxW + 1), right - minW + 1);
+	else
+		right = clamp(
+			cell.col,
+			left + minW - 1,
+			Math.min(GRID_COLS - 1, left + maxW - 1),
+		);
+	if (corner.includes("t"))
+		top = clamp(cell.row, Math.max(0, bottom - maxH + 1), bottom - minH + 1);
+	else
+		bottom = clamp(
+			cell.row,
+			top + minH - 1,
+			Math.min(GRID_ROWS - 1, top + maxH - 1),
+		);
+
+	return {
 		...widget,
-		w,
-		h,
-		// Growing at the right edge would otherwise push the widget off the grid.
-		x: Math.min(widget.x, GRID_COLS - w),
-		y: Math.min(widget.y, GRID_ROWS - h),
+		x: GRID_COLS - 1 - right,
+		y: top,
+		w: right - left + 1,
+		h: bottom - top + 1,
 	};
-	const peers = others.filter((other) => other.id !== widget.id);
-	const slot = nearestFreeSlot(box, peers);
-	return slot ? { ...box, ...slot } : widget;
 }

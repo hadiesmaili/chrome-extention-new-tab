@@ -265,6 +265,12 @@ export const Icons = {
 			<path d="M14.5 5.5l4 4" />
 		</I>
 	),
+	search: (p) => (
+		<I strokeWidth={2} {...p}>
+			<circle cx="11" cy="11" r="7" />
+			<path d="M20 20l-3.5-3.5" />
+		</I>
+	),
 	chevron: (p) => (
 		<I strokeWidth={2.2} {...p}>
 			<path d="M6 9l6 6 6-6" />
