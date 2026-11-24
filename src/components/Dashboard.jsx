@@ -6,6 +6,7 @@ import {
 	probePort,
 	requestPermission,
 } from "../lib/browser";
+import { cardsOn, normalizeDashboard } from "../lib/dashboard";
 import {
 	clockParts,
 	greetingFa,
@@ -14,8 +15,15 @@ import {
 	toFa,
 	weekdayFa,
 } from "../lib/datetime";
+import {
+	isNoteEmpty,
+	noteColor,
+	notePreview,
+	noteTitle,
+} from "../lib/noteboard";
 import { sessionQuote } from "../lib/quotes";
 import { dueLabelFa, formatAmount } from "../lib/schedules";
+import { dueBucket, sortTasks, dueLabelFa as taskDueLabel } from "../lib/tasks";
 import { nanoId } from "../lib/tools";
 import { fetchWeather } from "../lib/weather";
 import { useSchedules } from "../schedules";
@@ -32,6 +40,7 @@ import {
 	Modal,
 	Select,
 	useToast,
+	writeStickyState,
 } from "./ui";
 import WeatherGlyph from "./WeatherGlyph";
 
@@ -438,6 +447,181 @@ function DueCard({ onGoSchedules }) {
 	);
 }
 
+/* ----------------------------------------------------------------- tasks -- */
+
+const TASKS_SHOWN = 5;
+
+/**
+ * The open tasks most worth seeing: the same priority-then-due order the
+ * «تمرکز» tab defaults to. Read-only like the other side cards — ticking a task
+ * off belongs on the tab that shows its subtasks and notes.
+ */
+function TasksCard({ onGoTasks }) {
+	const { state } = useStore();
+	const { tasks, priorities, stats } = useTasks();
+	const fa = state.settings.faDigits;
+	const rows = useMemo(
+		() =>
+			sortTasks(
+				tasks.filter((task) => task.status !== "done"),
+				"priority",
+				priorities,
+			).slice(0, TASKS_SHOWN),
+		[tasks, priorities],
+	);
+	const priorityById = useMemo(
+		() => new Map(priorities.map((p) => [p.id, p])),
+		[priorities],
+	);
+	const now = Date.now();
+
+	return (
+		<Card className="w-full h-full p-4 flex flex-col gap-3">
+			<CardHead
+				icon={<Icons.check className="w-4 h-4" />}
+				title="تسک‌ها"
+				subtitle={
+					stats.open ? `${num(stats.open, fa)} کار باز` : "کار بازی نیست"
+				}
+			/>
+
+			{rows.length > 0 ? (
+				<div className="space-y-1.5">
+					{rows.map((task) => {
+						const late = dueBucket(task, now) === "overdue";
+						const priority = priorityById.get(task.priorityId);
+						return (
+							<div
+								key={task.id}
+								className={`rounded-xl border px-2.5 py-2 ${
+									late
+										? "bg-rose-500/5 border-rose-500/30"
+										: "bg-canvas border-borderDark"
+								}`}
+							>
+								<span className="flex items-center gap-2">
+									<span
+										className={`w-1.5 h-1.5 rounded-full shrink-0 ${accent(priority?.color ?? "cyan").dot}`}
+									/>
+									<span className="block text-xs text-fg truncate">
+										{task.title}
+									</span>
+								</span>
+								{(task.dueAt || priority) && (
+									<span className="flex items-center justify-between gap-2 mt-0.5 ps-3.5">
+										<span
+											className={`text-[10px] truncate ${late ? "text-dangerSoft" : "text-fgMuted"}`}
+										>
+											{taskDueLabel(task, now, fa)}
+										</span>
+										{priority && (
+											<span className="text-[10px] text-fgSubtle shrink-0">
+												{priority.name}
+											</span>
+										)}
+									</span>
+								)}
+							</div>
+						);
+					})}
+				</div>
+			) : (
+				<p className="text-xs text-fgMuted text-center py-3">
+					همه کارها انجام شده‌اند.
+				</p>
+			)}
+
+			<div className="mt-auto pt-3 border-t border-borderDark/50">
+				<Button variant="subtle" className="w-full py-2" onClick={onGoTasks}>
+					<span className="truncate">مدیریت تسک‌ها</span>
+					<Icons.arrow className="w-3.5 h-3.5 shrink-0" />
+				</Button>
+			</div>
+		</Card>
+	);
+}
+
+/* ----------------------------------------------------------------- notes -- */
+
+const NOTES_SHOWN = 4;
+
+/** Pinned notes first, then the most recently edited — read-only previews. */
+function NotesCard({ onGoNotes }) {
+	const { state } = useStore();
+	const fa = state.settings.faDigits;
+	const board = state.noteBoard;
+	const live = useMemo(
+		() => board.notes.filter((note) => !note.archived && !isNoteEmpty(note)),
+		[board.notes],
+	);
+	const rows = useMemo(
+		() =>
+			[...live]
+				.sort(
+					(a, b) =>
+						Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt,
+				)
+				.slice(0, NOTES_SHOWN),
+		[live],
+	);
+
+	return (
+		<Card className="w-full h-full p-4 flex flex-col gap-3">
+			<CardHead
+				icon={<Icons.note className="w-4 h-4" />}
+				title="یادداشت‌ها"
+				subtitle={
+					live.length ? `${num(live.length, fa)} یادداشت` : "یادداشتی نیست"
+				}
+			/>
+
+			{rows.length > 0 ? (
+				<div className="space-y-1.5">
+					{rows.map((note) => {
+						const color = noteColor(note.color);
+						const preview = notePreview(note);
+						return (
+							<div
+								key={note.id}
+								className="rounded-xl border px-2.5 py-2"
+								style={{ background: color.bg, borderColor: color.border }}
+							>
+								<span className="flex items-center gap-1.5">
+									{note.pinned && (
+										<Icons.pin className="w-3 h-3 shrink-0 text-brand" />
+									)}
+									<span className="block text-xs text-fg truncate" dir="auto">
+										{noteTitle(note) || "بدون عنوان"}
+									</span>
+								</span>
+								{preview && (
+									<span
+										className="block text-[10px] text-fgMuted mt-0.5 line-clamp-2 whitespace-pre-line"
+										dir="auto"
+									>
+										{preview}
+									</span>
+								)}
+							</div>
+						);
+					})}
+				</div>
+			) : (
+				<p className="text-xs text-fgMuted text-center py-3">
+					هنوز یادداشتی نوشته نشده.
+				</p>
+			)}
+
+			<div className="mt-auto pt-3 border-t border-borderDark/50">
+				<Button variant="subtle" className="w-full py-2" onClick={onGoNotes}>
+					<span className="truncate">همه یادداشت‌ها</span>
+					<Icons.arrow className="w-3.5 h-3.5 shrink-0" />
+				</Button>
+			</div>
+		</Card>
+	);
+}
+
 /* ----------------------------------------------------------------- ports -- */
 
 const emptyPort = () => ({
@@ -703,36 +887,122 @@ function PortModal({ port, onClose, onSave }) {
 
 /* ------------------------------------------------------------------ tab -- */
 
+/*
+ * The hero's placement on the ten-column grid for each combination of filled
+ * side columns. Spelled out in full because Tailwind only ships classes it can
+ * find written in the source. In RTL `col-start-1` is the right edge, which is
+ * the `start` column.
+ */
+const HERO_SPAN = {
+	both: "lg:col-span-6 lg:col-start-3",
+	start: "lg:col-span-8 lg:col-start-3",
+	end: "lg:col-span-8 lg:col-start-1",
+	none: "lg:col-span-10 lg:col-start-1",
+};
+
+const SIDE_SPAN = {
+	start: "lg:col-span-2 lg:col-start-1",
+	end: "lg:col-span-2 lg:col-start-9",
+};
+
 export default function Dashboard({ onNavigate }) {
+	const { state } = useStore();
+	const layout = normalizeDashboard(state.settings.dashboard);
+	const start = cardsOn(layout, "start");
+	const end = cardsOn(layout, "end");
+	const heroSpan =
+		HERO_SPAN[
+			start.length && end.length
+				? "both"
+				: start.length
+					? "start"
+					: end.length
+						? "end"
+						: "none"
+		];
+
+	const renderCard = (id) => {
+		switch (id) {
+			case "today":
+				return <TodayCard onGoFocus={() => onNavigate("focus")} />;
+			case "due":
+				return <DueCard onGoSchedules={() => onNavigate("schedules")} />;
+			case "tasks":
+				return <TasksCard onGoTasks={() => onNavigate("focus")} />;
+			case "notes":
+				return <NotesCard onGoNotes={() => onNavigate("notes")} />;
+			default:
+				return null;
+		}
+	};
+
+	/* The dashboard is display-only; arranging it is done in «تنظیمات».
+	   `writeStickyState` picks the «داشبورد» section before the tab mounts. */
+	const openDashboardSettings = () => {
+		writeStickyState("settings:section", "dashboard");
+		onNavigate("settings");
+	};
+
 	/*
-	 * One row of three on a wide screen, on a ten-column grid: the hero takes
-	 * six columns (60%) and the two summaries two each (20%), so the focus sits
-	 * in the middle while the side cards still frame it. The row is sized by its
-	 * tallest card rather than by the viewport, and sits vertically centred in
-	 * the space the shell gives it.
+	 * One row on a wide screen, on a ten-column grid: the hero takes six columns
+	 * (60%) and each side column two (20%), so the focus sits in the middle while
+	 * the side cards still frame it. A side with no cards gives its columns to
+	 * the hero. Several cards on one side stack and share that column's height.
+	 * The row is sized by its tallest column rather than by the viewport, and
+	 * sits vertically centred in the space the shell gives it.
 	 *
 	 * Stacked on narrow screens the hero comes first — the clock and greeting are
-	 * what the tab is opened for — and the two summaries follow underneath.
+	 * what the tab is opened for — and the side columns follow underneath.
 	 */
 	return (
 		<div className="lg:min-h-[calc(100vh-8rem)] flex flex-col justify-center">
 			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-10 gap-3 lg:gap-4 fade-in items-stretch">
 				{/*
-				 * The hero sets the row height; the side cards are inset by `lg:py-7`
-				 * so they end up shorter than it on both edges, which is what makes
-				 * the middle read as the focus instead of one card among three.
+				 * The hero sets the row height; the side columns are inset by
+				 * `lg:py-7` so they end up shorter than it on both edges, which is
+				 * what makes the middle read as the focus instead of one card among
+				 * three.
 				 */}
-				<div className="sm:col-span-2 lg:col-span-6 lg:col-start-3 lg:row-start-1 flex order-first lg:order-none lg:min-h-[min(34rem,72vh)]">
+				<div
+					className={`sm:col-span-2 ${heroSpan} lg:row-start-1 flex order-first lg:order-none lg:min-h-[min(34rem,72vh)]`}
+				>
 					<HeroCard />
 				</div>
-				<div className="lg:col-span-2 lg:col-start-1 lg:row-start-1 flex lg:py-7">
-					<TodayCard onGoFocus={() => onNavigate("focus")} />
-				</div>
-				<div className="lg:col-span-2 lg:col-start-9 lg:row-start-1 flex lg:py-7">
-					<DueCard onGoSchedules={() => onNavigate("schedules")} />
-				</div>
+				{[
+					["start", start],
+					["end", end],
+				].map(
+					([side, cards]) =>
+						cards.length > 0 && (
+							<div
+								key={side}
+								className={`${SIDE_SPAN[side]} ${
+									// Alone on its row below `lg`, a column takes the full
+									// width rather than half of it.
+									start.length && end.length ? "" : "sm:col-span-2"
+								} lg:row-start-1 flex flex-col gap-3 lg:gap-4 lg:py-7`}
+							>
+								{cards.map((card) => (
+									<div key={card.id} className="flex flex-1">
+										{renderCard(card.id)}
+									</div>
+								))}
+							</div>
+						),
+				)}
 			</div>
 			{/* <PortsCard /> */}
+
+			{/* The counterpart of the header's lock button, in the opposite corner. */}
+			<button
+				type="button"
+				className="fixed bottom-4 left-4 sm:bottom-6 sm:left-8 z-30 w-9 h-9 rounded-full bg-surface border border-borderDark flex items-center justify-center text-fgBody hover:text-fg hover:border-slate-500 transition shadow-sm"
+				title="چیدمان داشبورد"
+				aria-label="چیدمان داشبورد"
+				onClick={openDashboardSettings}
+			>
+				<Icons.pencil className="w-4 h-4" />
+			</button>
 		</div>
 	);
 }

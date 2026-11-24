@@ -29,6 +29,15 @@ import {
 	encryptBackup,
 	FILE_EXT,
 } from "../lib/crypto";
+import {
+	cardInfo,
+	cardsOn,
+	hiddenCards,
+	hideCard,
+	moveCard,
+	normalizeDashboard,
+	showCard,
+} from "../lib/dashboard";
 import { relativeFa, toFa } from "../lib/datetime";
 import {
 	backupToDrive,
@@ -4465,6 +4474,177 @@ function AppearanceSection({ s, setSettings }) {
 	);
 }
 
+/* The two side columns as the user sees them: `start` is the right edge in
+   this RTL layout, `end` the left. */
+const DASHBOARD_COLUMNS = [
+	{ side: "start", label: "ستون راست" },
+	{ side: "end", label: "ستون چپ" },
+];
+
+const DASHBOARD_ICONS = {
+	today: Icons.chart,
+	due: Icons.calendar,
+	tasks: Icons.check,
+	notes: Icons.note,
+};
+
+/** A small square action button on a dashboard card row. */
+function RowAction({ title, onClick, disabled, children, danger }) {
+	return (
+		<button
+			type="button"
+			title={title}
+			aria-label={title}
+			disabled={disabled}
+			onClick={onClick}
+			className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center transition text-fgMuted disabled:opacity-30 disabled:pointer-events-none ${
+				danger
+					? "hover:bg-rose-500/10 hover:text-danger"
+					: "hover:bg-elevated hover:text-fg"
+			}`}
+		>
+			{children}
+		</button>
+	);
+}
+
+/**
+ * Arranges the dashboard's side cards. Laid out like the dashboard itself — a
+ * column on each side of a stand-in for the hero — so where a card lands here
+ * is where it lands there. Cards not on the dashboard wait below.
+ */
+function DashboardSection({ s, setSettings }) {
+	const layout = normalizeDashboard(s.dashboard);
+	const save = (next) => setSettings({ dashboard: next });
+	const hidden = hiddenCards(layout);
+
+	return (
+		<SectionCard dot="bg-teal-400" title="چیدمان داشبورد">
+			<div className="grid grid-cols-1 md:grid-cols-[1fr_minmax(6rem,0.8fr)_1fr] gap-3">
+				{DASHBOARD_COLUMNS.map(({ side, label }, column) => {
+					const cards = cardsOn(layout, side);
+					const other = side === "start" ? "end" : "start";
+					return (
+						<div
+							key={side}
+							// The hero stand-in sits between the two columns.
+							className={`rounded-xl border border-dashed border-borderDark p-2.5 space-y-2 ${
+								column === 0 ? "md:order-1" : "md:order-3"
+							}`}
+						>
+							<div className="text-[11px] text-fgMuted px-1">{label}</div>
+							{cards.map((card, at) => {
+								const info = cardInfo(card.id);
+								const Icon = DASHBOARD_ICONS[card.id];
+								return (
+									<div
+										key={card.id}
+										className="flex items-center gap-2 rounded-xl bg-surface border border-borderDark px-2.5 py-2"
+									>
+										<Icon className="w-4 h-4 shrink-0 text-brand" />
+										<span className="min-w-0 flex-1">
+											<span className="block text-xs font-semibold text-fg truncate">
+												{info.label}
+											</span>
+											<span className="block text-[10px] text-fgMuted truncate">
+												{info.hint}
+											</span>
+										</span>
+										<RowAction
+											title="بالا"
+											disabled={at === 0}
+											onClick={() => save(moveCard(layout, card.id, -1))}
+										>
+											<Icons.chevron className="w-3.5 h-3.5 rotate-180" />
+										</RowAction>
+										<RowAction
+											title="پایین"
+											disabled={at === cards.length - 1}
+											onClick={() => save(moveCard(layout, card.id, 1))}
+										>
+											<Icons.chevron className="w-3.5 h-3.5" />
+										</RowAction>
+										<RowAction
+											title={
+												other === "start"
+													? "انتقال به ستون راست"
+													: "انتقال به ستون چپ"
+											}
+											onClick={() => save(showCard(layout, card.id, other))}
+										>
+											<Icons.swap className="w-3.5 h-3.5" />
+										</RowAction>
+										<RowAction
+											title="پنهان کردن"
+											danger
+											onClick={() => save(hideCard(layout, card.id))}
+										>
+											<Icons.close className="w-3.5 h-3.5" />
+										</RowAction>
+									</div>
+								);
+							})}
+							{cards.length === 0 && (
+								<p className="text-[11px] text-fgSubtle text-center py-4">
+									خالی — جای این ستون به کارت اصلی می‌رسد.
+								</p>
+							)}
+						</div>
+					);
+				})}
+				<div className="hidden md:flex md:order-2 rounded-xl bg-emerald-500/5 border border-emerald-500/25 items-center justify-center text-[11px] text-fgMuted text-center p-3">
+					ساعت، خوش‌آمد و آب‌وهوا
+				</div>
+			</div>
+
+			<div className="space-y-2">
+				<div className="text-xs text-fgMuted">کارت‌های پنهان</div>
+				{hidden.length > 0 ? (
+					<div className="grid gap-2 sm:grid-cols-2">
+						{hidden.map((info) => {
+							const Icon = DASHBOARD_ICONS[info.id];
+							return (
+								<div
+									key={info.id}
+									className="flex items-center gap-2 rounded-xl bg-surface border border-borderDark px-2.5 py-2"
+								>
+									<Icon className="w-4 h-4 shrink-0 text-fgMuted" />
+									<span className="min-w-0 flex-1">
+										<span className="block text-xs font-semibold text-fgBody truncate">
+											{info.label}
+										</span>
+										<span className="block text-[10px] text-fgMuted truncate">
+											{info.hint}
+										</span>
+									</span>
+									<Button
+										className="px-2 py-1 text-[11px]"
+										onClick={() => save(showCard(layout, info.id, "start"))}
+									>
+										<Icons.plus className="w-3 h-3" />
+										راست
+									</Button>
+									<Button
+										className="px-2 py-1 text-[11px]"
+										onClick={() => save(showCard(layout, info.id, "end"))}
+									>
+										<Icons.plus className="w-3 h-3" />
+										چپ
+									</Button>
+								</div>
+							);
+						})}
+					</div>
+				) : (
+					<p className="text-[11px] text-fgSubtle">
+						همهٔ کارت‌ها روی داشبورد هستند.
+					</p>
+				)}
+			</div>
+		</SectionCard>
+	);
+}
+
 function FontSection({ s, setSettings }) {
 	return (
 		<SectionCard dot="bg-sky-400" title="فونت">
@@ -4788,6 +4968,14 @@ const SECTIONS = [
 		hint: "تم رنگی، نام نمایشی و رفتار کارت‌ها",
 		icon: Icons.grid,
 		Panel: AppearanceSection,
+	},
+	{
+		id: "dashboard",
+		label: "داشبورد",
+		hint: "کارت‌های کنار ساعت، جای و ترتیب آن‌ها",
+		// The rail shows icons only, so this cannot repeat `grid` («ظاهر»).
+		icon: Icons.home,
+		Panel: DashboardSection,
 	},
 	{
 		id: "font",

@@ -6,6 +6,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { defaultDashboard, normalizeDashboard } from "./lib/dashboard";
 import { DEFAULT_APP_FONT, isAppFont } from "./lib/fonts";
 import {
 	migrateClockWidget,
@@ -59,6 +60,9 @@ export const defaultState = () => ({
 		currency: "toman",
 		schedulesView: "cards",
 		dueAlertDefault: { days: 3, hour: 10, minute: 0 },
+		// «داشبورد»: which side cards show beside the hero, on which side and in
+		// what order. Shape and repair live in lib/dashboard.js.
+		dashboard: defaultDashboard(),
 		lockScreen: {
 			// Whether a new tab always opens on the lock screen, or reopens
 			// however the last tab was left. On by default, which is what every
@@ -221,6 +225,7 @@ export function mergeState(incoming) {
 				...base.settings.dueAlertDefault,
 				...incoming.settings?.dueAlertDefault,
 			},
+			dashboard: normalizeDashboard(incoming.settings?.dashboard),
 			lockScreen: normalizeLockScreenSettings(
 				incoming.settings?.lockScreen,
 				base.settings.lockScreen,
