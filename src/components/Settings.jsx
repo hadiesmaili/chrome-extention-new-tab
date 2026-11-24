@@ -4550,19 +4550,21 @@ function DashboardSection({ s, setSettings }) {
 												{info.hint}
 											</span>
 										</span>
+										{/* Cards in a column sit side by side on the dashboard,
+										    first on the right, so the arrows point sideways. */}
 										<RowAction
-											title="بالا"
+											title="جابه‌جایی به راست"
 											disabled={at === 0}
 											onClick={() => save(moveCard(layout, card.id, -1))}
 										>
-											<Icons.chevron className="w-3.5 h-3.5 rotate-180" />
+											<Icons.chevron className="w-3.5 h-3.5 -rotate-90" />
 										</RowAction>
 										<RowAction
-											title="پایین"
+											title="جابه‌جایی به چپ"
 											disabled={at === cards.length - 1}
 											onClick={() => save(moveCard(layout, card.id, 1))}
 										>
-											<Icons.chevron className="w-3.5 h-3.5" />
+											<Icons.chevron className="w-3.5 h-3.5 rotate-90" />
 										</RowAction>
 										<RowAction
 											title={

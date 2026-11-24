@@ -887,39 +887,33 @@ function PortModal({ port, onClose, onSave }) {
 
 /* ------------------------------------------------------------------ tab -- */
 
-/*
- * The hero's placement on the ten-column grid for each combination of filled
- * side columns. Spelled out in full because Tailwind only ships classes it can
- * find written in the source. In RTL `col-start-1` is the right edge, which is
- * the `start` column.
- */
-const HERO_SPAN = {
-	both: "lg:col-span-6 lg:col-start-3",
-	start: "lg:col-span-8 lg:col-start-3",
-	end: "lg:col-span-8 lg:col-start-1",
-	none: "lg:col-span-10 lg:col-start-1",
-};
-
-const SIDE_SPAN = {
-	start: "lg:col-span-2 lg:col-start-1",
-	end: "lg:col-span-2 lg:col-start-9",
-};
+/* Grid units on the wide layout: the hero always takes six, each side card
+   two. With one card a side that is the original 20% / 60% / 20% split. */
+const HERO_UNITS = 6;
+const CARD_UNITS = 2;
 
 export default function Dashboard({ onNavigate }) {
 	const { state } = useStore();
 	const layout = normalizeDashboard(state.settings.dashboard);
 	const start = cardsOn(layout, "start");
 	const end = cardsOn(layout, "end");
-	const heroSpan =
-		HERO_SPAN[
-			start.length && end.length
-				? "both"
-				: start.length
-					? "start"
-					: end.length
-						? "end"
-						: "none"
-		];
+
+	/*
+	 * The column count depends on how many cards are shown, so the grid is sized
+	 * through CSS variables read by fixed arbitrary-value classes (Tailwind only
+	 * ships classes written literally in the source). In RTL line 1 is the right
+	 * edge, which is the `start` column.
+	 */
+	const startUnits = start.length * CARD_UNITS;
+	const endUnits = end.length * CARD_UNITS;
+	const gridVars = {
+		"--cols": startUnits + HERO_UNITS + endUnits,
+	};
+	const placement = {
+		start: `1 / span ${startUnits || 1}`,
+		hero: `${startUnits + 1} / span ${HERO_UNITS}`,
+		end: `${startUnits + HERO_UNITS + 1} / span ${endUnits || 1}`,
+	};
 
 	const renderCard = (id) => {
 		switch (id) {
@@ -944,19 +938,22 @@ export default function Dashboard({ onNavigate }) {
 	};
 
 	/*
-	 * One row on a wide screen, on a ten-column grid: the hero takes six columns
-	 * (60%) and each side column two (20%), so the focus sits in the middle while
-	 * the side cards still frame it. A side with no cards gives its columns to
-	 * the hero. Several cards on one side stack and share that column's height.
-	 * The row is sized by its tallest column rather than by the viewport, and
-	 * sits vertically centred in the space the shell gives it.
+	 * One row on a wide screen: the hero takes six grid units and every side
+	 * card two, so with one card a side it is the 20% / 60% / 20% split and the
+	 * focus sits in the middle while the side cards frame it. Several cards on
+	 * one side sit next to each other, not stacked; a side with no cards takes
+	 * no room at all. The row is sized by its tallest card rather than by the
+	 * viewport, and sits vertically centred in the space the shell gives it.
 	 *
 	 * Stacked on narrow screens the hero comes first — the clock and greeting are
 	 * what the tab is opened for — and the side columns follow underneath.
 	 */
 	return (
 		<div className="lg:min-h-[calc(100vh-8rem)] flex flex-col justify-center">
-			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-10 gap-3 lg:gap-4 fade-in items-stretch">
+			<div
+				className="grid grid-cols-1 sm:grid-cols-2 lg:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))] gap-3 lg:gap-4 fade-in items-stretch"
+				style={gridVars}
+			>
 				{/*
 				 * The hero sets the row height; the side columns are inset by
 				 * `lg:py-7` so they end up shorter than it on both edges, which is
@@ -964,7 +961,8 @@ export default function Dashboard({ onNavigate }) {
 				 * three.
 				 */}
 				<div
-					className={`sm:col-span-2 ${heroSpan} lg:row-start-1 flex order-first lg:order-none lg:min-h-[min(34rem,72vh)]`}
+					className="sm:col-span-2 lg:[grid-column:var(--gc)] lg:row-start-1 flex order-first lg:order-none lg:min-h-[min(34rem,72vh)]"
+					style={{ "--gc": placement.hero }}
 				>
 					<HeroCard />
 				</div>
@@ -976,11 +974,12 @@ export default function Dashboard({ onNavigate }) {
 						cards.length > 0 && (
 							<div
 								key={side}
-								className={`${SIDE_SPAN[side]} ${
+								className={`lg:[grid-column:var(--gc)] ${
 									// Alone on its row below `lg`, a column takes the full
 									// width rather than half of it.
 									start.length && end.length ? "" : "sm:col-span-2"
-								} lg:row-start-1 flex flex-col gap-3 lg:gap-4 lg:py-7`}
+								} lg:row-start-1 flex flex-col gap-3 lg:grid lg:[grid-template-columns:repeat(var(--n),minmax(0,1fr))] lg:gap-4 lg:py-7`}
+								style={{ "--gc": placement[side], "--n": cards.length }}
 							>
 								{cards.map((card) => (
 									<div key={card.id} className="flex flex-1">
