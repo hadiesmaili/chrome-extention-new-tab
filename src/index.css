@@ -764,62 +764,38 @@ input[type="range"] {
 	}
 }
 
-/* The hero card's backdrop: three soft colour blobs drifting behind the
-   content. Each layer moves on its own slow loop so the mix never repeats
-   visibly, and the whole thing is decorative — `pointer-events: none` on the
-   element keeps it out of the way of the buttons above it. */
-.aurora {
-	background-image:
-		radial-gradient(
-			40rem 20rem at 20% 25%,
-			rgb(16 185 129 / 0.3),
-			transparent 70%
-		),
-		radial-gradient(
-			32rem 18rem at 80% 20%,
-			rgb(6 182 212 / 0.22),
-			transparent 70%
-		),
-		radial-gradient(
-			34rem 20rem at 60% 85%,
-			rgb(245 158 11 / 0.18),
-			transparent 70%
-		);
-	/* Each layer is larger than the card, which is what gives
-	   `background-position` room to travel. */
-	background-size: 160% 160%;
-	background-repeat: no-repeat;
-	filter: blur(28px);
-	animation: auroraDrift 12s ease-in-out infinite alternate;
+/* One blob of the configurable hero aurora (Dashboard.jsx › HeroAurora).
+   Position, colour and timing come inline from settings; this is the shape
+   and the drift path, which every blob shares at its own pace and phase. */
+.hero-blob {
+	position: absolute;
+	width: 70%;
+	height: 75%;
+	translate: -50% -50%;
+	border-radius: 9999px;
+	animation-name: heroBlobDrift;
+	animation-timing-function: ease-in-out;
+	animation-iteration-count: infinite;
+	will-change: transform;
 }
 
-@keyframes auroraDrift {
+@keyframes heroBlobDrift {
 	0% {
-		background-position:
-			0% 0%,
-			100% 0%,
-			50% 100%;
-		transform: scale(1.05) translate3d(0, 0, 0);
+		transform: translate3d(0, 0, 0) scale(1);
 	}
-	50% {
-		background-position:
-			30% 40%,
-			60% 30%,
-			20% 60%;
-		transform: scale(1.15) translate3d(-2%, 1.5%, 0);
+	33% {
+		transform: translate3d(18%, -14%, 0) scale(1.15);
+	}
+	66% {
+		transform: translate3d(-16%, 12%, 0) scale(0.92);
 	}
 	100% {
-		background-position:
-			60% 20%,
-			20% 60%,
-			80% 30%;
-		transform: scale(1.08) translate3d(2%, -1.5%, 0);
+		transform: translate3d(10%, 18%, 0) scale(1.08);
 	}
 }
 
-/* Respect the system setting: hold the first frame instead of drifting. */
 @media (prefers-reduced-motion: reduce) {
-	.aurora {
+	.hero-blob {
 		animation: none;
 	}
 }

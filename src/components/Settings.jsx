@@ -82,6 +82,18 @@ import {
 	setGistToken,
 } from "../lib/gistsync";
 import {
+	addHeroBlob,
+	defaultHero,
+	HERO_BLOBS,
+	HERO_BLUR,
+	HERO_INTENSITY,
+	HERO_PARTS,
+	HERO_SPEED,
+	normalizeHero,
+	removeHeroBlob,
+	setHeroBlob,
+} from "../lib/hero";
+import {
 	clearLockWallpaper,
 	ensureFolderPermission,
 	listFolderImages,
@@ -4513,7 +4525,16 @@ function RowAction({ title, onClick, disabled, children, danger }) {
  * column on each side of a stand-in for the hero — so where a card lands here
  * is where it lands there. Cards not on the dashboard wait below.
  */
-function DashboardSection({ s, setSettings }) {
+function DashboardSection(props) {
+	return (
+		<>
+			<HeroSection {...props} />
+			<DashboardLayoutSection {...props} />
+		</>
+	);
+}
+
+function DashboardLayoutSection({ s, setSettings }) {
 	const layout = normalizeDashboard(s.dashboard);
 	const save = (next) => setSettings({ dashboard: next });
 	const hidden = hiddenCards(layout);
@@ -4642,6 +4663,128 @@ function DashboardSection({ s, setSettings }) {
 						همهٔ کارت‌ها روی داشبورد هستند.
 					</p>
 				)}
+			</div>
+		</SectionCard>
+	);
+}
+
+/** One labelled range input for the hero backdrop settings. */
+function HeroSlider({ label, value, range, suffix, onChange }) {
+	const percent = ((value - range.min) / (range.max - range.min)) * 100;
+	return (
+		<div className="space-y-1">
+			<div className="flex items-baseline justify-between gap-2">
+				<span className="text-xs font-semibold text-fgBody">{label}</span>
+				<span className="text-[11px] text-fgSubtle tabular-nums">
+					{toFa(value)}
+					{suffix}
+				</span>
+			</div>
+			<div className="a16-slider" style={{ "--a16-fill": `${percent}%` }}>
+				<input
+					type="range"
+					min={range.min}
+					max={range.max}
+					value={value}
+					aria-label={label}
+					onChange={(event) => onChange(Number(event.target.value))}
+				/>
+			</div>
+		</div>
+	);
+}
+
+/**
+ * The hero card in the middle of the dashboard: which of its parts show, and
+ * the aurora behind it — blob count and colours, drift speed, blur, strength.
+ */
+function HeroSection({ s, setSettings }) {
+	const hero = normalizeHero(s.dashboardHero);
+	const save = (next) => setSettings({ dashboardHero: next });
+	const patch = (fields) => save({ ...hero, ...fields });
+
+	return (
+		<SectionCard dot="bg-emerald-400" title="کارت اصلی (وسط)">
+			<div className="grid gap-3 sm:grid-cols-2">
+				{HERO_PARTS.map(({ key, label, hint }) => (
+					<Switch
+						key={key}
+						label={label}
+						hint={hint}
+						checked={hero[key]}
+						onChange={(v) => patch({ [key]: v })}
+					/>
+				))}
+			</div>
+
+			<div className="space-y-3 pt-1">
+				<div className="text-xs text-fgMuted">گرادیانت‌های پس‌زمینه</div>
+				<div className="flex flex-wrap items-center gap-2">
+					{hero.colors.map((color, i) => (
+						<span
+							// biome-ignore lint/suspicious/noArrayIndexKey: blobs are positional
+							key={i}
+							className="flex items-center gap-1 rounded-xl bg-surface border border-borderDark ps-1.5 pe-1 py-1"
+						>
+							<input
+								type="color"
+								value={color}
+								aria-label={`رنگ گرادیانت ${toFa(i + 1)}`}
+								onChange={(e) => save(setHeroBlob(hero, i, e.target.value))}
+								className="w-7 h-7 rounded-lg cursor-pointer bg-transparent border-0 p-0"
+							/>
+							<RowAction
+								title="حذف گرادیانت"
+								danger
+								onClick={() => save(removeHeroBlob(hero, i))}
+							>
+								<Icons.close className="w-3.5 h-3.5" />
+							</RowAction>
+						</span>
+					))}
+					<Button
+						className="px-2 py-1 text-[11px]"
+						disabled={hero.colors.length >= HERO_BLOBS.max}
+						onClick={() => save(addHeroBlob(hero))}
+					>
+						<Icons.plus className="w-3 h-3" />
+						افزودن ({toFa(hero.colors.length)}/{toFa(HERO_BLOBS.max)})
+					</Button>
+				</div>
+
+				<div className="grid gap-4 sm:grid-cols-3">
+					<HeroSlider
+						label="مدت هر دور حرکت"
+						suffix=" ثانیه"
+						value={hero.speed}
+						range={HERO_SPEED}
+						onChange={(v) => patch({ speed: v })}
+					/>
+					<HeroSlider
+						label="نرمی (بلور)"
+						suffix="px"
+						value={hero.blur}
+						range={HERO_BLUR}
+						onChange={(v) => patch({ blur: v })}
+					/>
+					<HeroSlider
+						label="شدت رنگ"
+						suffix="٪"
+						value={hero.intensity}
+						range={HERO_INTENSITY}
+						onChange={(v) => patch({ intensity: v })}
+					/>
+				</div>
+				<p className="text-[11px] text-fgSubtle">عدد کمتر یعنی حرکت سریع‌تر.</p>
+			</div>
+
+			<div>
+				<Button
+					className="px-2.5 py-1 text-[11px]"
+					onClick={() => save(defaultHero())}
+				>
+					بازگشت به پیش‌فرض
+				</Button>
 			</div>
 		</SectionCard>
 	);
@@ -4974,7 +5117,7 @@ const SECTIONS = [
 	{
 		id: "dashboard",
 		label: "داشبورد",
-		hint: "کارت‌های کنار ساعت، جای و ترتیب آن‌ها",
+		hint: "کارت اصلی، گرادیانت‌ها و کارت‌های کناری",
 		// The rail shows icons only, so this cannot repeat `grid` («ظاهر»).
 		icon: Icons.home,
 		Panel: DashboardSection,

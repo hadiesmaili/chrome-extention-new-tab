@@ -15,6 +15,7 @@ import {
 	toFa,
 	weekdayFa,
 } from "../lib/datetime";
+import { blobLayout, normalizeHero } from "../lib/hero";
 import {
 	isNoteEmpty,
 	noteColor,
@@ -109,19 +110,16 @@ function WeatherDay({ day, fa }) {
  * The weather footer at the foot of the hero: the current reading on one line,
  * then yesterday, today and the next three days side by side with today
  * selected. Decoration only — a failed lookup renders nothing rather than
- * putting an error next to the clock, and the settings switch that hides the
- * lock-screen chip hides this too.
+ * putting an error next to the clock. Whether it shows at all is the hero's own
+ * switch («تنظیمات › داشبورد»), independent of the lock-screen chip.
  */
-function HeroWeather() {
+function HeroWeather({ showForecast = true }) {
 	const { state } = useStore();
 	const { faDigits } = state.settings;
-	// The weather settings live under `lockScreen`: the hero strip and the
-	// lock-screen chip are the same reading, so they share one source.
-	const {
-		showWeather = true,
-		weatherCity = "",
-		weatherCoords = null,
-	} = state.settings.lockScreen ?? {};
+	// The city lives under `lockScreen`: the hero strip and the lock-screen
+	// chip are the same reading, so they share one source.
+	const { weatherCity = "", weatherCoords = null } =
+		state.settings.lockScreen ?? {};
 	const [weather, setWeather] = useState(null);
 
 	// Depended on as primitives: `weatherCoords` is a fresh object on each
@@ -132,7 +130,6 @@ function HeroWeather() {
 		// Cleared up front: the chip must never keep showing the previous city's
 		// reading while the new one loads, or if the new lookup fails.
 		setWeather(null);
-		if (!showWeather) return;
 		const controller = new AbortController();
 		fetchWeather({ name: weatherCity, lat, lon }, { signal: controller.signal })
 			.then(setWeather)
@@ -141,11 +138,11 @@ function HeroWeather() {
 					console.error("Unable to load the dashboard weather", error);
 			});
 		return () => controller.abort();
-	}, [showWeather, weatherCity, lat, lon]);
+	}, [weatherCity, lat, lon]);
 
-	if (!showWeather || !weather) return null;
+	if (!weather) return null;
 
-	const days = weather.days ?? [];
+	const days = showForecast ? (weather.days ?? []) : [];
 
 	return (
 		// `mt-auto` is what makes this a footer: the card lays its content out from
@@ -178,6 +175,50 @@ function HeroWeather() {
 	);
 }
 
+/* ---------------------------------------------------------- hero aurora -- */
+
+/**
+ * The hero's backdrop: one soft radial blob per configured colour, each
+ * drifting on its own loop. Count, colours, speed, softness and strength all
+ * come from «تنظیمات › داشبورد»; decorative, so it never takes pointer events.
+ */
+function HeroAurora({ hero }) {
+	const n = hero.colors.length;
+	if (n === 0) return null;
+	const alpha = Math.round((hero.intensity / 100) * 255)
+		.toString(16)
+		.padStart(2, "0");
+	return (
+		<div
+			aria-hidden="true"
+			className="absolute -inset-16 pointer-events-none"
+			style={{ filter: `blur(${hero.blur}px)` }}
+		>
+			{hero.colors.map((color, i) => {
+				const at = blobLayout(i, n, hero.speed);
+				return (
+					<span
+						// biome-ignore lint/suspicious/noArrayIndexKey: blobs are positional
+						key={i}
+						className="hero-blob"
+						style={{
+							left: `${at.left}%`,
+							top: `${at.top}%`,
+							background: `radial-gradient(closest-side, ${color}${alpha}, transparent)`,
+							animationDuration: `${at.duration}s`,
+							animationDelay: `${at.delay}s`,
+							animationDirection: at.reverse
+								? "alternate-reverse"
+								: "alternate",
+							animationPlayState: hero.animate ? "running" : "paused",
+						}}
+					/>
+				);
+			})}
+		</div>
+	);
+}
+
 /* ------------------------------------------------------------- hero card -- */
 
 function HeroCard() {
@@ -186,6 +227,7 @@ function HeroCard() {
 	// One line per page load, not per render: the clock ticks this component
 	// every second, and `sessionQuote` holds the pick for the life of the module.
 	const quote = sessionQuote();
+	const hero = normalizeHero(state.settings.dashboardHero);
 
 	useEffect(() => {
 		const id = setInterval(() => setNow(new Date()), 1000);
@@ -194,29 +236,34 @@ function HeroCard() {
 
 	return (
 		<Card className="w-full h-full p-5 lg:p-8 flex flex-col justify-start gap-6 relative overflow-hidden">
-			<div
-				aria-hidden="true"
-				className="aurora absolute -inset-16 pointer-events-none"
-			/>
+			<HeroAurora hero={hero} />
 			<div className="space-y-3 relative z-10">
-				<div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs font-semibold">
-					<span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-					<span>{persianDate(now)}</span>
-				</div>
+				{hero.showDate && (
+					<div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs font-semibold">
+						<span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+						<span>{persianDate(now)}</span>
+					</div>
+				)}
 
-				<div className="flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-5 pt-1">
-					{/* `text-fg` is the strongest foreground token: white on the dark
+				{(hero.showClock || hero.showGreeting) && (
+					<div className="flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-5 pt-1">
+						{/* `text-fg` is the strongest foreground token: white on the dark
 					    themes, near-black on «obsidian-light» / «sandstone», where a
 					    literal `text-white` clock would vanish into the card. */}
-					<span className="  text-5xl sm:text-6xl lg:text-7xl font-black text-fg tracking-tight tabular-nums leading-none">
-						{toFa(clockParts(now))}
-					</span>
-					<span className="text-fgBody text-base sm:text-xl font-medium">
-						{greetingFa(now)}، {state.settings.displayName || "برنامه‌نویس"}!
-					</span>
-				</div>
+						{hero.showClock && (
+							<span className="  text-5xl sm:text-6xl lg:text-7xl font-black text-fg tracking-tight tabular-nums leading-none">
+								{toFa(clockParts(now))}
+							</span>
+						)}
+						{hero.showGreeting && (
+							<span className="text-fgBody text-base sm:text-xl font-medium">
+								{greetingFa(now)}، {state.settings.displayName || "برنامه‌نویس"}!
+							</span>
+						)}
+					</div>
+				)}
 
-				{quote && (
+				{hero.showQuote && quote && (
 					<div className="max-w-xl space-y-1">
 						{/* `whitespace-pre-line` keeps the `\n` between a couplet's two
 						    halves as a line break; prose entries carry no newline. */}
@@ -230,7 +277,7 @@ function HeroCard() {
 				)}
 			</div>
 
-			<HeroWeather now={now} />
+			{hero.showWeather && <HeroWeather showForecast={hero.showForecast} />}
 		</Card>
 	);
 }

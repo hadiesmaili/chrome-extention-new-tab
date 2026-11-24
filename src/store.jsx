@@ -8,6 +8,7 @@ import {
 } from "react";
 import { defaultDashboard, normalizeDashboard } from "./lib/dashboard";
 import { DEFAULT_APP_FONT, isAppFont } from "./lib/fonts";
+import { defaultHero, normalizeHero } from "./lib/hero";
 import {
 	migrateClockWidget,
 	migrateGridColumns,
@@ -63,6 +64,8 @@ export const defaultState = () => ({
 		// «داشبورد»: which side cards show beside the hero, on which side and in
 		// what order. Shape and repair live in lib/dashboard.js.
 		dashboard: defaultDashboard(),
+		// The hero card's parts and aurora backdrop. Shape in lib/hero.js.
+		dashboardHero: defaultHero(),
 		lockScreen: {
 			// Whether a new tab always opens on the lock screen, or reopens
 			// however the last tab was left. On by default, which is what every
@@ -226,6 +229,7 @@ export function mergeState(incoming) {
 				...incoming.settings?.dueAlertDefault,
 			},
 			dashboard: normalizeDashboard(incoming.settings?.dashboard),
+			dashboardHero: normalizeHero(incoming.settings?.dashboardHero),
 			lockScreen: normalizeLockScreenSettings(
 				incoming.settings?.lockScreen,
 				base.settings.lockScreen,
