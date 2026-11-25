@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { FILE_EXT, isEncryptedBackup } from "../lib/crypto";
 import { isLightSwatch, themeInfo } from "../lib/themes";
 import { WALLPAPER_PRESETS } from "../lib/wallpapers";
 import { CITIES, DEFAULT_CITY, locateCity } from "../lib/weather";
 import { useStore } from "../store";
 import ThemeThumb from "./ThemeThumb";
 import { Button, Icons, Input, Select, Switch, useToast } from "./ui";
+import { openBackupText, useBackupRestore } from "./useBackupRestore";
 
 /**
  * First-run wizard. Shown once: `settings.onboarded` flips to true when the
@@ -31,11 +33,15 @@ const WIZARD_WALLPAPERS = WALLPAPER_PRESETS.filter(
 	(p) => p.kind === "gradient",
 ).slice(0, 6);
 
+// Restore comes after the picks rather than first, and the name after it:
+// a restored backup carries its own name, theme and lock settings and closes
+// the wizard, so the name is only asked of someone starting fresh.
 const STEPS = [
-	{ key: "name", title: "به DevTab خوش آمدید" },
+	{ key: "intro", title: "به DevTab خوش آمدید" },
 	{ key: "theme", title: "پوستهٔ برنامه" },
 	{ key: "lock", title: "صفحهٔ قفل و آب‌وهوا" },
-	{ key: "done", title: "همه چیز آماده است" },
+	{ key: "restore", title: "پشتیبان قبلی دارید؟" },
+	{ key: "name", title: "شما را چه صدا کنیم؟" },
 ];
 
 export default function Welcome() {
@@ -72,7 +78,12 @@ export default function Welcome() {
 
 	const confirm = () => {
 		if (key === "name")
-			setSettings({ displayName: name.trim().slice(0, 24) || "DV" });
+			// One write with `onboarded`, so the name is in the state the very
+			// first backup is taken from.
+			return setSettings({
+				displayName: name.trim().slice(0, 24) || "DV",
+				onboarded: true,
+			});
 		if (key === "theme") setSettings({ theme: mode });
 		if (key === "lock")
 			setSettings({ lockScreen: { ...state.settings.lockScreen, ...lock } });
@@ -139,9 +150,11 @@ export default function Welcome() {
 						))}
 					</div>
 
+					{key === "intro" && <IntroStep />}
 					{key === "name" && (
 						<NameStep name={name} setName={setName} onEnter={confirm} />
 					)}
+					{key === "restore" && <RestoreStep />}
 					{key === "theme" && <ThemeStep mode={mode} setMode={setMode} />}
 					{key === "lock" && (
 						<LockStep
@@ -151,17 +164,20 @@ export default function Welcome() {
 							onLocate={useMyLocation}
 						/>
 					)}
-					{key === "done" && <DoneStep />}
 				</div>
 
 				<div className="px-6 py-4 border-t border-borderDark/60 flex items-center gap-3">
-					{step > 0 && !last && (
-						<Button onClick={() => setStep(step - 1)}>قبلی</Button>
-					)}
+					{step > 0 && <Button onClick={() => setStep(step - 1)}>قبلی</Button>}
 					<span className="flex-1" />
-					{!last && <Button onClick={next}>رد کردن</Button>}
+					{!last && key !== "restore" && (
+						<Button onClick={next}>رد کردن</Button>
+					)}
 					<Button variant="primary" className="px-6 py-2.5" onClick={confirm}>
-						{last ? "شروع کنیم" : "تایید و ادامه"}
+						{last
+							? "شروع کنیم"
+							: key === "restore"
+								? "ادامه بدون بازیابی"
+								: "تایید و ادامه"}
 						<Icons.arrow className="w-4 h-4" />
 					</Button>
 				</div>
@@ -172,7 +188,7 @@ export default function Welcome() {
 
 /* ---------------------------------------------------------------- steps -- */
 
-function NameStep({ name, setName, onEnter }) {
+function IntroStep() {
 	return (
 		<>
 			<div className="space-y-2.5">
@@ -187,27 +203,36 @@ function NameStep({ name, setName, onEnter }) {
 					هر وقت خواستید همان‌جا بازیابی‌اش کنید.
 				</Row>
 			</div>
-			<div className="pt-1">
-				<label
-					htmlFor="welcome-name"
-					className="block text-xs text-fgMuted mb-1.5"
-				>
-					شما را چه صدا کنیم؟
-				</label>
-				<Input
-					id="welcome-name"
-					autoFocus
-					value={name}
-					maxLength={24}
-					onChange={(e) => setName(e.target.value)}
-					onKeyDown={(e) => e.key === "Enter" && onEnter()}
-					placeholder="مثلاً: هادی"
-				/>
-				<p className="text-[11px] text-fgSubtle mt-1.5">
-					فقط برای سلام صفحهٔ اصلی — بعداً از تنظیمات قابل تغییر است.
-				</p>
-			</div>
+			<Row icon="🧭" title="چند قدم کوتاه">
+				پوسته و صفحهٔ قفل را انتخاب کنید یا پشتیبان قبلی‌تان را بازیابی کنید. هر
+				مرحله را می‌شود رد کرد و همه چیز بعداً از تنظیمات قابل تغییر است.
+			</Row>
 		</>
+	);
+}
+
+function NameStep({ name, setName, onEnter }) {
+	return (
+		<div className="pt-1">
+			<label
+				htmlFor="welcome-name"
+				className="block text-xs text-fgMuted mb-1.5"
+			>
+				نام نمایشی
+			</label>
+			<Input
+				id="welcome-name"
+				autoFocus
+				value={name}
+				maxLength={24}
+				onChange={(e) => setName(e.target.value)}
+				onKeyDown={(e) => e.key === "Enter" && onEnter()}
+				placeholder="مثلاً: هادی"
+			/>
+			<p className="text-[11px] text-fgSubtle mt-1.5">
+				فقط برای سلام صفحهٔ اصلی — بعداً از تنظیمات قابل تغییر است.
+			</p>
+		</div>
 	);
 }
 
@@ -322,20 +347,107 @@ function LockStep({ lock, setLock, locating, onLocate }) {
 	);
 }
 
-function DoneStep() {
+/**
+ * Restores a backup file picked from disk — the local sealed `.he-tlg`, or a
+ * plain envelope downloaded from Drive or a Gist. A sealed file asks for its
+ * password inline; a successful restore closes the wizard, because the
+ * backup brings its own name, theme and lock settings.
+ */
+function RestoreStep() {
+	const restore = useBackupRestore();
+	const toast = useToast();
+	const fileRef = useRef(null);
+	const [file, setFile] = useState(null);
+	const [password, setPassword] = useState("");
+	const [busy, setBusy] = useState(false);
+
+	const run = async (text, pw) => {
+		setBusy(true);
+		try {
+			const opened = await openBackupText(text, pw);
+			const notes = await restore(opened, { onboarded: true });
+			toast(
+				notes.length
+					? `بازیابی انجام شد — ${notes.join("، ")}`
+					: "اطلاعات با موفقیت بازیابی شد",
+				notes.length ? "info" : "ok",
+			);
+		} catch (err) {
+			if (!err?.locked) toast(err.message, "error");
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const pick = (e) => {
+		const picked = e.target.files?.[0];
+		e.target.value = "";
+		if (!picked) return;
+		picked.text().then(
+			(text) => {
+				setFile({ name: picked.name, text });
+				setPassword("");
+				run(text, "");
+			},
+			() => toast("خواندن فایل ناموفق بود", "error"),
+		);
+	};
+
+	const sealed = file && isEncryptedBackup(file.text);
+
 	return (
-		<div className="space-y-2.5">
-			<Row icon="🧩" title="ویجت‌های صفحهٔ قفل">
-				روی صفحهٔ قفل ویجت اضافه کنید و جابه‌جایشان کنید؛ چینش در تنظیمات ← ویجت‌ها
-				هم هست.
-			</Row>
-			<Row icon="📊" title="داشبورد">
-				کارت‌های کنار هیرو، رنگ‌ها و انیمیشن پس‌زمینه از تنظیمات قابل تغییر است.
-			</Row>
-			<Row icon="⚙️" title="هر انتخابی قابل برگشت است">
-				همهٔ این تنظیمات بعداً از صفحهٔ تنظیمات عوض می‌شوند و در پشتیبان هم ذخیره
-				می‌شوند.
-			</Row>
+		<div className="space-y-3">
+			<p className="text-xs text-fgMuted leading-relaxed">
+				اگر از قبل فایل پشتیبان DevTab دارید، همین‌جا بازیابی‌اش کنید. نام، پوسته،
+				صفحهٔ قفل، ویجت‌ها، داشبورد، یادداشت‌ها، تسک‌ها و سررسیدها برمی‌گردند و جای
+				انتخاب‌های مراحل قبل را می‌گیرند.
+			</p>
+			<input
+				ref={fileRef}
+				type="file"
+				accept={`.${FILE_EXT},.json`}
+				className="hidden"
+				onChange={pick}
+			/>
+			<Button
+				className="w-full justify-center py-3"
+				disabled={busy}
+				onClick={() => fileRef.current?.click()}
+			>
+				<Icons.upload className="w-4 h-4" />
+				{file ? `فایل: ${file.name}` : "انتخاب فایل پشتیبان"}
+			</Button>
+			{sealed && (
+				<div className="space-y-2">
+					<label htmlFor="welcome-pw" className="block text-xs text-fgMuted">
+						این پشتیبان رمزنگاری شده است — رمز عبور را وارد کنید
+					</label>
+					<div className="flex gap-2">
+						<Input
+							id="welcome-pw"
+							type="password"
+							dir="ltr"
+							autoFocus
+							className="flex-1"
+							value={password}
+							onChange={(e) => setPassword(e.target.value)}
+							onKeyDown={(e) =>
+								e.key === "Enter" && password && run(file.text, password)
+							}
+						/>
+						<Button
+							variant="primary"
+							disabled={!password || busy}
+							onClick={() => run(file.text, password)}
+						>
+							{busy ? "در حال بازگشایی…" : "بازیابی"}
+						</Button>
+					</div>
+				</div>
+			)}
+			<p className="text-[11px] text-fgSubtle">
+				پشتیبان ندارید؟ «ادامه بدون بازیابی» را بزنید.
+			</p>
 		</div>
 	);
 }
