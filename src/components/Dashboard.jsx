@@ -182,7 +182,7 @@ function HeroWeather({ showForecast = true }) {
  * drifting on its own loop. Count, colours, speed, softness and strength all
  * come from «تنظیمات › داشبورد»; decorative, so it never takes pointer events.
  */
-function HeroAurora({ hero }) {
+function HeroAurora({ hero, className = "absolute -inset-16" }) {
 	const n = hero.colors.length;
 	if (n === 0) return null;
 	const alpha = Math.round((hero.intensity / 100) * 255)
@@ -191,7 +191,7 @@ function HeroAurora({ hero }) {
 	return (
 		<div
 			aria-hidden="true"
-			className="absolute -inset-16 pointer-events-none"
+			className={`${className} pointer-events-none`}
 			style={{ filter: `blur(${hero.blur}px)` }}
 		>
 			{hero.colors.map((color, i) => {
@@ -219,6 +219,13 @@ function HeroAurora({ hero }) {
 	);
 }
 
+/* TEST: hero aurora as fixed full-page background */
+export function PageAurora() {
+	const { state } = useStore();
+	const hero = normalizeHero(state.settings.dashboardHero);
+	return <HeroAurora hero={hero} className="fixed -inset-16 -z-10" />;
+}
+
 /* ------------------------------------------------------------- hero card -- */
 
 function HeroCard() {
@@ -236,7 +243,7 @@ function HeroCard() {
 
 	return (
 		<Card className="w-full h-full p-5 lg:p-8 flex flex-col justify-start gap-6 relative overflow-hidden">
-			<HeroAurora hero={hero} />
+			{/* TEST: aurora moved to page background (PageAurora) */}
 			<div className="space-y-3 relative z-10">
 				{hero.showDate && (
 					<div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs font-semibold">

@@ -657,11 +657,8 @@ input[type="range"] {
 }
 
 .glass-card {
-	background: linear-gradient(
-		135deg,
-		rgb(var(--c-surface) / 0.95) 0%,
-		rgb(var(--c-canvas) / 0.98) 100%
-	);
+	/* TEST: solid instead of gradient */
+	background: rgb(var(--c-surface) / 0.95);
 	backdrop-filter: blur(16px);
 	border: 1px solid rgb(var(--c-border) / 0.85);
 }

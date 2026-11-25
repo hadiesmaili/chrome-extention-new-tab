@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatProvider } from "./chat";
 import Bookmarks from "./components/Bookmarks";
-import Dashboard from "./components/Dashboard";
+import Dashboard, { PageAurora } from "./components/Dashboard";
 import Focus from "./components/Focus";
 import LockScreen from "./components/LockScreen";
 import Notes from "./components/Notes";
@@ -241,8 +241,10 @@ function Shell() {
 	return (
 		<>
 			<div className="min-h-screen flex flex-col antialiased selection:bg-primary selection:text-onPrimary">
+				{/* TEST: aurora behind every tab */}
+				<PageAurora />
 				<Welcome />
-				<header className="w-full px-4 sm:px-8 py-3.5 flex items-center justify-between gap-3 border-b border-borderDark/80 sticky top-0 z-40 bg-canvas/90 backdrop-blur-xl">
+				<header className="w-full px-4 sm:px-8 py-3.5 flex items-center justify-between gap-3 border-b border-borderDark/80 sticky top-0 z-40">
 					<button
 						type="button"
 						className="flex items-center gap-2.5 group focus:outline-none shrink-0"
