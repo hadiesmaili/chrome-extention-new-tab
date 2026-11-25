@@ -124,6 +124,7 @@ import { CURRENCIES } from "../lib/schedules";
 import { storageBytes } from "../lib/storage";
 import { SYNC_QUOTA_BYTES } from "../lib/synccodec";
 import { fromLegacyTasks } from "../lib/tasks";
+import { THEMES } from "../lib/themes";
 import { copyToClipboard, nanoId } from "../lib/tools";
 import { WALLPAPER_PRESETS, wallpaperCss } from "../lib/wallpapers";
 import { CITIES, DEFAULT_CITY, locateCity } from "../lib/weather";
@@ -132,6 +133,7 @@ import { defaultState, useStore } from "../store";
 import { useTasks } from "../tasks";
 import { useLockWeather } from "./LockScreen";
 import { cellStyle, WidgetBody, WidgetGrid, widgetLabel } from "./LockWidgets";
+import ThemeThumb from "./ThemeThumb";
 import {
 	Button,
 	Card,
@@ -147,91 +149,6 @@ import {
 	useStickyState,
 	useToast,
 } from "./ui";
-
-// `swatch` previews the theme itself: page background, a card on top of it and
-// the accent — so the button looks like the theme it applies.
-//
-// Dark first, then every light theme, because this is a new-tab page: most of
-// the list is dark and a light tile in the middle of it reads as a mistake.
-const THEMES = [
-	{
-		key: "obsidian",
-		label: "Obsidian",
-		mode: "تیره",
-		swatch: ["#12161a", "#1f2630", "#34d399"],
-	},
-	{
-		key: "obsidian-dark",
-		label: "Obsidian Dark",
-		mode: "تیره",
-		swatch: ["#111417", "#1f2528", "#31dc7e"],
-	},
-	{
-		key: "nordic",
-		label: "Nordic",
-		mode: "تیره",
-		swatch: ["#242933", "#333a47", "#88c0d0"],
-	},
-	{
-		key: "oled",
-		label: "OLED",
-		mode: "تیره",
-		swatch: ["#000000", "#0e1114", "#34d399"],
-	},
-	{
-		key: "borderless",
-		label: "Borderless",
-		mode: "تیره بی‌بردر",
-		swatch: ["#0f1216", "#212832", "#34d399"],
-	},
-	{
-		key: "soft-edge",
-		label: "Soft Edge",
-		mode: "تیره بردر محو",
-		swatch: ["#111417", "#1f2528", "#31dc7e"],
-	},
-	/* ------------------------------------------------------ light themes -- */
-	{
-		key: "obsidian-light",
-		label: "Obsidian Light",
-		mode: "روشن",
-		swatch: ["#f5f7f7", "#ffffff", "#047857"],
-	},
-	{
-		key: "sandstone",
-		label: "Sandstone",
-		mode: "روشن گرم",
-		swatch: ["#faf7f2", "#fffdfa", "#a16207"],
-	},
-	// The Material 3 Expressive set: pastel light themes whose neutrals are all
-	// tinted with one source hue. See the block of the same name in index.css.
-	// Each dot is the accent closest to that source hue rather than the brand
-	// green every one of them shares, so the four tiles stay apart in the grid.
-	{
-		key: "m3-clay",
-		label: "M3 Clay",
-		mode: "روشن قهوه‌ای",
-		swatch: ["#f8efe7", "#fffbf7", "#8a5b10"],
-	},
-	{
-		key: "m3-sage",
-		label: "M3 Sage",
-		mode: "روشن سبز",
-		swatch: ["#eef5ee", "#fbfdfa", "#246b4c"],
-	},
-	{
-		key: "m3-mist",
-		label: "M3 Mist",
-		mode: "روشن آبی",
-		swatch: ["#ecf2fa", "#fafcff", "#245aa5"],
-	},
-	{
-		key: "m3-cream",
-		label: "M3 Cream",
-		mode: "روشن کرمی",
-		swatch: ["#fbf6e9", "#fffdf6", "#86590e"],
-	},
-];
 
 const OPTIONAL = [
 	{
@@ -4418,22 +4335,7 @@ function AppearanceSection({ s, setSettings }) {
 										: "border border-borderDark hover:border-fgSubtle"
 								}`}
 							>
-								<span
-									className="flex items-center gap-1.5 px-2.5 py-3"
-									style={{ background: t.swatch[0] }}
-								>
-									<span
-										className="h-6 flex-1 rounded-md"
-										style={{
-											background: t.swatch[1],
-											border: `1px solid ${t.swatch[2]}33`,
-										}}
-									/>
-									<span
-										className="w-2.5 h-2.5 rounded-full shrink-0"
-										style={{ background: t.swatch[2] }}
-									/>
-								</span>
+								<ThemeThumb swatch={t.swatch} />
 								<span className="flex items-center justify-between gap-1 px-2.5 py-1.5 bg-surface">
 									<span
 										className={`text-[11px] truncate ${on ? "text-fg font-bold" : "text-fgBody"}`}
