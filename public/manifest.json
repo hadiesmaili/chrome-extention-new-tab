@@ -3,7 +3,7 @@
 	"key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAy+fYILcchlAt5RHv7BZZmQ8D9+OsxaYviVGL5sbRx0YapXC/bOwBTaaaCNjyb69xR38eJkSwFiDtHt/A99Ww/AbADFcNDPhPFmsgIFd9vjME7UApychj1W76wF5t3xKQ6qRC9DjLzg4jPrJ/JCIETyY0DeI1DCvdWlCCN4UmPUrADZwLcaxq5BAnOIF/uillNCURzP5eJP2vQyWvvI3KAiQYmZaX7ikdHepD1BgvBOmdyZZqhksaDmNKfVGjZYyUgLNp7/nAnpN2Hl95iAgJ8NmjHfmcgG3IiZfb7FRCIhF9rFoM1Ebu/icJM7xeK6T5PUHbdFhKPMebCPUpvCa36QIDAQAB",
 	"name": "تب جدید - داشبورد",
 	"short_name": "DevTab",
-	"version": "2.9.2",
+	"version": "2.9.3",
 	"description": " داشبورد ابزارهای کاربردی ",
 	"chrome_url_overrides": {
 		"newtab": "index.html"

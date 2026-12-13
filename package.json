@@ -1,6 +1,6 @@
 {
 	"name": "devTab",
-	"version": "2.9.2",
+	"version": "2.9.3",
 	"scripts": {
 		"dev": "vite",
 		"build": "vite build && node scripts/build-firefox.mjs && node scripts/pack-crx.mjs",
