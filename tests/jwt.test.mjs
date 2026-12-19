@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setLocale } from "../src/i18n/index.js";
 import {
 	base64UrlToText,
 	bytesToBase64Url,
@@ -12,6 +13,8 @@ import {
 	tokenTiming,
 	verifyToken,
 } from "../src/lib/jwt.js";
+
+setLocale("fa");
 
 // `atob`/`btoa` are globals in the browser and in modern node alike; the
 // module uses them directly, so nothing has to be stubbed here.

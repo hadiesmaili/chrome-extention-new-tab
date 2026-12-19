@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { getLocale } from "../i18n/index.js";
+import { useT } from "../i18n/react.jsx";
 import { toFa } from "../lib/datetime";
 import {
 	CHARSETS,
@@ -40,21 +42,21 @@ const num = (v, fa) => (fa ? toFa(v) : String(v));
 
 /* The image toolkit carries the canvas pipeline and the ZIP writer, neither of
    which the other tools need. Split out so opening a new tab does not parse it
-   until the «ویرایش تصویر» section is actually picked. */
+   until the Image Editor section is actually picked. */
 const ImageToolkit = lazy(() => import("./ImageToolkit"));
 
 /* Split out for the same reason: the colour-space maths and the five panes
-   are only needed once «استودیوی رنگ» is opened. */
+   are only needed once the Color Studio is opened. */
 const ColorStudio = lazy(() => import("./ColorStudio"));
 
 /* And again for the PDF writer, which pulls in the canvas pipeline too. */
 const ImageToPdf = lazy(() => import("./ImageToPdf"));
 
 /* The clipboard history opens its own IndexedDB and decodes thumbnails, so it
-   too waits until «کلیپ‌بورد» is picked. */
+   too waits until the Clipboard section is picked. */
 const ClipboardManager = lazy(() => import("./ClipboardManager"));
 
-/* The «مبدل» section carries the URL codecs and the whole JWT tool — the
+/* The Transformer section carries the URL codecs and the whole JWT tool — the
    HMAC signing and the claim tables included — so it waits its turn too. */
 const Transformer = lazy(() => import("./Transformer"));
 
@@ -69,7 +71,7 @@ const NO_FOLDS = new Set();
 
 /** Colours for `tokenizeJson`'s token types. These are theme tokens, not raw
     hex: the editor sits on `bg-canvas`, which is near-black under Obsidian/OLED
-    but near-white under «Obsidian Light» and «Sandstone», so a hardcoded white
+    but near-white under "Obsidian Light" and "Sandstone", so a hardcoded white
     key would vanish on the light themes. Each token below is already contrast
     checked per theme in `index.css` — keys take the brightest step of the text
     ramp and string values the brand accent, with the remaining literals on
@@ -133,6 +135,7 @@ function JsonEditor({
 	highlight = false,
 	className = "",
 }) {
+	const t = useT();
 	const gutterRef = useRef(null);
 	const highlightRef = useRef(null);
 	const lines = useMemo(() => value.split("\n"), [value]);
@@ -240,7 +243,7 @@ function JsonEditor({
 									tabIndex={-1}
 									onMouseDown={(e) => e.preventDefault()}
 									onClick={() => toggleFold(line)}
-									title={closed ? "باز کردن" : "جمع کردن"}
+									title={closed ? t("tools.json.unfold") : t("tools.json.fold")}
 									className={`w-2.5 shrink-0 leading-none transition hover:text-brand ${
 										closed ? "text-brand" : ""
 									}`}
@@ -291,9 +294,7 @@ function JsonEditor({
 				<textarea
 					value={shown}
 					readOnly={isFolded}
-					title={
-						isFolded ? "برای ویرایش، بخش‌های جمع‌شده را باز کنید" : undefined
-					}
+					title={isFolded ? t("tools.json.foldedReadonly") : undefined}
 					onChange={(e) => {
 						onChange(e.target.value);
 						trackCaret(e);
@@ -320,10 +321,7 @@ function JsonEditor({
 				/>
 			</div>
 			{actions && (
-				<div
-					dir="rtl"
-					className="absolute top-2 start-4 z-10 flex flex-col gap-1 p-1 rounded-xl bg-surface/80 border border-borderDark backdrop-blur-sm"
-				>
+				<div className="absolute top-2 end-4 z-10 flex flex-col gap-1 p-1 rounded-xl bg-surface/80 border border-borderDark backdrop-blur-sm">
 					{actions}
 				</div>
 			)}
@@ -332,6 +330,7 @@ function JsonEditor({
 }
 
 function JsonStatusBar({ feedback, parsed, meta }) {
+	const t = useT();
 	return (
 		<div
 			className={`text-xs px-3.5 py-2 rounded-xl flex items-center justify-between gap-3 border shrink-0 ${
@@ -345,7 +344,7 @@ function JsonStatusBar({ feedback, parsed, meta }) {
 					? `${feedback.ok ? "✓" : "✕"} ${feedback.message}`
 					: parsed.ok === false
 						? `✕ ${parsed.error}`
-						: "✓ آماده — ورودی را بچسبانید یا ویرایش کنید."}
+						: `✓ ${t("tools.json.ready")}`}
 			</span>
 			<span className="text-[10px] text-fgMuted  shrink-0 flex items-center gap-2">
 				{feedback ? `${feedback.ms}ms` : ""}
@@ -356,6 +355,7 @@ function JsonStatusBar({ feedback, parsed, meta }) {
 }
 
 function JsonTool() {
+	const t = useT();
 	const { state, update } = useStore();
 	const toast = useToast();
 	const fa = state.settings.faDigits;
@@ -387,7 +387,11 @@ function JsonTool() {
 			const stats = jsonStats(JSON.parse(src));
 			setFb({
 				ok: true,
-				message: `${successMsg} — ${num(stats.keys, fa)} کلید، عمق ${num(stats.depth, fa)}`,
+				message: t("tools.json.stats", {
+					message: successMsg,
+					keys: num(stats.keys, fa),
+					depth: num(stats.depth, fa),
+				}),
 				ms: Math.round(performance.now() - started),
 			});
 			return true;
@@ -427,7 +431,11 @@ function JsonTool() {
 	}, [fullscreen]);
 
 	const status =
-		parsed.ok === null ? "خالی" : parsed.ok ? "معتبر" : "خطای سینتکس";
+		parsed.ok === null
+			? t("tools.json.statusEmpty")
+			: parsed.ok
+				? t("tools.json.statusValid")
+				: t("tools.json.statusError");
 
 	const statusChip = (
 		<div className="flex items-center gap-2 shrink-0">
@@ -441,7 +449,7 @@ function JsonTool() {
 				{status}
 			</span>
 			<span className="text-[11px] text-fgMuted  hidden sm:inline">
-				{num(text.length, fa)} کاراکتر
+				{t("tools.json.chars", { n: num(text.length, fa) })}
 			</span>
 		</div>
 	);
@@ -453,47 +461,56 @@ function JsonTool() {
 		<>
 			<JsonIconBtn
 				tone="brand"
-				title="زیباسازی"
+				title={t("tools.json.beautify")}
 				onClick={() => {
 					// Only arm colouring when the document actually parsed: colouring a
 					// document that failed to beautify would just stain the error.
-					if (runner((t) => formatJson(t, indent), "زیباسازی شد"))
+					if (
+						runner((src) => formatJson(src, indent), t("tools.json.beautified"))
+					)
 						onBeautified();
 				}}
 			>
 				<Icons.check className="w-3.5 h-3.5" />
 			</JsonIconBtn>
 			<JsonIconBtn
-				title="فشرده‌سازی"
-				onClick={() => runner(minifyJson, "فشرده شد")}
+				title={t("tools.json.minify")}
+				onClick={() => runner(minifyJson, t("tools.json.minified"))}
 			>
 				<Icons.zip className="w-3.5 h-3.5" />
 			</JsonIconBtn>
 			<JsonIconBtn
-				title="بررسی سینتکس"
+				title={t("tools.json.check")}
 				onClick={() =>
-					runner((t) => {
-						JSON.parse(t);
-						return t;
-					}, "سینتکس درست است")
+					runner((src) => {
+						JSON.parse(src);
+						return src;
+					}, t("tools.json.syntaxOk"))
 				}
 			>
 				<Icons.braces className="w-3.5 h-3.5" />
 			</JsonIconBtn>
 			<JsonIconBtn
-				title="کپی این پنل"
+				title={t("tools.json.copyPane")}
 				onClick={async () => {
 					await copyToClipboard(paneText);
-					toast("متن JSON کپی شد");
+					toast(t("tools.json.copied"));
 				}}
 			>
 				<Icons.copy className="w-3.5 h-3.5" />
 			</JsonIconBtn>
-			<JsonIconBtn tone="danger" title="پاک کردن متن" onClick={onClear}>
+			<JsonIconBtn
+				tone="danger"
+				title={t("tools.json.clear")}
+				onClick={onClear}
+			>
 				<Icons.eraser className="w-3.5 h-3.5" />
 			</JsonIconBtn>
 			{split !== "off" && (
-				<JsonIconBtn title="بستن اسپلیت" onClick={() => setSplit("off")}>
+				<JsonIconBtn
+					title={t("tools.json.closeSplit")}
+					onClick={() => setSplit("off")}
+				>
 					<Icons.mergePanes className="w-3.5 h-3.5" />
 				</JsonIconBtn>
 			)}
@@ -506,16 +523,16 @@ function JsonTool() {
 				value={indent}
 				onChange={(e) => setIndent(Number(e.target.value))}
 				className="w-auto shrink-0 text-[11px] px-2 py-1.5"
-				title="اندازه ایندنت"
+				title={t("tools.json.indentSize")}
 			>
-				<option value={2}>۲ فاصله</option>
-				<option value={4}>۴ فاصله</option>
+				<option value={2}>{t("tools.json.spaces", { n: num(2, fa) })}</option>
+				<option value={4}>{t("tools.json.spaces", { n: num(4, fa) })}</option>
 			</Select>
 			<div className="flex items-center gap-1.5">
 				{/* Vertical and horizontal are a two-button switch: picking one
 				    turns the other off, pressing the active one closes the split. */}
 				<JsonIconBtn
-					title="اسپلیت عمودی"
+					title={t("tools.json.splitVertical")}
 					active={split === "vertical"}
 					onClick={() =>
 						setSplit((v) => (v === "vertical" ? "off" : "vertical"))
@@ -524,7 +541,7 @@ function JsonTool() {
 					<Icons.splitVertical className="w-3.5 h-3.5" />
 				</JsonIconBtn>
 				<JsonIconBtn
-					title="اسپلیت افقی"
+					title={t("tools.json.splitHorizontal")}
 					active={split === "horizontal"}
 					onClick={() =>
 						setSplit((v) => (v === "horizontal" ? "off" : "horizontal"))
@@ -533,7 +550,11 @@ function JsonTool() {
 					<Icons.splitHorizontal className="w-3.5 h-3.5" />
 				</JsonIconBtn>
 				<JsonIconBtn
-					title={fullscreen ? "خروج از تمام‌صفحه" : "تمام‌صفحه"}
+					title={
+						fullscreen
+							? t("tools.json.exitFullscreen")
+							: t("tools.json.fullscreen")
+					}
 					active={fullscreen}
 					onClick={() => setFullscreen((v) => !v)}
 				>
@@ -568,7 +589,7 @@ function JsonTool() {
 			<JsonStatusBar
 				feedback={feedback}
 				parsed={parsed}
-				meta={`${num(text.length, fa)} کاراکتر`}
+				meta={t("tools.json.chars", { n: num(text.length, fa) })}
 			/>
 		</div>
 	);
@@ -578,7 +599,7 @@ function JsonTool() {
 			<JsonEditor
 				value={textB}
 				onChange={setTextB}
-				placeholder="JSON دوم را برای مقایسه بچسبانید"
+				placeholder={t("tools.json.secondPlaceholder")}
 				highlight={highlightB}
 				actions={paneActions(
 					runB,
@@ -595,7 +616,7 @@ function JsonTool() {
 			<JsonStatusBar
 				feedback={feedbackB}
 				parsed={parsedB}
-				meta={`${num(textB.length, fa)} کاراکتر`}
+				meta={t("tools.json.chars", { n: num(textB.length, fa) })}
 			/>
 		</div>
 	);
@@ -603,9 +624,10 @@ function JsonTool() {
 	const editors = (
 		<div
 			className={`flex gap-3 min-h-0 ${fullscreen ? "flex-1" : ""} ${
-				/* The page is RTL, so reversing the row keeps the original pane on
-				   the left and lands the added one on the right. */
-				split === "vertical" ? "flex-row-reverse" : "flex-col"
+				/* In RTL the row's first item lands on the right, so the row is
+				   reversed there to keep the original pane on the left and put the
+				   added one on the right in both languages. */
+				split === "vertical" ? "flex-row rtl:flex-row-reverse" : "flex-col"
 			}`}
 		>
 			{paneA}
@@ -630,7 +652,7 @@ function JsonTool() {
 				<div className="fixed inset-0 z-[60] bg-surface p-4 sm:p-6 flex flex-col gap-3">
 					<div className="flex items-center justify-between gap-2 shrink-0">
 						<h2 className="text-sm font-bold text-fgBody">
-							فرمتور و اعتبارسنجی JSON
+							{t("tools.json.fullscreenTitle")}
 						</h2>
 						{statusChip}
 					</div>
@@ -646,10 +668,11 @@ function JsonTool() {
 /* ----------------------------------------------------------- lorem tool -- */
 
 function LoremTool() {
+	const t = useT();
 	const { state } = useStore();
 	const toast = useToast();
 	const fa = state.settings.faDigits;
-	const [lang, setLang] = useState("fa");
+	const [lang, setLang] = useState(() => (getLocale() === "fa" ? "fa" : "en"));
 	const [paragraphs, setParagraphs] = useState(2);
 	const [length, setLength] = useState("medium");
 	const [text, setText] = useState("");
@@ -662,12 +685,12 @@ function LoremTool() {
 		<Card className="p-5 sm:p-6 space-y-4">
 			<CardHead
 				icon="¶"
-				title="تولید متن لورم ایپسوم"
+				title={t("tools.lorem.title")}
 				aside={
 					<div className="flex items-center bg-canvas p-1 rounded-xl border border-borderDark text-xs shrink-0">
 						{[
-							["fa", "فارسی"],
-							["en", "Latin"],
+							["fa", t("tools.lorem.persian")],
+							["en", t("tools.lorem.latin")],
 						].map(([key, label]) => (
 							<button
 								key={key}
@@ -687,23 +710,23 @@ function LoremTool() {
 			/>
 
 			<div className="grid grid-cols-2 gap-3">
-				<Field label="تعداد پاراگراف">
+				<Field label={t("tools.lorem.paragraphCount")}>
 					<Select
 						value={paragraphs}
 						onChange={(e) => setParagraphs(Number(e.target.value))}
 					>
 						{[1, 2, 3, 4, 5].map((n) => (
 							<option key={n} value={n}>
-								{num(n, fa)} پاراگراف
+								{t("tools.lorem.paragraphs", { count: n, n: num(n, fa) })}
 							</option>
 						))}
 					</Select>
 				</Field>
-				<Field label="طول متن">
+				<Field label={t("tools.lorem.length")}>
 					<Select value={length} onChange={(e) => setLength(e.target.value)}>
-						<option value="short">کوتاه</option>
-						<option value="medium">متوسط</option>
-						<option value="long">طولانی</option>
+						<option value="short">{t("tools.lorem.short")}</option>
+						<option value="medium">{t("tools.lorem.medium")}</option>
+						<option value="long">{t("tools.lorem.long")}</option>
 					</Select>
 				</Field>
 			</div>
@@ -711,17 +734,25 @@ function LoremTool() {
 			<div className="bg-canvas border border-borderDark rounded-2xl p-3.5 space-y-2">
 				<div className="flex items-center justify-between text-[11px] text-fgMuted">
 					<span>
-						{num(paragraphs, fa)} پاراگراف • {num(countWords(text), fa)} کلمه
+						{t("tools.lorem.paragraphs", {
+							count: paragraphs,
+							n: num(paragraphs, fa),
+						})}{" "}
+						•{" "}
+						{t("tools.lorem.words", {
+							count: countWords(text),
+							n: num(countWords(text), fa),
+						})}
 					</span>
 					<button
 						type="button"
 						className="text-brand hover:text-brandSoft font-medium text-xs"
 						onClick={async () => {
 							await copyToClipboard(text);
-							toast("متن کپی شد");
+							toast(t("tools.lorem.copied"));
 						}}
 					>
-						کپی متن
+						{t("tools.lorem.copy")}
 					</button>
 				</div>
 				<div
@@ -737,7 +768,7 @@ function LoremTool() {
 				onClick={() => setText(generateLorem({ lang, paragraphs, length }))}
 			>
 				<Icons.refresh className="w-3.5 h-3.5" />
-				تولید مجدد متن
+				{t("tools.lorem.regenerate")}
 			</Button>
 		</Card>
 	);
@@ -751,8 +782,8 @@ function LoremTool() {
 const MICRO_TOOLS = [
 	{
 		key: "uuid",
-		label: "شناسه تصادفی UUID v4",
-		copyLabel: "UUID",
+		labelKey: "tools.micro.uuid.label",
+		copyKey: "tools.micro.uuid.copy",
 		generate: uuidV4,
 		icon: Icons.braces,
 		tint: {
@@ -764,8 +795,8 @@ const MICRO_TOOLS = [
 	},
 	{
 		key: "epoch",
-		label: "تایم‌استمپ زنده (Epoch)",
-		copyLabel: "تایم‌استمپ",
+		labelKey: "tools.micro.epoch.label",
+		copyKey: "tools.micro.epoch.copy",
 		live: true,
 		valueClass: "text-warn",
 		icon: Icons.timer,
@@ -778,8 +809,8 @@ const MICRO_TOOLS = [
 	},
 	{
 		key: "password",
-		label: "رمز عبور تصادفی امن",
-		copyLabel: "رمز عبور",
+		labelKey: "tools.micro.password.label",
+		copyKey: "tools.micro.password.copy",
 		// `Panel` means this entry draws itself instead of going through the
 		// row/card pair: it carries its own length, character-set and strength
 		// controls, which no other micro tool needs.
@@ -794,8 +825,8 @@ const MICRO_TOOLS = [
 	},
 	{
 		key: "national-id",
-		label: "کد ملی تصادفی (معتبر)",
-		copyLabel: "کد ملی",
+		labelKey: "tools.micro.nationalId.label",
+		copyKey: "tools.micro.nationalId.copy",
 		generate: generateNationalId,
 		icon: Icons.shield,
 		tint: {
@@ -807,8 +838,8 @@ const MICRO_TOOLS = [
 	},
 	{
 		key: "postal-code",
-		label: "کد پستی تصادفی (معتبر)",
-		copyLabel: "کد پستی",
+		labelKey: "tools.micro.postalCode.label",
+		copyKey: "tools.micro.postalCode.copy",
 		generate: generatePostalCode,
 		icon: Icons.home,
 		tint: {
@@ -821,6 +852,7 @@ const MICRO_TOOLS = [
 ];
 
 function MicroTools() {
+	const t = useT();
 	const toast = useToast();
 	const [epoch, setEpoch] = useState(() => Math.floor(Date.now() / 1000));
 
@@ -831,12 +863,12 @@ function MicroTools() {
 
 	const copy = async (value, label) => {
 		await copyToClipboard(value);
-		toast(`${label} کپی شد`);
+		toast(t("tools.micro.copied", { label }));
 	};
 
 	return (
 		<Card className="p-5 sm:p-6 space-y-3">
-			<CardHead title="ابزارهای تک‌کلیکی" />
+			<CardHead title={t("tools.micro.title")} />
 
 			{/* Two cards per row from `sm` up, three from `lg`. `auto-rows-fr` gives
 			    every row the same track height and the cards stretch into it, so all
@@ -873,11 +905,12 @@ function useToolValue({ generate }, liveValue) {
 }
 
 /* The card shell every micro tool shares — the password panel included, so no
-   cell in the grid looks unlike its neighbours. It mirrors the «ذخیره‌سازی»
-   storage cards: a blurred tinted wash bleeding out of the top corner, a badge
+   cell in the grid looks unlike its neighbours. It mirrors the Storage
+   cards: a blurred tinted wash bleeding out of the top corner, a badge
    in the opposite corner, and a dot beside the title. Kept deliberately tight
    (`p-3.5`, 11px title) so a row of them reads as small cards. */
 const ToolShell = ({ tool, children }) => {
+	const t = useT();
 	const { tint, icon: Icon } = tool;
 	return (
 		<section
@@ -894,7 +927,7 @@ const ToolShell = ({ tool, children }) => {
 			</div>
 			<h4 className="relative text-[11px] font-bold text-fg flex items-center gap-1.5 pe-9">
 				<span className={`w-1.5 h-1.5 rounded-full shrink-0 ${tint.dot}`} />
-				{tool.label}
+				{t(tool.labelKey)}
 			</h4>
 			{children}
 		</section>
@@ -911,25 +944,29 @@ const ToolValueRow = ({
 	onReroll,
 	onCopy,
 	className = "",
-}) => (
-	<div className={`relative flex items-center gap-1.5 ${className}`}>
-		<output
-			dir="ltr"
-			aria-label={ariaLabel}
-			className={`flex-1 min-w-0 block code-font text-xs font-semibold select-all truncate bg-canvas border border-borderDark rounded-xl px-2.5 py-1.5 ${valueClass}`}
-		>
-			{value}
-		</output>
-		{onReroll && (
-			<IconBtn onClick={onReroll} title="تولید مجدد">
-				<Icons.refresh className="w-3.5 h-3.5" />
-			</IconBtn>
-		)}
-		<SmallBtn onClick={onCopy}>کپی</SmallBtn>
-	</div>
-);
+}) => {
+	const t = useT();
+	return (
+		<div className={`relative flex items-center gap-1.5 ${className}`}>
+			<output
+				dir="ltr"
+				aria-label={ariaLabel}
+				className={`flex-1 min-w-0 block code-font text-xs font-semibold select-all truncate bg-canvas border border-borderDark rounded-xl px-2.5 py-1.5 ${valueClass}`}
+			>
+				{value}
+			</output>
+			{onReroll && (
+				<IconBtn onClick={onReroll} title={t("tools.micro.reroll")}>
+					<Icons.refresh className="w-3.5 h-3.5" />
+				</IconBtn>
+			)}
+			<SmallBtn onClick={onCopy}>{t("tools.micro.copy")}</SmallBtn>
+		</div>
+	);
+};
 
 function MicroToolCard({ tool, liveValue, onCopy }) {
+	const t = useT();
 	const [value, reroll] = useToolValue(tool, liveValue);
 	return (
 		<ToolShell tool={tool}>
@@ -940,9 +977,9 @@ function MicroToolCard({ tool, liveValue, onCopy }) {
 				className="flex-1"
 				value={value}
 				valueClass={tool.valueClass}
-				ariaLabel={tool.label}
+				ariaLabel={t(tool.labelKey)}
 				onReroll={reroll}
-				onCopy={() => onCopy(value, tool.copyLabel)}
+				onCopy={() => onCopy(value, t(tool.copyKey))}
 			/>
 		</ToolShell>
 	);
@@ -960,9 +997,9 @@ function MicroToolCard({ tool, liveValue, onCopy }) {
  * (`100 / percent`), which pins every colour to a fixed position on the
  * track — 20% is always the same red whatever the score is.
  *
- * Forced `dir="ltr"`: the page is RTL, but a strength meter that empties
- * towards the weak end is what the gradient's direction means, and every
- * other meter the user has seen fills to the right.
+ * Forced `dir="ltr"`: even in a right-to-left page, a strength meter that
+ * empties towards the weak end is what the gradient's direction means, and
+ * every other meter the user has seen fills to the right.
  */
 const StrengthBar = ({ percent, label }) => (
 	<div
@@ -972,10 +1009,10 @@ const StrengthBar = ({ percent, label }) => (
 		aria-valuenow={percent}
 		aria-valuemin={0}
 		aria-valuemax={100}
-		aria-valuetext={`${percent}٪ — ${label}`}
+		aria-valuetext={`${percent}% — ${label}`}
 	>
 		<div
-			className="absolute inset-y-0 left-0 overflow-hidden rounded-full transition-[width] duration-300 ease-out"
+			className="absolute inset-y-0 start-0 overflow-hidden rounded-full transition-[width] duration-300 ease-out"
 			style={{ width: `${percent}%` }}
 		>
 			<div
@@ -989,6 +1026,7 @@ const StrengthBar = ({ percent, label }) => (
 const OPTION_KEYS = CHARSETS.map((set) => set.key);
 
 function PasswordGenerator({ tool, onCopy }) {
+	const t = useT();
 	const { state } = useStore();
 	const fa = state.settings.faDigits;
 	const [options, setOptions] = useState(DEFAULT_OPTIONS);
@@ -1014,9 +1052,9 @@ function PasswordGenerator({ tool, onCopy }) {
 		<ToolShell tool={tool}>
 			<ToolValueRow
 				value={value}
-				ariaLabel="رمز عبور تولیدشده"
+				ariaLabel={t("tools.password.generated")}
 				onReroll={() => setValue(generatePassword(options))}
-				onCopy={() => onCopy(value, tool.copyLabel)}
+				onCopy={() => onCopy(value, t(tool.copyKey))}
 			/>
 
 			{/* The meter, directly under the value it scores. */}
@@ -1024,16 +1062,21 @@ function PasswordGenerator({ tool, onCopy }) {
 				<StrengthBar percent={score.percent} label={score.label} />
 				<div className="flex items-center justify-between gap-2 text-[10px]">
 					<span className={`font-bold ${score.tone}`}>
-						{score.label} • {num(score.percent, fa)}٪
+						{score.label} • {num(score.percent, fa)}%
 					</span>
-					<span className="text-fgSubtle truncate" dir="rtl">
-						{num(score.bits, fa)} بیت • شکستن: {crackTime(score.bits)}
+					<span className="text-fgSubtle truncate">
+						{t("tools.password.bitsCrack", {
+							bits: num(score.bits, fa),
+							time: crackTime(score.bits),
+						})}
 					</span>
 				</div>
 			</div>
 
 			<label className="relative flex items-center gap-2 min-w-0">
-				<span className="text-[10px] text-fgMuted shrink-0">طول</span>
+				<span className="text-[10px] text-fgMuted shrink-0">
+					{t("tools.password.length")}
+				</span>
 				<input
 					type="range"
 					min={MIN_LENGTH}
@@ -1054,7 +1097,7 @@ function PasswordGenerator({ tool, onCopy }) {
 						type="button"
 						onClick={() => apply({ [set.key]: !options[set.key] })}
 						aria-pressed={Boolean(options[set.key])}
-						title={set.label}
+						title={t(set.labelKey)}
 						className={`px-2 py-0.5 rounded-lg text-[10px] font-mono border transition ${
 							options[set.key]
 								? "bg-emerald-500/15 text-brand border-emerald-500/40"
@@ -1068,14 +1111,14 @@ function PasswordGenerator({ tool, onCopy }) {
 					type="button"
 					onClick={() => apply({ avoidAmbiguous: !options.avoidAmbiguous })}
 					aria-pressed={options.avoidAmbiguous}
-					title="حذف نویسه‌های شبیه به هم مانند I، l، 1، O و 0"
+					title={t("tools.password.ambiguousHint")}
 					className={`px-2 py-0.5 rounded-lg text-[10px] border transition ${
 						options.avoidAmbiguous
 							? "bg-emerald-500/15 text-brand border-emerald-500/40"
 							: "bg-canvas text-fgSubtle border-borderDark hover:text-fgBody"
 					}`}
 				>
-					بدون نویسه مبهم
+					{t("tools.password.ambiguous")}
 				</button>
 			</div>
 		</ToolShell>
@@ -1104,62 +1147,62 @@ const SmallBtn = ({ children, className = "", ...rest }) => (
 
 /* ------------------------------------------------------------------ tab -- */
 
-/* The rail's own order and labels — the same shape «تنظیمات» uses, so one tool
+/* The rail's own order and labels — the same shape the Settings page uses, so one tool
    fills the panel at a time instead of four cards competing for the page. */
 const SECTIONS = [
 	{
 		id: "json",
-		label: "JSON",
-		hint: "زیباسازی، فشرده‌سازی و بررسی سینتکس",
+		labelKey: "tools.sections.json.label",
+		hintKey: "tools.sections.json.hint",
 		icon: Icons.grid,
 		Panel: JsonTool,
 	},
 	{
 		id: "transform",
-		label: "مبدل",
-		hint: "Base64، SHA-256، کدگذاری آدرس و ابزار کامل JWT",
+		labelKey: "tools.sections.transform.label",
+		hintKey: "tools.sections.transform.hint",
 		icon: Icons.bolt,
 		Panel: Transformer,
 	},
 	{
 		id: "micro",
-		label: "تک‌کلیکی",
-		hint: "UUID، تایم‌استمپ و رمز تصادفی",
+		labelKey: "tools.sections.micro.label",
+		hintKey: "tools.sections.micro.hint",
 		icon: Icons.refresh,
 		Panel: MicroTools,
 	},
 	{
 		id: "lorem",
-		label: "لورم",
-		hint: "تولید متن نمونه فارسی و لاتین",
+		labelKey: "tools.sections.lorem.label",
+		hintKey: "tools.sections.lorem.hint",
 		icon: Icons.pencil,
 		Panel: LoremTool,
 	},
 	{
 		id: "image",
-		label: "ویرایش تصویر",
-		hint: "تبدیل قالب، فشرده‌سازی، تغییر اندازه، برش و حذف حاشیه شفاف",
+		labelKey: "tools.sections.image.label",
+		hintKey: "tools.sections.image.hint",
 		icon: Icons.image,
 		Panel: ImageToolkit,
 	},
 	{
 		id: "clipboard",
-		label: "کلیپ‌بورد",
-		hint: "تاریخچه متن و تصویر با سنجاق، جست‌وجو و کپی دوباره",
+		labelKey: "tools.sections.clipboard.label",
+		hintKey: "tools.sections.clipboard.hint",
 		icon: Icons.clipboard,
 		Panel: ClipboardManager,
 	},
 	{
 		id: "pdf",
-		label: "تصویر به PDF",
-		hint: "چند تصویر را به یک PDF یا به PDF جداگانه تبدیل کنید",
+		labelKey: "tools.sections.pdf.label",
+		hintKey: "tools.sections.pdf.hint",
 		icon: Icons.pdf,
 		Panel: ImageToPdf,
 	},
 	{
 		id: "color",
-		label: "استودیوی رنگ",
-		hint: "انتخاب و تبدیل رنگ بین HEX، RGB، HSL، HSV، CMYK و LAB",
+		labelKey: "tools.sections.color.label",
+		hintKey: "tools.sections.color.hint",
 		icon: Icons.palette,
 		Panel: ColorStudio,
 	},
@@ -1168,6 +1211,7 @@ const SECTIONS = [
 const SECTION_IDS = SECTIONS.map((item) => item.id);
 
 export default function Tools() {
+	const t = useT();
 	const { update } = useStore();
 	const toast = useToast();
 	// Persisted so a tab switch or a refresh comes back to the same tool.
@@ -1197,7 +1241,7 @@ export default function Tools() {
 				),
 			},
 		}));
-		toast("نمونه تستی بارگذاری شد");
+		toast(t("tools.sampleLoaded"));
 	};
 
 	return (
@@ -1208,7 +1252,8 @@ export default function Tools() {
 		// than the free side space (everything under ~1920px).
 		<div className="lg:flex lg:flex-row lg:items-start lg:gap-4">
 			{/* The same pill nav as the header, stood on end. In RTL the row's first
-			    item is the rightmost, so the rail lands on the right. `rounded-3xl`
+			    item is the rightmost, so the rail lands on the right; in LTR it
+			    lands on the left. `rounded-3xl`
 			    rather than `rounded-full`: with the labels in, the rail is tall and
 			    wide enough that a pill radius would curve into the first and last
 			    rows' text. Below `lg` it stays in flow above the panel and scrolls
@@ -1221,7 +1266,7 @@ export default function Tools() {
 			    `lg:sticky` + `lg:self-start` keeps it in view down a long panel
 			    without the fixed-position overlap. */}
 			<nav
-				aria-label="دسته‌بندی ابزارها"
+				aria-label={t("tools.navAria")}
 				className="fade-in shrink-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:self-start lg:w-14 2xl:w-52 flex lg:flex-col min-w-0 bg-surface border border-borderDark rounded-3xl  p-1 shadow-inner gap-1 text-xs sm:text-sm font-medium overflow-x-auto"
 			>
 				{SECTIONS.map((item) => {
@@ -1233,8 +1278,8 @@ export default function Tools() {
 							type="button"
 							onClick={() => setSection(item.id)}
 							aria-current={on ? "true" : undefined}
-							title={`${item.label} — ${item.hint}`}
-							aria-label={item.label}
+							title={`${t(item.labelKey)} — ${t(item.hintKey)}`}
+							aria-label={t(item.labelKey)}
 							className={`flex items-center h-11 gap-2 px-3 sm:px-4 lg:px-0 lg:justify-center 2xl:px-4 2xl:justify-start py-1.5 rounded-2xl transition whitespace-nowrap ${
 								on
 									? "bg-primary text-onPrimary font-bold shadow-sm"
@@ -1243,7 +1288,7 @@ export default function Tools() {
 						>
 							<Icon className="w-4 h-4 shrink-0" />
 							{/* Hidden exactly where the rail is icons only. */}
-							<span className="lg:hidden 2xl:inline">{item.label}</span>
+							<span className="lg:hidden 2xl:inline">{t(item.labelKey)}</span>
 						</button>
 					);
 				})}
@@ -1257,17 +1302,17 @@ export default function Tools() {
 						<div>
 							<div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs font-semibold mb-2">
 								<Icons.shield className="w-3.5 h-3.5" />
-								<span>پردازش کامل در مرورگر • ۱۰۰٪ آفلاین</span>
+								<span>{t("tools.offlineBadge")}</span>
 							</div>
 							<h1 className="text-2xl font-extrabold text-fg">
-								جعبه‌ابزار فوری — {current.label}
+								{t("tools.heading", { section: t(current.labelKey) })}
 							</h1>
-							<p className="text-xs text-fgMuted mt-1">{current.hint}</p>
+							<p className="text-xs text-fgMuted mt-1">{t(current.hintKey)}</p>
 						</div>
 						{/* The sample only has somewhere to land while the JSON tool is up. */}
 						{current.id === "json" && (
 							<Button className="shrink-0" onClick={loadSample}>
-								بارگذاری JSON تستی
+								{t("tools.loadSample")}
 							</Button>
 						)}
 					</div>
@@ -1278,7 +1323,7 @@ export default function Tools() {
 				<Suspense
 					fallback={
 						<Card className="p-6 text-center text-xs text-fgMuted">
-							در حال بارگذاری ابزار…
+							{t("tools.loading")}
 						</Card>
 					}
 				>

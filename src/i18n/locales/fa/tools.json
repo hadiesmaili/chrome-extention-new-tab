@@ -1,0 +1,146 @@
+{
+	"jwtError": "ساختار توکن معتبر نیست (باید سه بخش داشته باشد).",
+	"navAria": "دسته‌بندی ابزارها",
+	"offlineBadge": "پردازش کامل در مرورگر • ۱۰۰٪ آفلاین",
+	"heading": "جعبه‌ابزار فوری — {section}",
+	"loadSample": "بارگذاری JSON تستی",
+	"sampleLoaded": "نمونه تستی بارگذاری شد",
+	"loading": "در حال بارگذاری ابزار…",
+	"sections": {
+		"json": {
+			"label": "JSON",
+			"hint": "زیباسازی، فشرده‌سازی و بررسی سینتکس"
+		},
+		"transform": {
+			"label": "مبدل",
+			"hint": "Base64، SHA-256، کدگذاری آدرس و ابزار کامل JWT"
+		},
+		"micro": {
+			"label": "تک‌کلیکی",
+			"hint": "UUID، تایم‌استمپ و رمز تصادفی"
+		},
+		"lorem": {
+			"label": "لورم",
+			"hint": "تولید متن نمونه فارسی و لاتین"
+		},
+		"image": {
+			"label": "ویرایش تصویر",
+			"hint": "تبدیل قالب، فشرده‌سازی، تغییر اندازه، برش و حذف حاشیه شفاف"
+		},
+		"clipboard": {
+			"label": "کلیپ‌بورد",
+			"hint": "تاریخچه متن و تصویر با سنجاق، جست‌وجو و کپی دوباره"
+		},
+		"pdf": {
+			"label": "تصویر به PDF",
+			"hint": "چند تصویر را به یک PDF یا به PDF جداگانه تبدیل کنید"
+		},
+		"color": {
+			"label": "استودیوی رنگ",
+			"hint": "انتخاب و تبدیل رنگ بین HEX، RGB، HSL، HSV، CMYK و LAB"
+		}
+	},
+	"json": {
+		"fold": "جمع کردن",
+		"unfold": "باز کردن",
+		"foldedReadonly": "برای ویرایش، بخش‌های جمع‌شده را باز کنید",
+		"ready": "آماده — ورودی را بچسبانید یا ویرایش کنید.",
+		"stats": "{message} — {keys} کلید، عمق {depth}",
+		"statusEmpty": "خالی",
+		"statusValid": "معتبر",
+		"statusError": "خطای سینتکس",
+		"chars": "{n} کاراکتر",
+		"beautify": "زیباسازی",
+		"beautified": "زیباسازی شد",
+		"minify": "فشرده‌سازی",
+		"minified": "فشرده شد",
+		"check": "بررسی سینتکس",
+		"syntaxOk": "سینتکس درست است",
+		"copyPane": "کپی این پنل",
+		"copied": "متن JSON کپی شد",
+		"clear": "پاک کردن متن",
+		"closeSplit": "بستن اسپلیت",
+		"indentSize": "اندازه ایندنت",
+		"spaces": "{n} فاصله",
+		"splitVertical": "اسپلیت عمودی",
+		"splitHorizontal": "اسپلیت افقی",
+		"fullscreen": "تمام‌صفحه",
+		"exitFullscreen": "خروج از تمام‌صفحه",
+		"secondPlaceholder": "JSON دوم را برای مقایسه بچسبانید",
+		"fullscreenTitle": "فرمتور و اعتبارسنجی JSON"
+	},
+	"lorem": {
+		"title": "تولید متن لورم ایپسوم",
+		"persian": "فارسی",
+		"latin": "Latin",
+		"paragraphCount": "تعداد پاراگراف",
+		"paragraphs_other": "{n} پاراگراف",
+		"words_other": "{n} کلمه",
+		"length": "طول متن",
+		"short": "کوتاه",
+		"medium": "متوسط",
+		"long": "طولانی",
+		"copied": "متن کپی شد",
+		"copy": "کپی متن",
+		"regenerate": "تولید مجدد متن"
+	},
+	"micro": {
+		"title": "ابزارهای تک‌کلیکی",
+		"copied": "{label} کپی شد",
+		"reroll": "تولید مجدد",
+		"copy": "کپی",
+		"uuid": {
+			"label": "شناسه تصادفی UUID v4",
+			"copy": "UUID"
+		},
+		"epoch": {
+			"label": "تایم‌استمپ زنده (Epoch)",
+			"copy": "تایم‌استمپ"
+		},
+		"password": {
+			"label": "رمز عبور تصادفی امن",
+			"copy": "رمز عبور"
+		},
+		"nationalId": {
+			"label": "کد ملی تصادفی (معتبر)",
+			"copy": "کد ملی"
+		},
+		"postalCode": {
+			"label": "کد پستی تصادفی (معتبر)",
+			"copy": "کد پستی"
+		}
+	},
+	"password": {
+		"generated": "رمز عبور تولیدشده",
+		"length": "طول",
+		"bitsCrack": "{bits} بیت • شکستن: {time}",
+		"ambiguousHint": "حذف نویسه‌های شبیه به هم مانند I، l، 1، O و 0",
+		"ambiguous": "بدون نویسه مبهم",
+		"sets": {
+			"lower": "حروف کوچک",
+			"upper": "حروف بزرگ",
+			"digit": "ارقام",
+			"symbol": "نمادها"
+		},
+		"levels": {
+			"weak": "بسیار ضعیف",
+			"fair": "ضعیف",
+			"good": "متوسط",
+			"strong": "قوی",
+			"elite": "بسیار قوی"
+		},
+		"crack": {
+			"instant": "بلافاصله",
+			"subSecond": "کمتر از یک ثانیه",
+			"seconds_other": "{count} ثانیه",
+			"minutes_other": "{count} دقیقه",
+			"hours_other": "{count} ساعت",
+			"days_other": "{count} روز",
+			"years_other": "{count} سال",
+			"thousandYears_other": "{count} هزار سال",
+			"millionYears_other": "{count} میلیون سال",
+			"billionYears_other": "{count} میلیارد سال",
+			"forever": "عملاً بی‌نهایت"
+		}
+	}
+}

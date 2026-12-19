@@ -1,4 +1,6 @@
-// Password generation and strength scoring for the «تک‌کلیکی» tools.
+// Password generation and strength scoring for the one-click tools.
+
+import { t } from "../i18n/index.js";
 //
 // Offline and dependency-free, like the rest of the toolkit. The randomness
 // comes from `crypto.getRandomValues` and is drawn without modulo bias; the
@@ -9,28 +11,28 @@
 export const CHARSETS = [
 	{
 		key: "lower",
-		label: "حروف کوچک",
+		labelKey: "tools.password.sets.lower",
 		sample: "a-z",
 		chars: "abcdefghijklmnopqrstuvwxyz",
 		ambiguous: "ilo",
 	},
 	{
 		key: "upper",
-		label: "حروف بزرگ",
+		labelKey: "tools.password.sets.upper",
 		sample: "A-Z",
 		chars: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
 		ambiguous: "IO",
 	},
 	{
 		key: "digit",
-		label: "ارقام",
+		labelKey: "tools.password.sets.digit",
 		sample: "0-9",
 		chars: "0123456789",
 		ambiguous: "01",
 	},
 	{
 		key: "symbol",
-		label: "نمادها",
+		labelKey: "tools.password.sets.symbol",
 		sample: "!@#$",
 		chars: "!@#$%^&*-_=+?.,:;()[]{}<>/|~",
 		ambiguous: "",
@@ -153,11 +155,36 @@ export const entropyBits = (length, pool) =>
 	length > 0 && pool > 1 ? length * Math.log2(pool) : 0;
 
 const LEVELS = [
-	{ max: 35, key: "weak", label: "بسیار ضعیف", tone: "text-danger" },
-	{ max: 55, key: "fair", label: "ضعیف", tone: "text-danger" },
-	{ max: 75, key: "good", label: "متوسط", tone: "text-warn" },
-	{ max: 95, key: "strong", label: "قوی", tone: "text-brand" },
-	{ max: Infinity, key: "elite", label: "بسیار قوی", tone: "text-brand" },
+	{
+		max: 35,
+		key: "weak",
+		labelKey: "tools.password.levels.weak",
+		tone: "text-danger",
+	},
+	{
+		max: 55,
+		key: "fair",
+		labelKey: "tools.password.levels.fair",
+		tone: "text-danger",
+	},
+	{
+		max: 75,
+		key: "good",
+		labelKey: "tools.password.levels.good",
+		tone: "text-warn",
+	},
+	{
+		max: 95,
+		key: "strong",
+		labelKey: "tools.password.levels.strong",
+		tone: "text-brand",
+	},
+	{
+		max: Infinity,
+		key: "elite",
+		labelKey: "tools.password.levels.elite",
+		tone: "text-brand",
+	},
 ];
 
 /**
@@ -199,7 +226,7 @@ export function scorePassword(password, pool = null) {
 		percent,
 		poolSize: size,
 		key: level.key,
-		label: level.label,
+		label: t(level.labelKey),
 		tone: level.tone,
 	};
 }
@@ -210,20 +237,34 @@ export function scorePassword(password, pool = null) {
  * the number is there to make "add four more characters" concrete.
  */
 export function crackTime(bits) {
-	if (bits <= 0) return "بلافاصله";
+	if (bits <= 0) return t("tools.password.crack.instant");
 	const seconds = 2 ** (bits - 1) / 1e11;
-	if (seconds < 1) return "کمتر از یک ثانیه";
-	if (seconds < 60) return `${Math.round(seconds)} ثانیه`;
+	if (seconds < 1) return t("tools.password.crack.subSecond");
+	if (seconds < 60)
+		return t("tools.password.crack.seconds", { count: Math.round(seconds) });
 	const minutes = seconds / 60;
-	if (minutes < 60) return `${Math.round(minutes)} دقیقه`;
+	if (minutes < 60)
+		return t("tools.password.crack.minutes", { count: Math.round(minutes) });
 	const hours = minutes / 60;
-	if (hours < 24) return `${Math.round(hours)} ساعت`;
+	if (hours < 24)
+		return t("tools.password.crack.hours", { count: Math.round(hours) });
 	const days = hours / 24;
-	if (days < 365) return `${Math.round(days)} روز`;
+	if (days < 365)
+		return t("tools.password.crack.days", { count: Math.round(days) });
 	const years = days / 365;
-	if (years < 1000) return `${Math.round(years)} سال`;
-	if (years < 1e6) return `${Math.round(years / 1000)} هزار سال`;
-	if (years < 1e9) return `${Math.round(years / 1e6)} میلیون سال`;
-	if (years < 1e12) return `${Math.round(years / 1e9)} میلیارد سال`;
-	return "عملاً بی‌نهایت";
+	if (years < 1000)
+		return t("tools.password.crack.years", { count: Math.round(years) });
+	if (years < 1e6)
+		return t("tools.password.crack.thousandYears", {
+			count: Math.round(years / 1000),
+		});
+	if (years < 1e9)
+		return t("tools.password.crack.millionYears", {
+			count: Math.round(years / 1e6),
+		});
+	if (years < 1e12)
+		return t("tools.password.crack.billionYears", {
+			count: Math.round(years / 1e9),
+		});
+	return t("tools.password.crack.forever");
 }

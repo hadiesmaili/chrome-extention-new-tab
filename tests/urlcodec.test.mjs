@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setLocale } from "../src/i18n/index.js";
 import {
 	buildQuery,
 	convertUrl,
@@ -8,6 +9,8 @@ import {
 	splitUrl,
 	withQuery,
 } from "../src/lib/urlcodec.js";
+
+setLocale("fa");
 
 test("the component codec escapes the reserved characters, the URL one does not", () => {
 	const url = "https://a.test/p?q=1&r=2";

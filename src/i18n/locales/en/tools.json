@@ -1,0 +1,156 @@
+{
+	"jwtError": "Invalid token structure (it must have three parts).",
+	"navAria": "Tool categories",
+	"offlineBadge": "Fully processed in the browser • 100% offline",
+	"heading": "Quick toolbox — {section}",
+	"loadSample": "Load sample JSON",
+	"sampleLoaded": "Sample loaded",
+	"loading": "Loading tool…",
+	"sections": {
+		"json": {
+			"label": "JSON",
+			"hint": "Beautify, minify and check syntax"
+		},
+		"transform": {
+			"label": "Transformer",
+			"hint": "Base64, SHA-256, URL encoding and a full JWT tool"
+		},
+		"micro": {
+			"label": "One-click",
+			"hint": "UUID, timestamp and random password"
+		},
+		"lorem": {
+			"label": "Lorem",
+			"hint": "Generate placeholder text in Persian and Latin"
+		},
+		"image": {
+			"label": "Image editor",
+			"hint": "Convert format, compress, resize, crop and trim transparent edges"
+		},
+		"clipboard": {
+			"label": "Clipboard",
+			"hint": "Text and image history with pinning, search and re-copy"
+		},
+		"pdf": {
+			"label": "Images to PDF",
+			"hint": "Combine several images into one PDF or separate PDFs"
+		},
+		"color": {
+			"label": "Color studio",
+			"hint": "Pick and convert colors between HEX, RGB, HSL, HSV, CMYK and LAB"
+		}
+	},
+	"json": {
+		"fold": "Collapse",
+		"unfold": "Expand",
+		"foldedReadonly": "Expand the collapsed sections to edit",
+		"ready": "Ready — paste or edit your input.",
+		"stats": "{message} — {keys} keys, depth {depth}",
+		"statusEmpty": "Empty",
+		"statusValid": "Valid",
+		"statusError": "Syntax error",
+		"chars": "{n} characters",
+		"beautify": "Beautify",
+		"beautified": "Beautified",
+		"minify": "Minify",
+		"minified": "Minified",
+		"check": "Check syntax",
+		"syntaxOk": "Syntax is valid",
+		"copyPane": "Copy this pane",
+		"copied": "JSON copied",
+		"clear": "Clear text",
+		"closeSplit": "Close split",
+		"indentSize": "Indent size",
+		"spaces": "{n} spaces",
+		"splitVertical": "Vertical split",
+		"splitHorizontal": "Horizontal split",
+		"fullscreen": "Fullscreen",
+		"exitFullscreen": "Exit fullscreen",
+		"secondPlaceholder": "Paste a second JSON to compare",
+		"fullscreenTitle": "JSON formatter and validator"
+	},
+	"lorem": {
+		"title": "Lorem ipsum generator",
+		"persian": "Persian",
+		"latin": "Latin",
+		"paragraphCount": "Number of paragraphs",
+		"paragraphs_one": "{n} paragraph",
+		"paragraphs_other": "{n} paragraphs",
+		"words_one": "{n} word",
+		"words_other": "{n} words",
+		"length": "Text length",
+		"short": "Short",
+		"medium": "Medium",
+		"long": "Long",
+		"copied": "Text copied",
+		"copy": "Copy text",
+		"regenerate": "Regenerate text"
+	},
+	"micro": {
+		"title": "One-click tools",
+		"copied": "{label} copied",
+		"reroll": "Regenerate",
+		"copy": "Copy",
+		"uuid": {
+			"label": "Random UUID v4",
+			"copy": "UUID"
+		},
+		"epoch": {
+			"label": "Live timestamp (Epoch)",
+			"copy": "Timestamp"
+		},
+		"password": {
+			"label": "Secure random password",
+			"copy": "Password"
+		},
+		"nationalId": {
+			"label": "Random Iranian national ID (valid)",
+			"copy": "National ID"
+		},
+		"postalCode": {
+			"label": "Random Iranian postal code (valid)",
+			"copy": "Postal code"
+		}
+	},
+	"password": {
+		"generated": "Generated password",
+		"length": "Length",
+		"bitsCrack": "{bits} bits • time to crack: {time}",
+		"ambiguousHint": "Exclude look-alike characters such as I, l, 1, O and 0",
+		"ambiguous": "No ambiguous characters",
+		"sets": {
+			"lower": "Lowercase letters",
+			"upper": "Uppercase letters",
+			"digit": "Digits",
+			"symbol": "Symbols"
+		},
+		"levels": {
+			"weak": "Very weak",
+			"fair": "Weak",
+			"good": "Moderate",
+			"strong": "Strong",
+			"elite": "Very strong"
+		},
+		"crack": {
+			"instant": "Instantly",
+			"subSecond": "Less than a second",
+			"seconds_one": "{count} second",
+			"seconds_other": "{count} seconds",
+			"minutes_one": "{count} minute",
+			"minutes_other": "{count} minutes",
+			"hours_one": "{count} hour",
+			"hours_other": "{count} hours",
+			"days_one": "{count} day",
+			"days_other": "{count} days",
+			"years_one": "{count} year",
+			"years_other": "{count} years",
+			"thousandYears_one": "{count} thousand years",
+			"thousandYears_other": "{count} thousand years",
+			"millionYears_one": "{count} million years",
+			"millionYears_other": "{count} million years",
+			"billionYears_one": "{count} billion years",
+			"billionYears_other": "{count} billion years",
+			"forever": "Practically infinite"
+		}
+	}
+}

@@ -1,7 +1,9 @@
-// URL encoding, decoding and query-string surgery for the «URL» tool.
+// URL encoding, decoding and query-string surgery for the URL tool.
 //
 // Pure and offline: `encodeURIComponent` and friends plus a little parsing on
 // top, so all of it is unit testable under node.
+
+import { t } from "../i18n/index.js";
 
 /* ---------------------------------------------------------------- codec -- */
 
@@ -16,23 +18,23 @@
 export const URL_MODES = [
 	{
 		key: "encode-component",
-		label: "کدگذاری پارامتر",
-		hint: "encodeURIComponent — برای مقدار یک پارامتر یا بخشی از مسیر",
+		labelKey: "transformer.url.modes.encodeComponent.label",
+		hintKey: "transformer.url.modes.encodeComponent.hint",
 	},
 	{
 		key: "decode-component",
-		label: "کدگشایی پارامتر",
-		hint: "decodeURIComponent — بازگرداندن مقدار کدگذاری‌شده",
+		labelKey: "transformer.url.modes.decodeComponent.label",
+		hintKey: "transformer.url.modes.decodeComponent.hint",
 	},
 	{
 		key: "encode-url",
-		label: "کدگذاری آدرس کامل",
-		hint: "encodeURI — نویسه‌های ساختاری مثل : / ? & دست‌نخورده می‌مانند",
+		labelKey: "transformer.url.modes.encodeUrl.label",
+		hintKey: "transformer.url.modes.encodeUrl.hint",
 	},
 	{
 		key: "decode-url",
-		label: "کدگشایی آدرس کامل",
-		hint: "decodeURI — ساختار آدرس حفظ می‌شود",
+		labelKey: "transformer.url.modes.decodeUrl.label",
+		hintKey: "transformer.url.modes.decodeUrl.hint",
 	},
 ];
 
@@ -59,12 +61,12 @@ export function convertUrl(mode, input) {
 			case "decode-url":
 				return { ok: true, output: decodeURI(text) };
 			default:
-				return { ok: false, error: "حالت تبدیل ناشناخته است." };
+				return { ok: false, error: t("transformer.url.err.unknownMode") };
 		}
 	} catch {
 		return {
 			ok: false,
-			error: "ورودی یک رشته کدگذاری‌شده معتبر نیست — دنباله‌های ٪ را بررسی کنید.",
+			error: t("transformer.url.err.invalid"),
 		};
 	}
 }

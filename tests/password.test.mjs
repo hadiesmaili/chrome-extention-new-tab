@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setLocale } from "../src/i18n/index.js";
 import {
 	activeSets,
 	CHARSETS,
@@ -12,6 +13,8 @@ import {
 	poolSize,
 	scorePassword,
 } from "../src/lib/password.js";
+
+setLocale("fa");
 
 test("the generated password honours length, sets and the ambiguity switch", () => {
 	const password = generatePassword({ length: 24 });

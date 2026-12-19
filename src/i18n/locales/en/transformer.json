@@ -1,0 +1,192 @@
+{
+	"title": "Text and crypto transformer",
+	"subtitle": "Base64, SHA-256, URL encoding and a full JWT tool — all in the browser",
+	"copied": "{label} copied",
+	"families": {
+		"text": "Text and hash",
+		"url": "URL",
+		"jwt": "JWT"
+	},
+	"common": {
+		"input": "Input",
+		"output": "Output",
+		"chars_one": "{n} character",
+		"chars_other": "{n} characters",
+		"clearInput": "Clear input",
+		"outputToInput": "Output to input",
+		"copyOutput": "Copy output"
+	},
+	"text": {
+		"inputAria": "Transformer input",
+		"outputAria": "Transformer output",
+		"done": "{label} done",
+		"empty": "Paste or type an input — the conversion happens right there.",
+		"modes": {
+			"base64Encode": {
+				"label": "Base64 encode",
+				"hint": "Converts text to Base64"
+			},
+			"base64Decode": {
+				"label": "Base64 decode",
+				"hint": "Converts Base64 back to text"
+			},
+			"sha256": {
+				"label": "SHA-256 hash",
+				"hint": "A 64-character fingerprint — not reversible"
+			}
+		}
+	},
+	"url": {
+		"sample": "https://example.com/search?q=hello world&page=2&tag=a&tag=b#results",
+		"inputAria": "URL converter input",
+		"outputAria": "URL converter output",
+		"valid": "The URL is valid — its parts and parameters are broken down below.",
+		"convertedOnly": "Converted — the string is not a full URL, so the parts breakdown is unavailable.",
+		"paramCount_one": "{n} parameter",
+		"paramCount_other": "{n} parameters",
+		"partsTitle": "URL parts",
+		"queryTitle": "Query parameters",
+		"queryHint": "editing a value rewrites the URL above",
+		"addParam": "New parameter",
+		"noQuery": "No query found — paste a URL with ?key=value.",
+		"paramName": "Parameter name {index}",
+		"paramValue": "Value of parameter {key}",
+		"paramRemove": "Remove parameter {key}",
+		"queryLabel": "Query",
+		"copyQuery": "Copy encoded query",
+		"parts": {
+			"protocol": "Protocol",
+			"username": "Username",
+			"password": "Password",
+			"host": "Host",
+			"port": "Port",
+			"path": "Path",
+			"query": "Query",
+			"hash": "Fragment"
+		},
+		"modes": {
+			"encodeComponent": {
+				"label": "Encode parameter",
+				"hint": "encodeURIComponent — for a parameter value or part of a path"
+			},
+			"decodeComponent": {
+				"label": "Decode parameter",
+				"hint": "decodeURIComponent — restores the encoded value"
+			},
+			"encodeUrl": {
+				"label": "Encode full URL",
+				"hint": "encodeURI — structural characters like : / ? & are left untouched"
+			},
+			"decodeUrl": {
+				"label": "Decode full URL",
+				"hint": "decodeURI — the URL structure is preserved"
+			}
+		},
+		"err": {
+			"unknownMode": "Unknown conversion mode.",
+			"invalid": "The input is not a valid encoded string — check the % sequences."
+		}
+	},
+	"jwt": {
+		"modes": {
+			"decode": {
+				"label": "Decode and verify",
+				"hint": "Open a token and check its signature with a secret"
+			},
+			"encode": {
+				"label": "Build and sign",
+				"hint": "Build a new token with the HMAC family"
+			}
+		},
+		"token": "Token",
+		"clearToken": "Clear token",
+		"tokenAria": "JWT token",
+		"headerPayload": "Header and payload",
+		"headerPayloadAria": "Token header and payload",
+		"claimCount_one": "{n} claim",
+		"claimCount_other": "{n} claims",
+		"copyDecoded": "Copy decoded output",
+		"decodedLabel": "Decoded token",
+		"opened": "Token opened — {alg}",
+		"noAlg": "no algorithm",
+		"pasteHint": "Paste a token — decoding is entirely local and the token never leaves this page.",
+		"partCount_one": "{n} part",
+		"partCount_other": "{n} parts",
+		"expiredAgo": "Expired {span} ago",
+		"validFor": "Valid for another {span}",
+		"notYetValid": "Not valid yet (nbf)",
+		"issuedAgo": "Issued {span} ago",
+		"verifyTitle": "Verify signature",
+		"hmacOnly": "HMAC family only",
+		"secret": "Secret key",
+		"secretHint": "The key never leaves this page",
+		"verifyNote": "A signature only says the token has not been tampered with. Anyone holding the key can mint a valid token — never enter a real key into any tool.",
+		"claimsTitle": "Claims",
+		"claimItems_one": "{n} item",
+		"claimItems_other": "{n} items",
+		"colClaim": "Claim",
+		"colValue": "Value",
+		"colMeaning": "Meaning",
+		"timeClaim": "Time",
+		"privateClaim": "Private claim",
+		"noClaims": "Nothing to show — paste a valid token.",
+		"err": {
+			"payloadJson": "The payload is not valid JSON: {message}",
+			"headerJson": "The header is not valid JSON: {message}",
+			"parts": "A JWT must have exactly three dot-separated parts.",
+			"segment": "{name} cannot be decoded — corrupt Base64URL or JSON.",
+			"unsupportedAlg": "The algorithm {alg} is not supported.",
+			"secretRequired": "A secret key is required to sign."
+		},
+		"built": "Token built",
+		"payloadLabel": "Payload (claims, as JSON)",
+		"refreshTimes": "Fresh iat and exp",
+		"payloadAria": "Token payload",
+		"builtToken": "Built token",
+		"copyToken": "Copy token",
+		"tokenLabel": "Token",
+		"algorithm": "Algorithm",
+		"extraHeader": "Extra header",
+		"extraHeaderHint": "alg and typ are written automatically",
+		"build": "Build and sign token",
+		"signed": "Token signed with {alg}",
+		"header": "Header",
+		"payload": "Payload",
+		"verify": {
+			"incomplete": "The token structure is incomplete.",
+			"noAlg": "The header has no algorithm.",
+			"none": "The none algorithm means the token has no signature at all.",
+			"unsupported": "Checking {alg} is not possible in this tool — HMAC family only.",
+			"needSecret": "Enter the secret key.",
+			"valid": "The signature is valid with this key.",
+			"mismatch": "The signature does not match this key.",
+			"failed": "Signature check failed."
+		},
+		"claims": {
+			"iss": "Issuer",
+			"sub": "Subject / user ID",
+			"aud": "Audience",
+			"exp": "Expiration time",
+			"nbf": "Not before",
+			"iat": "Issued at",
+			"jti": "Unique token ID",
+			"typ": "Token type",
+			"alg": "Signing algorithm",
+			"kid": "Key ID"
+		},
+		"span": {
+			"seconds_one": "{count} second",
+			"seconds_other": "{count} seconds",
+			"minutes_one": "{count} minute",
+			"minutes_other": "{count} minutes",
+			"hours_one": "{count} hour",
+			"hours_other": "{count} hours",
+			"days_one": "{count} day",
+			"days_other": "{count} days",
+			"months_one": "{count} month",
+			"months_other": "{count} months",
+			"years_one": "{count} year",
+			"years_other": "{count} years"
+		}
+	}
+}

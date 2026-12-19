@@ -1,4 +1,7 @@
-// JWT decoding, signing and verification for the «JWT» tool.
+// JWT decoding, signing and verification for the JWT tool.
+
+import { t } from "../i18n/index.js";
+
 //
 // Everything runs in the page: the HMAC comes from WebCrypto, which both the
 // browser and node expose as `crypto.subtle`, so the signing path is testable
@@ -71,7 +74,7 @@ export function decodeToken(token) {
 	};
 	if (!raw) return result;
 	if (parts.length !== 3) {
-		result.errors.push("یک JWT باید دقیقاً سه بخش جداشده با نقطه داشته باشد.");
+		result.errors.push(t("transformer.jwt.err.parts"));
 		if (parts.length < 2) return result;
 	}
 
@@ -79,15 +82,13 @@ export function decodeToken(token) {
 		try {
 			return JSON.parse(base64UrlToText(segment));
 		} catch {
-			result.errors.push(
-				`${name} قابل رمزگشایی نیست — Base64URL یا JSON خراب.`,
-			);
+			result.errors.push(t("transformer.jwt.err.segment", { name }));
 			return null;
 		}
 	};
 
-	result.header = read(parts[0], "هدر");
-	result.payload = read(parts[1], "محتوا");
+	result.header = read(parts[0], t("transformer.jwt.header"));
+	result.payload = read(parts[1], t("transformer.jwt.payload"));
 	result.valid =
 		parts.length === 3 && Boolean(result.header) && Boolean(result.payload);
 	return result;
@@ -95,20 +96,24 @@ export function decodeToken(token) {
 
 /* -------------------------------------------------------------- claims -- */
 
-/** The registered claims, with what each one means. Anything not listed is a
+/** The registered claims, as translation keys for what each one means. Anything not listed is a
     private claim and is shown without a description. */
 export const CLAIM_LABELS = {
-	iss: "صادرکننده (issuer)",
-	sub: "موضوع / شناسه کاربر (subject)",
-	aud: "مخاطب (audience)",
-	exp: "زمان انقضا (expiration)",
-	nbf: "معتبر از (not before)",
-	iat: "زمان صدور (issued at)",
-	jti: "شناسه یکتای توکن",
-	typ: "نوع توکن",
-	alg: "الگوریتم امضا",
-	kid: "شناسه کلید",
+	iss: "transformer.jwt.claims.iss",
+	sub: "transformer.jwt.claims.sub",
+	aud: "transformer.jwt.claims.aud",
+	exp: "transformer.jwt.claims.exp",
+	nbf: "transformer.jwt.claims.nbf",
+	iat: "transformer.jwt.claims.iat",
+	jti: "transformer.jwt.claims.jti",
+	typ: "transformer.jwt.claims.typ",
+	alg: "transformer.jwt.claims.alg",
+	kid: "transformer.jwt.claims.kid",
 };
+
+/** The translated description of a registered claim, or null for a private one. */
+export const claimLabel = (name) =>
+	CLAIM_LABELS[name] ? t(CLAIM_LABELS[name]) : null;
 
 /** Claims whose value is a seconds-since-epoch timestamp. */
 export const TIME_CLAIMS = ["exp", "nbf", "iat", "auth_time", "updated_at"];
@@ -142,15 +147,23 @@ export function tokenTiming(payload, now = Date.now()) {
 	return timing;
 }
 
-/** A span of seconds as Persian text, used for "منقضی تا…" and "صادرشده…". */
+/** A span of seconds as localized text, used for "expires in…" and "issued…ago". */
 export function humanSpan(seconds) {
 	const value = Math.abs(Math.round(seconds));
-	if (value < 60) return `${value} ثانیه`;
-	if (value < 3600) return `${Math.round(value / 60)} دقیقه`;
-	if (value < 86400) return `${Math.round(value / 3600)} ساعت`;
-	if (value < 2592000) return `${Math.round(value / 86400)} روز`;
-	if (value < 31536000) return `${Math.round(value / 2592000)} ماه`;
-	return `${Math.round(value / 31536000)} سال`;
+	if (value < 60) return t("transformer.jwt.span.seconds", { count: value });
+	if (value < 3600)
+		return t("transformer.jwt.span.minutes", { count: Math.round(value / 60) });
+	if (value < 86400)
+		return t("transformer.jwt.span.hours", { count: Math.round(value / 3600) });
+	if (value < 2592000)
+		return t("transformer.jwt.span.days", { count: Math.round(value / 86400) });
+	if (value < 31536000)
+		return t("transformer.jwt.span.months", {
+			count: Math.round(value / 2592000),
+		});
+	return t("transformer.jwt.span.years", {
+		count: Math.round(value / 31536000),
+	});
 }
 
 /* ------------------------------------------------------- sign / verify -- */
@@ -187,8 +200,8 @@ export async function signToken({
 	alg = "HS256",
 }) {
 	const hash = hashFor(alg);
-	if (!hash) throw new Error(`الگوریتم ${alg} پشتیبانی نمی‌شود.`);
-	if (!secret) throw new Error("برای امضا یک کلید مخفی لازم است.");
+	if (!hash) throw new Error(t("transformer.jwt.err.unsupportedAlg", { alg }));
+	if (!secret) throw new Error(t("transformer.jwt.err.secretRequired"));
 
 	const fullHeader = { ...header, alg, typ: header.typ ?? "JWT" };
 	const input = signingInput(fullHeader, payload);
@@ -212,17 +225,25 @@ export async function verifyToken(token, secret) {
 		.trim()
 		.split(".");
 	if (parts.length !== 3)
-		return { ok: false, checked: false, reason: "ساختار توکن کامل نیست." };
+		return {
+			ok: false,
+			checked: false,
+			reason: t("transformer.jwt.verify.incomplete"),
+		};
 
 	const { header } = decodeToken(token);
 	const alg = header?.alg;
 	if (!alg)
-		return { ok: false, checked: false, reason: "هدر الگوریتمی ندارد." };
+		return {
+			ok: false,
+			checked: false,
+			reason: t("transformer.jwt.verify.noAlg"),
+		};
 	if (alg === "none")
 		return {
 			ok: false,
 			checked: true,
-			reason: "الگوریتم none یعنی توکن اصلاً امضا ندارد.",
+			reason: t("transformer.jwt.verify.none"),
 		};
 
 	const hash = hashFor(alg);
@@ -230,10 +251,14 @@ export async function verifyToken(token, secret) {
 		return {
 			ok: false,
 			checked: false,
-			reason: `بررسی ${alg} در این ابزار ممکن نیست — فقط خانواده HMAC.`,
+			reason: t("transformer.jwt.verify.unsupported", { alg }),
 		};
 	if (!secret)
-		return { ok: false, checked: false, reason: "کلید مخفی را وارد کنید." };
+		return {
+			ok: false,
+			checked: false,
+			reason: t("transformer.jwt.verify.needSecret"),
+		};
 
 	try {
 		const key = await hmacKey(secret, hash, ["verify"]);
@@ -246,9 +271,15 @@ export async function verifyToken(token, secret) {
 		return {
 			ok,
 			checked: true,
-			reason: ok ? "امضا با این کلید معتبر است." : "امضا با این کلید نمی‌خواند.",
+			reason: ok
+				? t("transformer.jwt.verify.valid")
+				: t("transformer.jwt.verify.mismatch"),
 		};
 	} catch {
-		return { ok: false, checked: false, reason: "بررسی امضا شکست خورد." };
+		return {
+			ok: false,
+			checked: false,
+			reason: t("transformer.jwt.verify.failed"),
+		};
 	}
 }

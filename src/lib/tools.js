@@ -1,5 +1,6 @@
-// Pure, offline developer utilities used by the "ابزارهای فوری" tab.
+// Pure, offline developer utilities used by the Quick Tools tab.
 
+import { t } from "../i18n/index.js";
 import { generatePassword } from "./password.js";
 
 export const uuidV4 = () =>
@@ -76,8 +77,7 @@ export async function sha256(text) {
 /** JWT payload/header decode — no signature verification, just inspection. */
 export function decodeJwt(token) {
 	const parts = token.trim().split(".");
-	if (parts.length < 2)
-		throw new Error("ساختار توکن معتبر نیست (باید سه بخش داشته باشد).");
+	if (parts.length < 2) throw new Error(t("tools.jwtError"));
 	const seg = (s) =>
 		JSON.parse(decodeBase64(s.replace(/-/g, "+").replace(/_/g, "/")));
 	return {

@@ -1,0 +1,181 @@
+{
+	"title": "مبدل متن و رمزنگاری",
+	"subtitle": "Base64، SHA-256، کدگذاری آدرس و ابزار کامل JWT — همگی در مرورگر",
+	"copied": "{label} کپی شد",
+	"families": {
+		"text": "متن و هش",
+		"url": "URL",
+		"jwt": "JWT"
+	},
+	"common": {
+		"input": "ورودی",
+		"output": "خروجی",
+		"chars_other": "{n} نویسه",
+		"clearInput": "پاک کردن ورودی",
+		"outputToInput": "خروجی به ورودی",
+		"copyOutput": "کپی خروجی"
+	},
+	"text": {
+		"inputAria": "ورودی مبدل",
+		"outputAria": "خروجی مبدل",
+		"done": "{label} انجام شد",
+		"empty": "ورودی را بچسبانید یا بنویسید — تبدیل همان‌جا انجام می‌شود.",
+		"modes": {
+			"base64Encode": {
+				"label": "Base64 رمزگذاری",
+				"hint": "متن را به Base64 تبدیل می‌کند"
+			},
+			"base64Decode": {
+				"label": "Base64 رمزگشایی",
+				"hint": "Base64 را به متن برمی‌گرداند"
+			},
+			"sha256": {
+				"label": "هش SHA-256",
+				"hint": "اثر انگشت ۶۴ نویسه‌ای — بازگشت‌پذیر نیست"
+			}
+		}
+	},
+	"url": {
+		"sample": "https://example.com/جستجو?q=سلام دنیا&page=2&tag=a&tag=b#results",
+		"inputAria": "ورودی تبدیل آدرس",
+		"outputAria": "خروجی تبدیل آدرس",
+		"valid": "آدرس معتبر است — اجزا و پارامترها پایین تفکیک شده‌اند.",
+		"convertedOnly": "تبدیل انجام شد — رشته یک آدرس کامل نیست، پس تفکیک اجزا در دسترس نیست.",
+		"paramCount_other": "{n} پارامتر",
+		"partsTitle": "اجزای آدرس",
+		"queryTitle": "پارامترهای پرس‌وجو",
+		"queryHint": "ویرایش هر مقدار، آدرس بالا را بازنویسی می‌کند",
+		"addParam": "پارامتر تازه",
+		"noQuery": "پرس‌وجویی پیدا نشد — یک آدرس با ?key=value بچسبانید.",
+		"paramName": "نام پارامتر {index}",
+		"paramValue": "مقدار پارامتر {key}",
+		"paramRemove": "حذف پارامتر {key}",
+		"queryLabel": "پرس‌وجو",
+		"copyQuery": "کپی پرس‌وجوی کدگذاری‌شده",
+		"parts": {
+			"protocol": "پروتکل",
+			"username": "نام کاربری",
+			"password": "گذرواژه",
+			"host": "میزبان",
+			"port": "پورت",
+			"path": "مسیر",
+			"query": "پرس‌وجو",
+			"hash": "لنگر"
+		},
+		"modes": {
+			"encodeComponent": {
+				"label": "کدگذاری پارامتر",
+				"hint": "encodeURIComponent — برای مقدار یک پارامتر یا بخشی از مسیر"
+			},
+			"decodeComponent": {
+				"label": "کدگشایی پارامتر",
+				"hint": "decodeURIComponent — بازگرداندن مقدار کدگذاری‌شده"
+			},
+			"encodeUrl": {
+				"label": "کدگذاری آدرس کامل",
+				"hint": "encodeURI — نویسه‌های ساختاری مثل : / ? & دست‌نخورده می‌مانند"
+			},
+			"decodeUrl": {
+				"label": "کدگشایی آدرس کامل",
+				"hint": "decodeURI — ساختار آدرس حفظ می‌شود"
+			}
+		},
+		"err": {
+			"unknownMode": "حالت تبدیل ناشناخته است.",
+			"invalid": "ورودی یک رشته کدگذاری‌شده معتبر نیست — دنباله‌های ٪ را بررسی کنید."
+		}
+	},
+	"jwt": {
+		"modes": {
+			"decode": {
+				"label": "رمزگشایی و بررسی",
+				"hint": "باز کردن توکن و بررسی امضا با کلید مخفی"
+			},
+			"encode": {
+				"label": "ساخت و امضا",
+				"hint": "ساخت توکن تازه با خانواده HMAC"
+			}
+		},
+		"token": "توکن",
+		"clearToken": "پاک کردن توکن",
+		"tokenAria": "توکن JWT",
+		"headerPayload": "هدر و محتوا",
+		"headerPayloadAria": "هدر و محتوای توکن",
+		"claimCount_other": "{n} ادعا",
+		"copyDecoded": "کپی خروجی رمزگشایی‌شده",
+		"decodedLabel": "توکن رمزگشایی‌شده",
+		"opened": "توکن باز شد — {alg}",
+		"noAlg": "بدون الگوریتم",
+		"pasteHint": "یک توکن بچسبانید — رمزگشایی کاملاً محلی است و توکن از این صفحه خارج نمی‌شود.",
+		"partCount_other": "{n} بخش",
+		"expiredAgo": "منقضی شده — {span} پیش",
+		"validFor": "معتبر تا {span} دیگر",
+		"notYetValid": "هنوز معتبر نشده (nbf)",
+		"issuedAgo": "{span} پیش صادر شده",
+		"verifyTitle": "بررسی امضا",
+		"hmacOnly": "فقط خانواده HMAC",
+		"secret": "کلید مخفی",
+		"secretHint": "کلید از این صفحه خارج نمی‌شود",
+		"verifyNote": "امضا فقط می‌گوید توکن دست‌کاری نشده. هر کسی که کلید را داشته باشد می‌تواند توکن معتبر بسازد — کلید واقعی را در هیچ ابزاری وارد نکنید.",
+		"claimsTitle": "ادعاها (claims)",
+		"claimItems_other": "{n} مورد",
+		"colClaim": "ادعا",
+		"colValue": "مقدار",
+		"colMeaning": "معنی",
+		"timeClaim": "زمان",
+		"privateClaim": "ادعای اختصاصی",
+		"noClaims": "محتوایی برای نمایش نیست — یک توکن معتبر بچسبانید.",
+		"err": {
+			"payloadJson": "محتوا JSON معتبر نیست: {message}",
+			"headerJson": "هدر JSON معتبر نیست: {message}",
+			"parts": "یک JWT باید دقیقاً سه بخش جداشده با نقطه داشته باشد.",
+			"segment": "{name} قابل رمزگشایی نیست — Base64URL یا JSON خراب.",
+			"unsupportedAlg": "الگوریتم {alg} پشتیبانی نمی‌شود.",
+			"secretRequired": "برای امضا یک کلید مخفی لازم است."
+		},
+		"built": "توکن ساخته شد",
+		"payloadLabel": "محتوا (ادعاها، به شکل JSON)",
+		"refreshTimes": "iat و exp تازه",
+		"payloadAria": "محتوای توکن",
+		"builtToken": "توکن ساخته‌شده",
+		"copyToken": "کپی توکن",
+		"tokenLabel": "توکن",
+		"algorithm": "الگوریتم",
+		"extraHeader": "هدر اضافه",
+		"extraHeaderHint": "alg و typ خودکار نوشته می‌شوند",
+		"build": "ساخت و امضای توکن",
+		"signed": "توکن با {alg} امضا شد",
+		"header": "هدر",
+		"payload": "محتوا",
+		"verify": {
+			"incomplete": "ساختار توکن کامل نیست.",
+			"noAlg": "هدر الگوریتمی ندارد.",
+			"none": "الگوریتم none یعنی توکن اصلاً امضا ندارد.",
+			"unsupported": "بررسی {alg} در این ابزار ممکن نیست — فقط خانواده HMAC.",
+			"needSecret": "کلید مخفی را وارد کنید.",
+			"valid": "امضا با این کلید معتبر است.",
+			"mismatch": "امضا با این کلید نمی‌خواند.",
+			"failed": "بررسی امضا شکست خورد."
+		},
+		"claims": {
+			"iss": "صادرکننده (issuer)",
+			"sub": "موضوع / شناسه کاربر (subject)",
+			"aud": "مخاطب (audience)",
+			"exp": "زمان انقضا (expiration)",
+			"nbf": "معتبر از (not before)",
+			"iat": "زمان صدور (issued at)",
+			"jti": "شناسه یکتای توکن",
+			"typ": "نوع توکن",
+			"alg": "الگوریتم امضا",
+			"kid": "شناسه کلید"
+		},
+		"span": {
+			"seconds_other": "{count} ثانیه",
+			"minutes_other": "{count} دقیقه",
+			"hours_other": "{count} ساعت",
+			"days_other": "{count} روز",
+			"months_other": "{count} ماه",
+			"years_other": "{count} سال"
+		}
+	}
+}

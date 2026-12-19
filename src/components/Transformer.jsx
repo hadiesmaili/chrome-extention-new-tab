@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { getIntlLocale } from "../i18n/index.js";
+import { useT } from "../i18n/react.jsx";
 import { toFa } from "../lib/datetime";
 import {
-	CLAIM_LABELS,
+	claimLabel,
 	decodeToken,
 	HMAC_ALGORITHMS,
 	humanSpan,
@@ -39,10 +41,10 @@ import {
 	useToast,
 } from "./ui";
 
-/* The «مبدل» section. Base64/SHA-256, the URL codecs and the JWT tools used to
-   be three separate rail entries, two of which were a one-line transform and a
-   full panel of the same thing. They are one tool now: every family is the same
-   «ورودی ← خروجی» pair with its own extras under it, so the page does not
+/* The Transformer section. Base64/SHA-256, the URL codecs and the JWT tools used
+   to be three separate rail entries, two of which were a one-line transform and
+   a full panel of the same thing. They are one tool now: every family is the
+   same "input -> output" pair with its own extras under it, so the page does not
    relayout when the family changes and a user who came for a URL encode finds
    the JWT decoder one pill away instead of three rail entries down. */
 
@@ -124,29 +126,32 @@ const StatusBar = ({ ok = true, message, meta }) => (
 /** Level-two navigation: the modes of the picked family. Tinted outline rather
     than the solid fill the family tabs use, so the two levels never look like
     one row of ten equal buttons. */
-const ModeRail = ({ items, value, onChange }) => (
-	<div className="flex flex-wrap gap-1.5">
-		{items.map((item) => {
-			const on = item.key === value;
-			return (
-				<button
-					key={item.key}
-					type="button"
-					onClick={() => onChange(item.key)}
-					aria-pressed={on}
-					title={item.hint}
-					className={`px-3 py-1.5 rounded-xl text-[11px] border transition whitespace-nowrap ${
-						on
-							? "bg-emerald-500/15 text-brand border-emerald-500/40 font-bold"
-							: "bg-canvas text-fgMuted border-borderDark hover:text-fgBody"
-					}`}
-				>
-					{item.label}
-				</button>
-			);
-		})}
-	</div>
-);
+const ModeRail = ({ items, value, onChange }) => {
+	const t = useT();
+	return (
+		<div className="flex flex-wrap gap-1.5">
+			{items.map((item) => {
+				const on = item.key === value;
+				return (
+					<button
+						key={item.key}
+						type="button"
+						onClick={() => onChange(item.key)}
+						aria-pressed={on}
+						title={t(item.hintKey)}
+						className={`px-3 py-1.5 rounded-xl text-[11px] border transition whitespace-nowrap ${
+							on
+								? "bg-emerald-500/15 text-brand border-emerald-500/40 font-bold"
+								: "bg-canvas text-fgMuted border-borderDark hover:text-fgBody"
+						}`}
+					>
+						{t(item.labelKey)}
+					</button>
+				);
+			})}
+		</div>
+	);
+};
 
 /** The read-only output box, shared so the output never looks editable in one
     family and not in another. */
@@ -166,27 +171,28 @@ const OutputBox = ({ value, rows = 5, label }) => (
 const TEXT_MODES = [
 	{
 		key: "base64-encode",
-		label: "Base64 رمزگذاری",
-		hint: "متن را به Base64 تبدیل می‌کند",
+		labelKey: "transformer.text.modes.base64Encode.label",
+		hintKey: "transformer.text.modes.base64Encode.hint",
 	},
 	{
 		key: "base64-decode",
-		label: "Base64 رمزگشایی",
-		hint: "Base64 را به متن برمی‌گرداند",
+		labelKey: "transformer.text.modes.base64Decode.label",
+		hintKey: "transformer.text.modes.base64Decode.hint",
 	},
 	{
 		key: "sha256",
-		label: "هش SHA-256",
-		// Marked one-way so the «خروجی به ورودی» button is not offered for it:
+		labelKey: "transformer.text.modes.sha256.label",
+		// Marked one-way so the "output to input" button is not offered for it:
 		// feeding a digest back in would just hash the hash.
 		oneWay: true,
-		hint: "اثر انگشت ۶۴ نویسه‌ای — بازگشت‌پذیر نیست",
+		hintKey: "transformer.text.modes.sha256.hint",
 	},
 ];
 
 const TEXT_MODE_KEYS = TEXT_MODES.map((mode) => mode.key);
 
 function TextFamily({ mode, fa, onCopy }) {
+	const t = useT();
 	const [input, setInput] = useState("DevTab Client");
 	const [output, setOutput] = useState("");
 	const [error, setError] = useState(null);
@@ -237,11 +243,14 @@ function TextFamily({ mode, fa, onCopy }) {
 		<div className="space-y-3">
 			<Panes>
 				<Pane
-					label="ورودی"
-					meta={`${num(input.length, fa)} نویسه`}
+					label={t("transformer.common.input")}
+					meta={t("transformer.common.chars", {
+						count: input.length,
+						n: num(input.length, fa),
+					})}
 					actions={
 						<PaneBtn
-							title="پاک کردن ورودی"
+							title={t("transformer.common.clearInput")}
 							onClick={() => setInput("")}
 							disabled={!input}
 						>
@@ -255,19 +264,26 @@ function TextFamily({ mode, fa, onCopy }) {
 						value={input}
 						onChange={(e) => setInput(e.target.value)}
 						spellCheck={false}
-						aria-label="ورودی مبدل"
+						aria-label={t("transformer.text.inputAria")}
 						className="code-font"
 					/>
 				</Pane>
 
 				<Pane
-					label="خروجی"
-					meta={output ? `${num(output.length, fa)} نویسه` : ""}
+					label={t("transformer.common.output")}
+					meta={
+						output
+							? t("transformer.common.chars", {
+									count: output.length,
+									n: num(output.length, fa),
+								})
+							: ""
+					}
 					actions={
 						<>
 							{!active.oneWay && (
 								<PaneBtn
-									title="خروجی به ورودی"
+									title={t("transformer.common.outputToInput")}
 									onClick={() => setInput(output)}
 									disabled={!output}
 								>
@@ -276,8 +292,8 @@ function TextFamily({ mode, fa, onCopy }) {
 							)}
 							<PaneBtn
 								tone="brand"
-								title="کپی خروجی"
-								onClick={() => onCopy(output, "خروجی")}
+								title={t("transformer.common.copyOutput")}
+								onClick={() => onCopy(output, t("transformer.common.output"))}
 								disabled={!output}
 							>
 								<Icons.copy className="w-3.5 h-3.5" />
@@ -285,7 +301,10 @@ function TextFamily({ mode, fa, onCopy }) {
 						</>
 					}
 				>
-					<OutputBox value={error ? "" : output} label="خروجی مبدل" />
+					<OutputBox
+						value={error ? "" : output}
+						label={t("transformer.text.outputAria")}
+					/>
 				</Pane>
 			</Panes>
 
@@ -294,8 +313,8 @@ function TextFamily({ mode, fa, onCopy }) {
 				message={
 					error ??
 					(output
-						? `${active.label} انجام شد`
-						: "ورودی را بچسبانید یا بنویسید — تبدیل همان‌جا انجام می‌شود.")
+						? t("transformer.text.done", { label: t(active.labelKey) })
+						: t("transformer.text.empty"))
 				}
 				meta={`${num(ms, fa)}ms`}
 			/>
@@ -305,22 +324,20 @@ function TextFamily({ mode, fa, onCopy }) {
 
 /* -------------------------------------------------------------------- URL -- */
 
-const PART_LABELS = {
-	protocol: "پروتکل",
-	username: "نام کاربری",
-	password: "گذرواژه",
-	host: "میزبان",
-	port: "پورت",
-	path: "مسیر",
-	query: "پرس‌وجو",
-	hash: "لنگر",
+const PART_LABEL_KEYS = {
+	protocol: "transformer.url.parts.protocol",
+	username: "transformer.url.parts.username",
+	password: "transformer.url.parts.password",
+	host: "transformer.url.parts.host",
+	port: "transformer.url.parts.port",
+	path: "transformer.url.parts.path",
+	query: "transformer.url.parts.query",
+	hash: "transformer.url.parts.hash",
 };
 
-const URL_SAMPLE =
-	"https://example.com/جستجو?q=سلام دنیا&page=2&tag=a&tag=b#results";
-
 function UrlFamily({ mode, fa, onCopy }) {
-	const [input, setInput] = useState(URL_SAMPLE);
+	const t = useT();
+	const [input, setInput] = useState(() => t("transformer.url.sample"));
 
 	const result = useMemo(() => convertUrl(mode, input), [mode, input]);
 	const parts = useMemo(() => splitUrl(input), [input]);
@@ -342,11 +359,14 @@ function UrlFamily({ mode, fa, onCopy }) {
 		<div className="space-y-3">
 			<Panes>
 				<Pane
-					label="ورودی"
-					meta={`${num(input.length, fa)} نویسه`}
+					label={t("transformer.common.input")}
+					meta={t("transformer.common.chars", {
+						count: input.length,
+						n: num(input.length, fa),
+					})}
 					actions={
 						<PaneBtn
-							title="پاک کردن ورودی"
+							title={t("transformer.common.clearInput")}
 							onClick={() => setInput("")}
 							disabled={!input}
 						>
@@ -360,16 +380,19 @@ function UrlFamily({ mode, fa, onCopy }) {
 						value={input}
 						onChange={(e) => setInput(e.target.value)}
 						spellCheck={false}
-						aria-label="ورودی تبدیل آدرس"
+						aria-label={t("transformer.url.inputAria")}
 						className="code-font"
 					/>
 				</Pane>
 
 				<Pane
-					label="خروجی"
+					label={t("transformer.common.output")}
 					meta={
 						result.ok && result.output
-							? `${num(result.output.length, fa)} نویسه`
+							? t("transformer.common.chars", {
+									count: result.output.length,
+									n: num(result.output.length, fa),
+								})
 							: ""
 					}
 					actions={
@@ -377,7 +400,7 @@ function UrlFamily({ mode, fa, onCopy }) {
 							{/* Swapping the panes is what a codec tool is used for: encode,
 							    then take the result straight back the other way. */}
 							<PaneBtn
-								title="خروجی به ورودی"
+								title={t("transformer.common.outputToInput")}
 								onClick={() => setInput(result.output)}
 								disabled={!result.ok || !result.output}
 							>
@@ -385,8 +408,10 @@ function UrlFamily({ mode, fa, onCopy }) {
 							</PaneBtn>
 							<PaneBtn
 								tone="brand"
-								title="کپی خروجی"
-								onClick={() => onCopy(result.output, "خروجی")}
+								title={t("transformer.common.copyOutput")}
+								onClick={() =>
+									onCopy(result.output, t("transformer.common.output"))
+								}
 								disabled={!result.ok || !result.output}
 							>
 								<Icons.copy className="w-3.5 h-3.5" />
@@ -396,7 +421,7 @@ function UrlFamily({ mode, fa, onCopy }) {
 				>
 					<OutputBox
 						value={result.ok ? result.output : ""}
-						label="خروجی تبدیل آدرس"
+						label={t("transformer.url.outputAria")}
 					/>
 				</Pane>
 			</Panes>
@@ -406,18 +431,21 @@ function UrlFamily({ mode, fa, onCopy }) {
 				message={
 					result.ok
 						? parts
-							? "آدرس معتبر است — اجزا و پارامترها پایین تفکیک شده‌اند."
-							: "تبدیل انجام شد — رشته یک آدرس کامل نیست، پس تفکیک اجزا در دسترس نیست."
+							? t("transformer.url.valid")
+							: t("transformer.url.convertedOnly")
 						: result.error
 				}
-				meta={`${num(pairs.length, fa)} پارامتر`}
+				meta={t("transformer.url.paramCount", {
+					count: pairs.length,
+					n: num(pairs.length, fa),
+				})}
 			/>
 
 			{parts && (
 				<div className="pt-1 space-y-2">
 					<h3 className="text-xs font-bold text-fgBody flex items-center gap-1.5">
 						<Icons.grid className="w-3.5 h-3.5 text-fgMuted" />
-						اجزای آدرس
+						{t("transformer.url.partsTitle")}
 					</h3>
 					<div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
 						{Object.entries(parts)
@@ -428,7 +456,7 @@ function UrlFamily({ mode, fa, onCopy }) {
 									className="min-w-0 bg-canvas border border-borderDark rounded-xl px-3 py-2"
 								>
 									<span className="block text-[10px] text-fgMuted">
-										{PART_LABELS[key] ?? key}
+										{PART_LABEL_KEYS[key] ? t(PART_LABEL_KEYS[key]) : key}
 									</span>
 									<span
 										dir="ltr"
@@ -447,9 +475,9 @@ function UrlFamily({ mode, fa, onCopy }) {
 				<div className="flex items-center justify-between gap-2">
 					<h3 className="text-xs font-bold text-fgBody flex items-center gap-1.5">
 						<Icons.listBullet className="w-3.5 h-3.5 text-fgMuted" />
-						پارامترهای پرس‌وجو
+						{t("transformer.url.queryTitle")}
 						<span className="font-normal text-[11px] text-fgSubtle">
-							— ویرایش هر مقدار، آدرس بالا را بازنویسی می‌کند
+							— {t("transformer.url.queryHint")}
 						</span>
 					</h3>
 					<Button
@@ -457,13 +485,13 @@ function UrlFamily({ mode, fa, onCopy }) {
 						onClick={() => writePairs([...pairs, { key: "key", value: "" }])}
 					>
 						<Icons.plus className="w-3.5 h-3.5" />
-						پارامتر تازه
+						{t("transformer.url.addParam")}
 					</Button>
 				</div>
 
 				{pairs.length === 0 ? (
 					<p className="text-xs text-fgMuted py-2">
-						پرس‌وجویی پیدا نشد — یک آدرس با ?key=value بچسبانید.
+						{t("transformer.url.noQuery")}
 					</p>
 				) : (
 					<div className="space-y-2">
@@ -479,14 +507,18 @@ function UrlFamily({ mode, fa, onCopy }) {
 									dir="ltr"
 									value={pair.key}
 									onChange={(e) => editPair(index, { key: e.target.value })}
-									aria-label={`نام پارامتر ${index + 1}`}
+									aria-label={t("transformer.url.paramName", {
+										index: index + 1,
+									})}
 									className="sm:w-56 code-font"
 								/>
 								<Input
 									dir="ltr"
 									value={pair.value}
 									onChange={(e) => editPair(index, { value: e.target.value })}
-									aria-label={`مقدار پارامتر ${pair.key}`}
+									aria-label={t("transformer.url.paramValue", {
+										key: pair.key,
+									})}
 									className="flex-1 code-font"
 								/>
 								<button
@@ -494,7 +526,9 @@ function UrlFamily({ mode, fa, onCopy }) {
 									onClick={() =>
 										writePairs(pairs.filter((_, i) => i !== index))
 									}
-									aria-label={`حذف پارامتر ${pair.key}`}
+									aria-label={t("transformer.url.paramRemove", {
+										key: pair.key,
+									})}
 									className="p-2 rounded-xl bg-elevated text-fgMuted hover:text-danger transition shrink-0"
 								>
 									<Icons.trash className="w-3.5 h-3.5" />
@@ -503,11 +537,13 @@ function UrlFamily({ mode, fa, onCopy }) {
 						))}
 						<div className="flex justify-end">
 							<Button
-								onClick={() => onCopy(buildQuery(pairs), "پرس‌وجو")}
+								onClick={() =>
+									onCopy(buildQuery(pairs), t("transformer.url.queryLabel"))
+								}
 								disabled={!buildQuery(pairs)}
 							>
 								<Icons.copy className="w-3.5 h-3.5" />
-								کپی پرس‌وجوی کدگذاری‌شده
+								{t("transformer.url.copyQuery")}
 							</Button>
 						</div>
 					</div>
@@ -522,13 +558,13 @@ function UrlFamily({ mode, fa, onCopy }) {
 const JWT_MODES = [
 	{
 		key: "decode",
-		label: "رمزگشایی و بررسی",
-		hint: "باز کردن توکن و بررسی امضا با کلید مخفی",
+		labelKey: "transformer.jwt.modes.decode.label",
+		hintKey: "transformer.jwt.modes.decode.hint",
 	},
 	{
 		key: "encode",
-		label: "ساخت و امضا",
-		hint: "ساخت توکن تازه با خانواده HMAC",
+		labelKey: "transformer.jwt.modes.encode.label",
+		hintKey: "transformer.jwt.modes.encode.hint",
 	},
 ];
 
@@ -568,10 +604,11 @@ function TokenSegments({ parts }) {
 const stamp = (seconds, fa) => {
 	const date = new Date(seconds * 1000);
 	if (Number.isNaN(date.getTime())) return "—";
-	return num(date.toLocaleString("fa-IR"), fa);
+	return num(date.toLocaleString(getIntlLocale()), fa);
 };
 
 function JwtDecoder({ fa, onCopy }) {
+	const t = useT();
 	const [token, setToken] = useState(SAMPLE_TOKEN);
 	const [secret, setSecret] = useState("secret");
 	const [verdict, setVerdict] = useState(null);
@@ -607,11 +644,14 @@ function JwtDecoder({ fa, onCopy }) {
 		<div className="space-y-3">
 			<Panes>
 				<Pane
-					label="توکن"
-					meta={`${num(token.length, fa)} نویسه`}
+					label={t("transformer.jwt.token")}
+					meta={t("transformer.common.chars", {
+						count: token.length,
+						n: num(token.length, fa),
+					})}
 					actions={
 						<PaneBtn
-							title="پاک کردن توکن"
+							title={t("transformer.jwt.clearToken")}
 							onClick={() => {
 								setToken("");
 								setVerdict(null);
@@ -629,19 +669,26 @@ function JwtDecoder({ fa, onCopy }) {
 						onChange={(e) => setToken(e.target.value)}
 						spellCheck={false}
 						placeholder="eyJhbGciOiJIUzI1NiJ9…"
-						aria-label="توکن JWT"
+						aria-label={t("transformer.jwt.tokenAria")}
 						className="code-font"
 					/>
 				</Pane>
 
 				<Pane
-					label="هدر و محتوا"
-					meta={output ? `${num(claims.length, fa)} ادعا` : ""}
+					label={t("transformer.jwt.headerPayload")}
+					meta={
+						output
+							? t("transformer.jwt.claimCount", {
+									count: claims.length,
+									n: num(claims.length, fa),
+								})
+							: ""
+					}
 					actions={
 						<PaneBtn
 							tone="brand"
-							title="کپی خروجی رمزگشایی‌شده"
-							onClick={() => onCopy(output, "توکن رمزگشایی‌شده")}
+							title={t("transformer.jwt.copyDecoded")}
+							onClick={() => onCopy(output, t("transformer.jwt.decodedLabel"))}
 							disabled={!output}
 						>
 							<Icons.copy className="w-3.5 h-3.5" />
@@ -650,7 +697,11 @@ function JwtDecoder({ fa, onCopy }) {
 				>
 					{/* Eight rows rather than the five the other families use: a decoded
 					    token is a nested object, and five rows cut it off mid-payload. */}
-					<OutputBox value={output} rows={8} label="هدر و محتوای توکن" />
+					<OutputBox
+						value={output}
+						rows={8}
+						label={t("transformer.jwt.headerPayloadAria")}
+					/>
 				</Pane>
 			</Panes>
 
@@ -661,10 +712,15 @@ function JwtDecoder({ fa, onCopy }) {
 					ok={Boolean(output)}
 					message={
 						output
-							? `توکن باز شد — ${decoded.header?.alg ?? "بدون الگوریتم"}`
-							: "یک توکن بچسبانید — رمزگشایی کاملاً محلی است و توکن از این صفحه خارج نمی‌شود."
+							? t("transformer.jwt.opened", {
+									alg: decoded.header?.alg ?? t("transformer.jwt.noAlg"),
+								})
+							: t("transformer.jwt.pasteHint")
 					}
-					meta={`${num(decoded.parts.length, fa)} بخش`}
+					meta={t("transformer.jwt.partCount", {
+						count: decoded.parts.length,
+						n: num(decoded.parts.length, fa),
+					})}
 				/>
 			)}
 
@@ -683,18 +739,22 @@ function JwtDecoder({ fa, onCopy }) {
 							}`}
 						>
 							{timing.expired
-								? `منقضی شده — ${humanSpan(timing.expiresIn)} پیش`
-								: `معتبر تا ${humanSpan(timing.expiresIn)} دیگر`}
+								? t("transformer.jwt.expiredAgo", {
+										span: humanSpan(timing.expiresIn),
+									})
+								: t("transformer.jwt.validFor", {
+										span: humanSpan(timing.expiresIn),
+									})}
 						</span>
 					)}
 					{timing.premature && (
 						<span className="text-[11px] px-2.5 py-1 rounded-full border text-warn bg-amber-500/10 border-amber-500/30">
-							هنوز معتبر نشده (nbf)
+							{t("transformer.jwt.notYetValid")}
 						</span>
 					)}
 					{timing.age !== undefined && (
 						<span className="text-[11px] px-2.5 py-1 rounded-full border text-fgMuted bg-canvas border-borderDark">
-							{humanSpan(timing.age)} پیش صادر شده
+							{t("transformer.jwt.issuedAgo", { span: humanSpan(timing.age) })}
 						</span>
 					)}
 				</div>
@@ -703,13 +763,13 @@ function JwtDecoder({ fa, onCopy }) {
 			<div className="pt-1 space-y-2">
 				<h3 className="text-xs font-bold text-fgBody flex items-center gap-1.5">
 					<Icons.shield className="w-3.5 h-3.5 text-fgMuted" />
-					بررسی امضا
+					{t("transformer.jwt.verifyTitle")}
 					<span className="font-normal text-[11px] text-fgSubtle">
-						— فقط خانواده HMAC
+						— {t("transformer.jwt.hmacOnly")}
 					</span>
 				</h3>
 				<div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-					<Field label="کلید مخفی">
+					<Field label={t("transformer.jwt.secret")}>
 						<Input
 							dir="ltr"
 							type="text"
@@ -734,17 +794,20 @@ function JwtDecoder({ fa, onCopy }) {
 					)}
 				</div>
 				<p className="text-[11px] text-fgMuted leading-relaxed">
-					امضا فقط می‌گوید توکن دست‌کاری نشده. هر کسی که کلید را داشته باشد
-					می‌تواند توکن معتبر بسازد — کلید واقعی را در هیچ ابزاری وارد نکنید.
+					{t("transformer.jwt.verifyNote")}
 				</p>
 			</div>
 
 			<div className="pt-1 space-y-2">
 				<h3 className="text-xs font-bold text-fgBody flex items-center gap-1.5">
 					<Icons.note className="w-3.5 h-3.5 text-fgMuted" />
-					ادعاها (claims)
+					{t("transformer.jwt.claimsTitle")}
 					<span className="font-normal text-[11px] text-fgSubtle">
-						— {num(claims.length, fa)} مورد
+						—{" "}
+						{t("transformer.jwt.claimItems", {
+							count: claims.length,
+							n: num(claims.length, fa),
+						})}
 					</span>
 				</h3>
 				{claims.length > 0 ? (
@@ -752,9 +815,15 @@ function JwtDecoder({ fa, onCopy }) {
 						<table className="w-full text-xs border-collapse">
 							<thead>
 								<tr className="text-fgMuted text-[11px]">
-									<th className="text-start font-medium py-1.5 px-2">ادعا</th>
-									<th className="text-start font-medium py-1.5 px-2">مقدار</th>
-									<th className="text-start font-medium py-1.5 px-2">معنی</th>
+									<th className="text-start font-medium py-1.5 px-2">
+										{t("transformer.jwt.colClaim")}
+									</th>
+									<th className="text-start font-medium py-1.5 px-2">
+										{t("transformer.jwt.colValue")}
+									</th>
+									<th className="text-start font-medium py-1.5 px-2">
+										{t("transformer.jwt.colMeaning")}
+									</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -773,8 +842,9 @@ function JwtDecoder({ fa, onCopy }) {
 										</td>
 										<td className="py-1.5 px-2 text-fgMuted">
 											{TIME_CLAIMS.includes(key) && typeof value === "number"
-												? `${CLAIM_LABELS[key] ?? "زمان"} — ${stamp(value, fa)}`
-												: (CLAIM_LABELS[key] ?? "ادعای اختصاصی")}
+												? `${claimLabel(key) ?? t("transformer.jwt.timeClaim")} — ${stamp(value, fa)}`
+												: (claimLabel(key) ??
+													t("transformer.jwt.privateClaim"))}
 										</td>
 									</tr>
 								))}
@@ -783,7 +853,7 @@ function JwtDecoder({ fa, onCopy }) {
 					</div>
 				) : (
 					<p className="text-xs text-fgMuted py-2">
-						محتوایی برای نمایش نیست — یک توکن معتبر بچسبانید.
+						{t("transformer.jwt.noClaims")}
 					</p>
 				)}
 			</div>
@@ -792,6 +862,7 @@ function JwtDecoder({ fa, onCopy }) {
 }
 
 function JwtEncoder({ fa, onCopy, toast }) {
+	const t = useT();
 	const [alg, setAlg] = useState("HS256");
 	const [secret, setSecret] = useState("secret");
 	const [payload, setPayload] = useState(() =>
@@ -817,13 +888,13 @@ function JwtEncoder({ fa, onCopy, toast }) {
 		try {
 			parsedPayload = JSON.parse(payload || "{}");
 		} catch (err) {
-			setError(`محتوا JSON معتبر نیست: ${err.message}`);
+			setError(t("transformer.jwt.err.payloadJson", { message: err.message }));
 			return;
 		}
 		try {
 			parsedHeader = JSON.parse(extraHeader || "{}");
 		} catch (err) {
-			setError(`هدر JSON معتبر نیست: ${err.message}`);
+			setError(t("transformer.jwt.err.headerJson", { message: err.message }));
 			return;
 		}
 		try {
@@ -834,7 +905,7 @@ function JwtEncoder({ fa, onCopy, toast }) {
 				alg,
 			});
 			setToken(signed);
-			toast("توکن ساخته شد");
+			toast(t("transformer.jwt.built"));
 		} catch (err) {
 			setError(err.message);
 		}
@@ -852,7 +923,7 @@ function JwtEncoder({ fa, onCopy, toast }) {
 			};
 			setPayload(JSON.stringify(next, null, 2));
 		} catch (err) {
-			setError(`محتوا JSON معتبر نیست: ${err.message}`);
+			setError(t("transformer.jwt.err.payloadJson", { message: err.message }));
 		}
 	};
 
@@ -860,9 +931,12 @@ function JwtEncoder({ fa, onCopy, toast }) {
 		<div className="space-y-3">
 			<Panes>
 				<Pane
-					label="محتوا (ادعاها، به شکل JSON)"
+					label={t("transformer.jwt.payloadLabel")}
 					actions={
-						<PaneBtn title="iat و exp تازه" onClick={refreshTimes}>
+						<PaneBtn
+							title={t("transformer.jwt.refreshTimes")}
+							onClick={refreshTimes}
+						>
 							<Icons.timer className="w-3.5 h-3.5" />
 						</PaneBtn>
 					}
@@ -873,31 +947,42 @@ function JwtEncoder({ fa, onCopy, toast }) {
 						value={payload}
 						onChange={(e) => setPayload(e.target.value)}
 						spellCheck={false}
-						aria-label="محتوای توکن"
+						aria-label={t("transformer.jwt.payloadAria")}
 						className="code-font"
 					/>
 				</Pane>
 
 				<Pane
-					label="توکن ساخته‌شده"
-					meta={token ? `${num(token.length, fa)} نویسه` : ""}
+					label={t("transformer.jwt.builtToken")}
+					meta={
+						token
+							? t("transformer.common.chars", {
+									count: token.length,
+									n: num(token.length, fa),
+								})
+							: ""
+					}
 					actions={
 						<PaneBtn
 							tone="brand"
-							title="کپی توکن"
-							onClick={() => onCopy(token, "توکن")}
+							title={t("transformer.jwt.copyToken")}
+							onClick={() => onCopy(token, t("transformer.jwt.tokenLabel"))}
 							disabled={!token}
 						>
 							<Icons.copy className="w-3.5 h-3.5" />
 						</PaneBtn>
 					}
 				>
-					<OutputBox value={token} rows={8} label="توکن ساخته‌شده" />
+					<OutputBox
+						value={token}
+						rows={8}
+						label={t("transformer.jwt.builtToken")}
+					/>
 				</Pane>
 			</Panes>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-				<Field label="الگوریتم">
+				<Field label={t("transformer.jwt.algorithm")}>
 					<Select value={alg} onChange={(e) => setAlg(e.target.value)}>
 						{HMAC_ALGORITHMS.map((item) => (
 							<option key={item.alg} value={item.alg}>
@@ -906,7 +991,10 @@ function JwtEncoder({ fa, onCopy, toast }) {
 						))}
 					</Select>
 				</Field>
-				<Field label="کلید مخفی" hint="کلید از این صفحه خارج نمی‌شود">
+				<Field
+					label={t("transformer.jwt.secret")}
+					hint={t("transformer.jwt.secretHint")}
+				>
 					<Input
 						dir="ltr"
 						value={secret}
@@ -915,14 +1003,17 @@ function JwtEncoder({ fa, onCopy, toast }) {
 						className="code-font"
 					/>
 				</Field>
-				<Field label="هدر اضافه" hint="alg و typ خودکار نوشته می‌شوند">
+				<Field
+					label={t("transformer.jwt.extraHeader")}
+					hint={t("transformer.jwt.extraHeaderHint")}
+				>
 					<Textarea
 						dir="ltr"
 						rows={3}
 						value={extraHeader}
 						onChange={(e) => setExtraHeader(e.target.value)}
 						spellCheck={false}
-						aria-label="هدر اضافه"
+						aria-label={t("transformer.jwt.extraHeader")}
 						className="code-font"
 					/>
 				</Field>
@@ -930,7 +1021,7 @@ function JwtEncoder({ fa, onCopy, toast }) {
 
 			<Button variant="primary" className="w-full py-2.5" onClick={build}>
 				<Icons.bolt className="w-4 h-4" />
-				ساخت و امضای توکن
+				{t("transformer.jwt.build")}
 			</Button>
 
 			{error ? (
@@ -938,7 +1029,7 @@ function JwtEncoder({ fa, onCopy, toast }) {
 			) : (
 				token && (
 					<>
-						<StatusBar message={`توکن با ${alg} امضا شد`} />
+						<StatusBar message={t("transformer.jwt.signed", { alg })} />
 						<TokenSegments parts={token.split(".")} />
 					</>
 				)
@@ -955,7 +1046,7 @@ function JwtEncoder({ fa, onCopy, toast }) {
 const FAMILIES = [
 	{
 		key: "text",
-		label: "متن و هش",
+		labelKey: "transformer.families.text",
 		icon: Icons.braces,
 		stickyKey: "transform:text",
 		modes: TEXT_MODES,
@@ -963,7 +1054,7 @@ const FAMILIES = [
 	},
 	{
 		key: "url",
-		label: "URL",
+		labelKey: "transformer.families.url",
 		icon: Icons.external,
 		stickyKey: "transform:url",
 		modes: URL_MODES,
@@ -971,7 +1062,7 @@ const FAMILIES = [
 	},
 	{
 		key: "jwt",
-		label: "JWT",
+		labelKey: "transformer.families.jwt",
 		icon: Icons.key,
 		stickyKey: "transform:jwt",
 		modes: JWT_MODES,
@@ -982,6 +1073,7 @@ const FAMILIES = [
 const FAMILY_KEYS = FAMILIES.map((item) => item.key);
 
 export default function Transformer() {
+	const t = useT();
 	const { state } = useStore();
 	const toast = useToast();
 	const fa = state.settings.faDigits;
@@ -1022,15 +1114,15 @@ export default function Transformer() {
 	const copy = async (value, label) => {
 		if (!value) return;
 		await copyToClipboard(value);
-		toast(`${label} کپی شد`);
+		toast(t("transformer.copied", { label }));
 	};
 
 	return (
 		<Card className="p-5 sm:p-6 space-y-4">
 			<CardHead
 				icon="⇄"
-				title="مبدل متن و رمزنگاری"
-				subtitle="Base64، SHA-256، کدگذاری آدرس و ابزار کامل JWT — همگی در مرورگر"
+				title={t("transformer.title")}
+				subtitle={t("transformer.subtitle")}
 			/>
 
 			{/* The family tabs. Solid fill and an equal share of the row, so the
@@ -1053,7 +1145,7 @@ export default function Transformer() {
 							}`}
 						>
 							<Icon className="w-4 h-4 shrink-0" />
-							{item.label}
+							{t(item.labelKey)}
 						</button>
 					);
 				})}
@@ -1065,7 +1157,7 @@ export default function Transformer() {
 					value={activeMode.key}
 					onChange={setMode}
 				/>
-				<p className="text-[11px] text-fgSubtle">{activeMode.hint}</p>
+				<p className="text-[11px] text-fgSubtle">{t(activeMode.hintKey)}</p>
 			</div>
 
 			{/* `key` on the family: each one holds its own input, and carrying a
