@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LOCALES } from "../i18n/index.js";
+import { useI18n, useT } from "../i18n/react.jsx";
 import { BACKUP_FILE_NAME } from "../lib/backupenvelope";
 import { applyExtras, collectExtras } from "../lib/backupextras";
 import {
@@ -127,7 +129,7 @@ import { fromLegacyTasks } from "../lib/tasks";
 import { THEMES } from "../lib/themes";
 import { copyToClipboard, nanoId } from "../lib/tools";
 import { WALLPAPER_PRESETS, wallpaperCss } from "../lib/wallpapers";
-import { CITIES, DEFAULT_CITY, locateCity } from "../lib/weather";
+import { CITIES, cityLabel, DEFAULT_CITY, locateCity } from "../lib/weather";
 import { useSchedules } from "../schedules";
 import { defaultState, useStore } from "../store";
 import { useTasks } from "../tasks";
@@ -153,30 +155,35 @@ import {
 const OPTIONAL = [
 	{
 		key: "tabs",
-		label: "تب‌های باز مرورگر",
-		hint: "نمایش، فعال‌سازی و بستن تب‌ها",
+		labelKey: "settings.permissions.tabs.label",
+		hintKey: "settings.permissions.tabs.hint",
 	},
-	{ key: "bookmarks", label: "نشانک‌های کروم", hint: "خواندن نشانک‌های اخیر" },
+	{
+		key: "bookmarks",
+		labelKey: "settings.permissions.bookmarks.label",
+		hintKey: "settings.permissions.bookmarks.hint",
+	},
 	{
 		key: "topSites",
-		label: "سایت‌های پربازدید",
-		hint: "فهرست پربازدیدترین سایت‌ها",
+		labelKey: "settings.permissions.topSites.label",
+		hintKey: "settings.permissions.topSites.hint",
 	},
 	{
 		key: "notifications",
-		label: "اعلان سیستمی",
-		hint: "اطلاع پایان پومودورو و یادآوری تسک‌ها",
+		labelKey: "settings.permissions.notifications.label",
+		hintKey: "settings.permissions.notifications.hint",
 	},
 	{
 		key: "alarms",
-		label: "زمان‌بندی یادآوری تسک",
-		hint: "زمان‌بندی اعلان سررسید تسک‌ها",
+		labelKey: "settings.permissions.alarms.label",
+		hintKey: "settings.permissions.alarms.hint",
 	},
 ];
 
 /* ---------------------------------------------------------- permissions -- */
 
 function PermissionsCard() {
+	const t = useT();
 	const toast = useToast();
 	const { syncReminders } = useTasks();
 	const [granted, setGranted] = useState({});
@@ -207,7 +214,13 @@ function PermissionsCard() {
 		const ok = next
 			? await requestPermission(request)
 			: await removePermission(request);
-		if (!ok) toast(next ? "دسترسی داده نشد" : "لغو دسترسی ناموفق بود", "error");
+		if (!ok)
+			toast(
+				next
+					? t("settings.permissions.denied")
+					: t("settings.permissions.revokeFailed"),
+				"error",
+			);
 		if (key === "alarms" || key === "notifications") await syncReminders();
 		refresh();
 	};
@@ -216,25 +229,24 @@ function PermissionsCard() {
 		<div className="bg-canvas border border-borderDark rounded-2xl p-5 space-y-4">
 			<h3 className="text-sm font-bold text-fg flex items-center gap-2">
 				<span className="w-2 h-2 rounded-full bg-purple-400" />
-				دسترسی‌های اختیاری
+				{t("settings.permissions.title")}
 			</h3>
 			<p className="text-[11px] text-fgMuted leading-relaxed">
-				DevTab با کمترین دسترسی ممکن نصب می‌شود. هر قابلیت فقط وقتی فعال می‌شود که
-				شما اجازه بدهید و هر لحظه قابل لغو است.
+				{t("settings.permissions.intro")}
 			</p>
 			<div className="space-y-3 pt-1">
 				{[
 					...OPTIONAL,
 					{
 						key: "localhost",
-						label: "پایش پورت‌های لوکال",
-						hint: "localhost و 127.0.0.1",
+						labelKey: "settings.permissions.localhost.label",
+						hintKey: "settings.permissions.localhost.hint",
 					},
 				].map((p) => (
 					<Switch
 						key={p.key}
-						label={p.label}
-						hint={p.hint}
+						label={t(p.labelKey)}
+						hint={t(p.hintKey)}
 						checked={Boolean(granted[p.key])}
 						onChange={(next) => toggle(p.key, next)}
 					/>
@@ -242,7 +254,7 @@ function PermissionsCard() {
 			</div>
 			{!isExtension && (
 				<p className="text-[11px] text-warnSoft/90">
-					این بخش فقط وقتی اکستنشن در کروم نصب شده باشد کار می‌کند.
+					{t("settings.permissions.extensionOnly")}
 				</p>
 			)}
 		</div>
@@ -345,8 +357,8 @@ const CLOUD_TINT = {
 /**
  * The four sources a backup is assembled from, and the four it is applied to.
  *
- * Settings live in the store, tasks and «سررسید» in an IndexedDB database
- * each, and the binaries — the «کلیپ‌بورد» history and the lock-screen photo —
+ * Settings live in the store, tasks and schedules in an IndexedDB database
+ * each, and the binaries — the clipboard history and the lock-screen photo —
  * in two more (see lib/backupextras.js). Every backend needs all four, so
  * collecting them lives here rather than four times over.
  */
@@ -401,16 +413,17 @@ function useBackupTransfer() {
  * Sync storage is deliberately not covered — see the note on the sync card.
  */
 function SecureBackupSwitch({ settings, setSettings }) {
+	const t = useT();
 	return (
 		<div className="space-y-2 bg-surface border border-borderDark rounded-xl px-3 py-2.5">
 			<Switch
 				checked={Boolean(settings.backupSecure)}
 				onChange={(value) => setSettings({ backupSecure: value })}
-				label="حالت امن (رمزنگاری با رمز عبور)"
+				label={t("settings.backup.secure.label")}
 				hint={
 					settings.backupSecure
-						? "هر پشتیبان‌گیری و هر بازیابی رمز عبور می‌پرسد. فایل با AES-256-GCM رمز می‌شود و میزبان آن نمی‌تواند محتوایش را بخواند."
-						: "فایل پشتیبان به‌صورت JSON خوانا ذخیره می‌شود — میزبان آن (گوگل، گیت‌هاب یا سرویس همگام‌سازی پوشه) می‌تواند یادداشت‌ها و تنظیمات را بخواند."
+						? t("settings.backup.secure.hintOn")
+						: t("settings.backup.secure.hintOff")
 				}
 			/>
 		</div>
@@ -426,6 +439,7 @@ function SecureBackupSwitch({ settings, setSettings }) {
  * reported, so there is nothing a confirmation field would add.
  */
 function BackupPasswordModal({ open, mode, busy, onClose, onSubmit }) {
+	const t = useT();
 	const [password, setPassword] = useState("");
 	const [confirm, setConfirm] = useState("");
 
@@ -447,19 +461,23 @@ function BackupPasswordModal({ open, mode, busy, onClose, onSubmit }) {
 	return (
 		<Modal
 			open={open}
-			title={sealing ? "رمز عبور پشتیبان" : "این پشتیبان رمزنگاری شده است"}
+			title={
+				sealing
+					? t("settings.backup.password.sealTitle")
+					: t("settings.backup.password.openTitle")
+			}
 			onClose={onClose}
 			footer={
 				<>
-					<Button onClick={onClose}>انصراف</Button>
+					<Button onClick={onClose}>{t("settings.common.cancel")}</Button>
 					<Button variant="primary" onClick={submit} disabled={!ready || busy}>
 						{busy
 							? sealing
-								? "در حال رمزنگاری…"
-								: "در حال بازگشایی…"
+								? t("settings.backup.password.encrypting")
+								: t("settings.backup.password.decrypting")
 							: sealing
-								? "رمزنگاری و ذخیره"
-								: "بازگشایی و بازیابی"}
+								? t("settings.backup.password.encryptSave")
+								: t("settings.backup.password.decryptRestore")}
 					</Button>
 				</>
 			}
@@ -467,22 +485,16 @@ function BackupPasswordModal({ open, mode, busy, onClose, onSubmit }) {
 			{sealing ? (
 				<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
 					<Icons.lock className="w-4 h-4 shrink-0 mt-0.5" />
-					<span>
-						این رمز هیچ‌جا ذخیره نمی‌شود. اگر آن را فراموش کنید، این پشتیبان قابل
-						بازیابی نیست — حتی توسط ما.
-					</span>
+					<span>{t("settings.backup.password.sealWarning")}</span>
 				</div>
 			) : (
 				<p className="text-[11px] text-fgMuted leading-relaxed">
-					این پشتیبان در حالت امن ساخته شده است. همان رمزی را وارد کنید که هنگام
-					پشتیبان‌گیری انتخاب کرده بودید.
+					{t("settings.backup.password.openInfo")}
 				</p>
 			)}
 			<Field
-				label="رمز عبور"
-				hint={
-					sealing ? "حداقل ۴ کاراکتر — ترجیحاً عبارت بلند و یکتا." : undefined
-				}
+				label={t("settings.backup.password.label")}
+				hint={sealing ? t("settings.backup.password.minHint") : undefined}
 			>
 				<Input
 					type="password"
@@ -494,7 +506,7 @@ function BackupPasswordModal({ open, mode, busy, onClose, onSubmit }) {
 				/>
 			</Field>
 			{sealing && (
-				<Field label="تکرار رمز عبور">
+				<Field label={t("settings.backup.password.confirmLabel")}>
 					<Input
 						type="password"
 						dir="ltr"
@@ -544,6 +556,7 @@ function usePasswordGate() {
 }
 
 function BackupCard() {
+	const t = useT();
 	const { state, replaceAll } = useStore();
 	// Tasks are no longer part of `state`, so the envelope has to collect them
 	// from IndexedDB itself — otherwise a backup would quietly omit them.
@@ -576,7 +589,7 @@ function BackupCard() {
 
 	const doExport = async () => {
 		if (password !== confirmPw)
-			return toast("رمز عبور و تکرار آن یکسان نیستند", "error");
+			return toast(t("settings.backup.password.mismatch"), "error");
 		setBusy(true);
 		try {
 			// The binaries — clipboard history and the lock-screen photo — are
@@ -596,8 +609,10 @@ function BackupCard() {
 			downloadText(backupFileName(), file);
 			toast(
 				notes.length
-					? `فایل پشتیبان ساخته شد — ${notes.join("، ")}`
-					: "فایل پشتیبان رمزنگاری‌شده ساخته شد",
+					? t("settings.backup.local.exported", {
+							notes: notes.join(t("settings.common.listSep")),
+						})
+					: t("settings.backup.local.exportedPlain"),
 				notes.length ? "info" : "ok",
 			);
 			setExportOpen(false);
@@ -620,7 +635,8 @@ function BackupCard() {
 			setPassword("");
 			setImportOpen(true);
 		};
-		reader.onerror = () => toast("خواندن فایل ناموفق بود", "error");
+		reader.onerror = () =>
+			toast(t("settings.backup.local.readFailed"), "error");
 		reader.readAsText(file);
 	};
 
@@ -643,7 +659,7 @@ function BackupCard() {
 					priorities: current.priorities,
 				});
 			}
-			// Absent from a backup taken before «سررسید» existed, in which case the
+			// Absent from a backup taken before schedules existed, in which case the
 			// schedules already in this profile are left untouched.
 			if (payload?.schedules) {
 				await replaceSchedules(payload.schedules);
@@ -654,8 +670,10 @@ function BackupCard() {
 
 			toast(
 				notes.length
-					? `بازیابی انجام شد — ${notes.join("، ")}`
-					: "اطلاعات با موفقیت بازیابی شد",
+					? t("settings.backup.local.restored", {
+							notes: notes.join(t("settings.common.listSep")),
+						})
+					: t("settings.backup.local.restoredPlain"),
 				notes.length ? "info" : "ok",
 			);
 			setImportOpen(false);
@@ -671,8 +689,8 @@ function BackupCard() {
 	return (
 		<StorageCard
 			tint={LOCAL_TINT}
-			title="ذخیرهٔ محلی و رمزنگاری‌شده"
-			subtitle="یک فایل روی همین دستگاه، با رمز عبور خودتان — فقط شما می‌توانید بازش کنید."
+			title={t("settings.backup.local.title")}
+			subtitle={t("settings.backup.local.subtitle")}
 			badge={
 				<span dir="ltr" className="flex items-center gap-1.5">
 					<Icons.disk className="w-4 h-4" />
@@ -681,28 +699,34 @@ function BackupCard() {
 			}
 		>
 			<p className="text-[11px] text-fgMuted leading-relaxed">
-				خروجی با الگوریتم <span className=" ">AES-256-GCM</span> و کلید مشتق‌شده
-				از رمز عبور شما (<span className=" ">PBKDF2-SHA256</span>، ۳۱۰٬۰۰۰
-				تکرار) رمز می‌شود. بدون رمز عبور، فایل قابل بازگشایی نیست — حتی توسط ما.
+				{t("settings.backup.local.cipherNote")}
 			</p>
 			<p className="text-[11px] text-fgMuted leading-relaxed">
-				محتوای فایل: همهٔ تنظیمات، تم و فونت، سرویس‌های محلی، یادداشت‌ها، تسک‌ها و
-				سررسیدها، لاک‌اسکرین با همهٔ ویجت‌هایش (ساعت و لینک‌ها) و عکس انتخابی‌اش، و
-				تاریخچهٔ کلیپ‌بورد. گفت‌وگوهای هوش مصنوعی روی همین دستگاه می‌مانند.
+				{t("settings.backup.local.contents")}
 			</p>
 			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-				<span>حجم تنظیمات و نشانک‌ها</span>
+				<span>{t("settings.backup.sizeLabel")}</span>
 				<span className="text-brand">
-					{toFa((bytes / 1024).toFixed(1))} کیلوبایت
+					{toFa((bytes / 1024).toFixed(1))} {t("settings.common.kb")}
 				</span>
 			</div>
 			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-				<span>تسک‌ها در IndexedDB</span>
-				<span className="text-brand">{toFa(taskCount)} تسک</span>
+				<span>{t("settings.backup.local.tasksIdb")}</span>
+				<span className="text-brand">
+					{t("settings.backup.local.tasksCount", {
+						count: taskCount,
+						n: toFa(taskCount),
+					})}
+				</span>
 			</div>
 			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-				<span>سررسیدها در IndexedDB</span>
-				<span className="text-brand">{toFa(planCount)} طرح</span>
+				<span>{t("settings.backup.local.schedulesIdb")}</span>
+				<span className="text-brand">
+					{t("settings.backup.local.plansCount", {
+						count: planCount,
+						n: toFa(planCount),
+					})}
+				</span>
 			</div>
 			<p className="text-[10px] text-fgSubtle" dir="ltr">
 				export-YYYY-MM-DD_HH-mm-ss.{FILE_EXT}
@@ -711,11 +735,11 @@ function BackupCard() {
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 					<Button variant="primary" onClick={() => setExportOpen(true)}>
 						<Icons.download className="w-3.5 h-3.5" />
-						خروجی رمزنگاری‌شده
+						{t("settings.backup.local.exportBtn")}
 					</Button>
 					<Button onClick={() => fileRef.current?.click()}>
 						<Icons.upload className="w-3.5 h-3.5" />
-						بازیابی از فایل
+						{t("settings.backup.local.importBtn")}
 					</Button>
 				</div>
 				<input
@@ -729,31 +753,32 @@ function BackupCard() {
 
 			<Modal
 				open={exportOpen}
-				title="رمز عبور فایل پشتیبان"
+				title={t("settings.backup.local.exportTitle")}
 				onClose={() => setExportOpen(false)}
 				footer={
 					<>
-						<Button onClick={() => setExportOpen(false)}>انصراف</Button>
+						<Button onClick={() => setExportOpen(false)}>
+							{t("settings.common.cancel")}
+						</Button>
 						<Button
 							variant="primary"
 							onClick={doExport}
 							disabled={busy || password.length < 4}
 						>
-							{busy ? "در حال رمزنگاری…" : "ساخت فایل"}
+							{busy
+								? t("settings.backup.password.encrypting")
+								: t("settings.backup.local.createFile")}
 						</Button>
 					</>
 				}
 			>
 				<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
 					<Icons.lock className="w-4 h-4 shrink-0 mt-0.5" />
-					<span>
-						این رمز هیچ‌جا ذخیره نمی‌شود. اگر آن را فراموش کنید، فایل قابل بازیابی
-						نیست.
-					</span>
+					<span>{t("settings.backup.local.exportWarning")}</span>
 				</div>
 				<Field
-					label="رمز عبور"
-					hint="حداقل ۴ کاراکتر — ترجیحاً عبارت بلند و یکتا."
+					label={t("settings.backup.password.label")}
+					hint={t("settings.backup.password.minHint")}
 				>
 					<Input
 						type="password"
@@ -763,7 +788,7 @@ function BackupCard() {
 						onChange={(e) => setPassword(e.target.value)}
 					/>
 				</Field>
-				<Field label="تکرار رمز عبور">
+				<Field label={t("settings.backup.password.confirmLabel")}>
 					<Input
 						type="password"
 						dir="ltr"
@@ -776,17 +801,21 @@ function BackupCard() {
 
 			<Modal
 				open={importOpen}
-				title="بازگشایی فایل پشتیبان"
+				title={t("settings.backup.local.importTitle")}
 				onClose={() => setImportOpen(false)}
 				footer={
 					<>
-						<Button onClick={() => setImportOpen(false)}>انصراف</Button>
+						<Button onClick={() => setImportOpen(false)}>
+							{t("settings.common.cancel")}
+						</Button>
 						<Button
 							variant="primary"
 							onClick={doImport}
 							disabled={busy || !password}
 						>
-							{busy ? "در حال بازگشایی…" : "بازیابی و جایگزینی"}
+							{busy
+								? t("settings.backup.password.decrypting")
+								: t("settings.common.restoreReplace")}
 						</Button>
 					</>
 				}
@@ -795,10 +824,9 @@ function BackupCard() {
 					{pendingFile?.name}
 				</p>
 				<div className="text-[11px] text-dangerSoft bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
-					بازیابی، تمام داده‌های فعلی (تسک‌ها، نشانک‌ها، سرویس‌ها و تنظیمات) را
-					جایگزین می‌کند.
+					{t("settings.backup.local.importWarning")}
 				</div>
-				<Field label="رمز عبور فایل">
+				<Field label={t("settings.backup.local.filePassword")}>
 					<Input
 						type="password"
 						autoFocus
@@ -816,9 +844,10 @@ function BackupCard() {
 /* ----------------------------------------------------- cloud sync card -- */
 
 function CloudSyncCard() {
+	const t = useT();
 	const { state, replaceAll } = useStore();
 	// Same three sources the encrypted backup draws on: settings live in
-	// `state`, tasks and «سررسید» in their own IndexedDB databases.
+	// `state`, tasks and schedules in their own IndexedDB databases.
 	const { snapshot, replaceAll: replaceTasks } = useTasks();
 	const { snapshot: scheduleSnapshot, replaceAll: replaceSchedules } =
 		useSchedules();
@@ -853,7 +882,10 @@ function CloudSyncCard() {
 				schedules: scheduleSnapshot(),
 			});
 			toast(
-				`ذخیره شد — ${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت در ${toFa(result.chunks)} بخش`,
+				t("settings.cloud.saved", {
+					kb: toFa((result.bytes / 1024).toFixed(1)),
+					chunks: toFa(result.chunks),
+				}),
 			);
 			await refresh();
 		} catch (err) {
@@ -868,7 +900,7 @@ function CloudSyncCard() {
 		try {
 			const result = await pullFromCloud();
 			if (!result) {
-				toast("هنوز چیزی در فضای مشترک ذخیره نشده است", "error");
+				toast(t("settings.cloud.nothingSaved"), "error");
 				return;
 			}
 			const { payload, manifest } = result;
@@ -876,7 +908,7 @@ function CloudSyncCard() {
 			if (payload.tasks) await replaceTasks(payload.tasks);
 			if (payload.schedules) await replaceSchedules(payload.schedules);
 			await markPulled(manifest.at);
-			toast("داده‌های فضای مشترک بازیابی شد");
+			toast(t("settings.cloud.restored"));
 			setPullOpen(false);
 			await refresh();
 		} catch (err) {
@@ -891,11 +923,11 @@ function CloudSyncCard() {
 			const on = await setAutoSync(next);
 			// A declined permission prompt leaves the switch where it was, which is
 			// the honest state: without `alarms` there is nothing to schedule.
-			if (next && !on) toast("دسترسی زمان‌بندی داده نشد", "error");
+			if (next && !on) toast(t("settings.cloud.alarmDenied"), "error");
 			if (next && on) {
 				// The first automatic push is a minute out, so a profile that has
 				// never synced does not sit empty in the cloud for an hour.
-				toast("هر یک ساعت به‌طور خودکار ذخیره می‌شود");
+				toast(t("settings.cloud.autoEnabled"));
 			}
 			await refresh();
 		} catch (err) {
@@ -911,10 +943,10 @@ function CloudSyncCard() {
 	return (
 		<StorageCard
 			tint={CLOUD_TINT}
-			title="ذخیره در فضای مشترک گوگل"
-			subtitle="روی حساب گوگل شما — در هر کرومی که با همان حساب وارد شده‌اید در دسترس است."
+			title={t("settings.cloud.title")}
+			subtitle={t("settings.cloud.subtitle")}
 			// `dir="ltr"` on the badge: the glyph pair is a logo, not a sentence,
-			// and under the page's RTL it would otherwise render mirrored — the
+			// and under an RTL page it would otherwise render mirrored — the
 			// cloud before the G.
 			badge={
 				<span dir="ltr" className="flex items-center gap-1.5">
@@ -924,42 +956,36 @@ function CloudSyncCard() {
 			}
 		>
 			<p className="text-[11px] text-fgMuted leading-relaxed">
-				تنظیمات، نشانک‌ها، تسک‌ها و سررسیدها در فضای همگام‌سازی حساب گوگل ذخیره
-				می‌شوند. داده‌ها برای جا شدن در سهمیهٔ{" "}
-				<span dir="ltr">{toFa(SYNC_QUOTA_BYTES / 1024)}</span> کیلوبایتی گوگل
-				فشرده و تکه‌تکه ذخیره می‌شوند. همین سهمیه است که تاریخچهٔ کلیپ‌بورد و عکس
-				لاک‌اسکرین را از این مسیر بیرون می‌گذارد — یک تصویر از کل سهمیه بزرگ‌تر
-				است؛ آن‌ها فقط در پشتیبان فایلی و سه مسیر ابری پایین می‌آیند.
+				{t("settings.cloud.intro", { kb: toFa(SYNC_QUOTA_BYTES / 1024) })}
 			</p>
 			<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
 				<Icons.shield className="w-4 h-4 shrink-0 mt-0.5" />
-				<span>
-					کلید این فضا دست گوگل است، نه شما؛ پس گفت‌وگوهای هوش مصنوعی و داده‌های
-					رمزنگاری‌شده عمداً ارسال نمی‌شوند. برای نگه‌داشتن نسخهٔ مطمئن و
-					رمزنگاری‌شده، همان فایل پشتیبان را بگیرید.
-				</span>
+				<span>{t("settings.cloud.googleKeyWarning")}</span>
 			</div>
 
 			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-				<span>حجم اشغال‌شده در فضای مشترک</span>
+				<span>{t("settings.cloud.usedLabel")}</span>
 				<span className={quotaPercent > 85 ? "text-dangerSoft" : "text-brand"}>
-					{toFa((bytes / 1024).toFixed(1))} از {toFa(SYNC_QUOTA_BYTES / 1024)}{" "}
-					کیلوبایت ({toFa(quotaPercent)}٪)
+					{t("settings.cloud.usage", {
+						used: toFa((bytes / 1024).toFixed(1)),
+						total: toFa(SYNC_QUOTA_BYTES / 1024),
+						percent: toFa(quotaPercent),
+					})}
 				</span>
 			</div>
 			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-				<span>آخرین ذخیره</span>
+				<span>{t("settings.cloud.lastSave")}</span>
 				<span className="text-brand">
 					{last?.at
-						? `${relativeFa(last.at)}${last.direction === "pull" ? " (بازیابی)" : ""}`
-						: "هنوز انجام نشده"}
+						? `${relativeFa(last.at)}${last.direction === "pull" ? t("settings.common.restoredSuffix") : ""}`
+						: t("settings.common.notDone")}
 				</span>
 			</div>
 
 			<div className="pt-1">
 				<Switch
-					label="ذخیرهٔ خودکار هر یک ساعت"
-					hint="در پس‌زمینه و بدون باز بودن تب — به دسترسی «زمان‌بندی» نیاز دارد"
+					label={t("settings.cloud.autoLabel")}
+					hint={t("settings.cloud.autoHint")}
 					checked={auto.on}
 					onChange={toggleAuto}
 				/>
@@ -967,38 +993,43 @@ function CloudSyncCard() {
 
 			{!canCloudSync && (
 				<p className="text-[11px] text-warnSoft/90">
-					این بخش فقط وقتی اکستنشن در کروم نصب شده باشد کار می‌کند.
+					{t("settings.permissions.extensionOnly")}
 				</p>
 			)}
 			<CardActions>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 					<Button variant="primary" onClick={doPush} disabled={Boolean(busy)}>
 						<Icons.cloud className="w-3.5 h-3.5" />
-						{busy === "push" ? "در حال ذخیره…" : "ذخیره در فضای مشترک"}
+						{busy === "push"
+							? t("settings.common.saving")
+							: t("settings.cloud.saveBtn")}
 					</Button>
 					<Button onClick={() => setPullOpen(true)} disabled={Boolean(busy)}>
 						<Icons.refresh className="w-3.5 h-3.5" />
-						بازیابی از فضای مشترک
+						{t("settings.cloud.restoreBtn")}
 					</Button>
 				</div>
 			</CardActions>
 
 			<Modal
 				open={pullOpen}
-				title="بازیابی از فضای مشترک"
+				title={t("settings.cloud.restoreBtn")}
 				onClose={() => setPullOpen(false)}
 				footer={
 					<>
-						<Button onClick={() => setPullOpen(false)}>انصراف</Button>
+						<Button onClick={() => setPullOpen(false)}>
+							{t("settings.common.cancel")}
+						</Button>
 						<Button variant="primary" onClick={doPull} disabled={Boolean(busy)}>
-							{busy === "pull" ? "در حال بازیابی…" : "بازیابی و جایگزینی"}
+							{busy === "pull"
+								? t("settings.common.restoring")
+								: t("settings.common.restoreReplace")}
 						</Button>
 					</>
 				}
 			>
 				<div className="text-[11px] text-dangerSoft bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
-					داده‌های این مرورگر با نسخهٔ ذخیره‌شده در حساب گوگل جایگزین می‌شود. اگر
-					تغییرات این دستگاه تازه‌تر است، اول «ذخیره در فضای مشترک» را بزنید.
+					{t("settings.cloud.restoreWarning")}
 				</div>
 			</Modal>
 		</StorageCard>
@@ -1028,6 +1059,7 @@ const DRIVE_TINT = {
  * it the answer for a profile that has outgrown the sync quota.
  */
 function DriveBackupCard() {
+	const t = useT();
 	const { state, setSettings } = useStore();
 	const { collect, apply } = useBackupTransfer();
 	const gate = usePasswordGate();
@@ -1074,11 +1106,14 @@ function DriveBackupCard() {
 		try {
 			const { parts, notes } = await collect();
 			const result = await backupToDrive({ ...parts, password });
-			const size = `${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت`;
+			const size = `${toFa((result.bytes / 1024).toFixed(1))} ${t("settings.common.kb")}`;
 			toast(
 				notes.length
-					? `در گوگل درایو ذخیره شد (${size}) — ${notes.join("، ")}`
-					: `در گوگل درایو ذخیره شد — ${size}`,
+					? t("settings.drive.savedNotes", {
+							size,
+							notes: notes.join(t("settings.common.listSep")),
+						})
+					: t("settings.drive.saved", { size }),
 				notes.length ? "info" : "ok",
 			);
 			gate.close();
@@ -1095,15 +1130,17 @@ function DriveBackupCard() {
 		try {
 			const result = await restoreFromDrive(password);
 			if (!result) {
-				toast("هنوز پشتیبانی در گوگل درایو ذخیره نشده است", "error");
+				toast(t("settings.drive.nothingSaved"), "error");
 				return;
 			}
 			const notes = await apply(result);
 			await markDriveRestored(result.updatedAt);
 			toast(
 				notes.length
-					? `بازیابی از گوگل درایو انجام شد — ${notes.join("، ")}`
-					: "داده‌ها از گوگل درایو بازیابی شد",
+					? t("settings.drive.restoredNotes", {
+							notes: notes.join(t("settings.common.listSep")),
+						})
+					: t("settings.drive.restored"),
 				notes.length ? "info" : "ok",
 			);
 			gate.close();
@@ -1138,8 +1175,8 @@ function DriveBackupCard() {
 			setConnected(true);
 			toast(
 				file
-					? "به گوگل درایو وصل شد — یک پشتیبان موجود پیدا شد"
-					: "به گوگل درایو وصل شد — هنوز پشتیبانی ذخیره نشده است",
+					? t("settings.drive.connectedFound")
+					: t("settings.drive.connectedEmpty"),
 			);
 			await refresh();
 		} catch (err) {
@@ -1153,7 +1190,7 @@ function DriveBackupCard() {
 		setBusy("disconnect");
 		try {
 			await disconnectDrive();
-			toast("اتصال این مرورگر به گوگل درایو قطع شد");
+			toast(t("settings.drive.disconnected"));
 			await refresh();
 		} catch (err) {
 			toast(err.message, "error");
@@ -1167,7 +1204,9 @@ function DriveBackupCard() {
 		try {
 			const removed = await deleteDriveBackup();
 			toast(
-				removed ? "فایل پشتیبان از گوگل درایو حذف شد" : "فایلی برای حذف نبود",
+				removed
+					? t("settings.drive.deleted")
+					: t("settings.drive.nothingToDelete"),
 			);
 			await refresh();
 		} catch (err) {
@@ -1180,8 +1219,8 @@ function DriveBackupCard() {
 	return (
 		<StorageCard
 			tint={DRIVE_TINT}
-			title="پشتیبان‌گیری در گوگل درایو"
-			subtitle="یک فایل پشتیبان در فضای اختصاصی افزونه روی درایو شما — بدون محدودیت ۱۰۰ کیلوبایتی."
+			title={t("settings.drive.title")}
+			subtitle={t("settings.drive.subtitle")}
 			badge={
 				<span dir="ltr" className="flex items-center gap-1.5">
 					<GoogleGlyph className="w-4 h-4" />
@@ -1190,50 +1229,44 @@ function DriveBackupCard() {
 			}
 		>
 			<p className="text-[11px] text-fgMuted leading-relaxed">
-				همهٔ تنظیمات، نشانک‌ها، تسک‌ها و سررسیدها در یک فایل JSON داخل پوشهٔ
-				<span dir="ltr" className="px-1 font-mono">
-					appDataFolder
-				</span>
-				حساب گوگل شما ذخیره می‌شوند. این پوشه در رابط عادی گوگل درایو دیده نمی‌شود
-				و فقط همین افزونه به آن دسترسی دارد.
+				{t("settings.drive.intro")}
 			</p>
 			{!secure && (
 				<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
 					<Icons.shield className="w-4 h-4 shrink-0 mt-0.5" />
-					<span>
-						در حالت معمولی فایل رمزنگاری نمی‌شود و کلید آن دست گوگل است؛ پس
-						گفت‌وگوهای هوش مصنوعی و دادهٔ رمزنگاری‌شده در آن قرار نمی‌گیرند.
-					</span>
+					<span>{t("settings.drive.plainWarning")}</span>
 				</div>
 			)}
 			<SecureBackupSwitch settings={state.settings} setSettings={setSettings} />
 
 			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-				<span>وضعیت اتصال</span>
+				<span>{t("settings.drive.connectionStatus")}</span>
 				<span className={connected ? "text-brand" : "text-fgMuted"}>
-					{connected ? "متصل به حساب گوگل" : "متصل نیست"}
+					{connected
+						? t("settings.drive.connected")
+						: t("settings.drive.notConnected")}
 				</span>
 			</div>
 			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-				<span>پشتیبان روی درایو</span>
+				<span>{t("settings.drive.remoteLabel")}</span>
 				<span className="text-brand">
 					{remote
-						? `${relativeFa(Date.parse(remote.modifiedTime))} — ${toFa(((Number(remote.size) || 0) / 1024).toFixed(1))} کیلوبایت`
-						: "یافت نشد"}
+						? `${relativeFa(Date.parse(remote.modifiedTime))} — ${toFa(((Number(remote.size) || 0) / 1024).toFixed(1))} ${t("settings.common.kb")}`
+						: t("settings.drive.notFound")}
 				</span>
 			</div>
 			<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-				<span>آخرین کار این دستگاه</span>
+				<span>{t("settings.drive.lastAction")}</span>
 				<span className="text-brand">
 					{last?.at
-						? `${relativeFa(last.at)}${last.direction === "pull" ? " (بازیابی)" : ""}`
-						: "هنوز انجام نشده"}
+						? `${relativeFa(last.at)}${last.direction === "pull" ? t("settings.common.restoredSuffix") : ""}`
+						: t("settings.common.notDone")}
 				</span>
 			</div>
 
 			{!canDriveBackup && (
 				<p className="text-[11px] text-warnSoft/90">
-					این بخش فقط وقتی اکستنشن در کروم نصب شده باشد کار می‌کند.
+					{t("settings.permissions.extensionOnly")}
 				</p>
 			)}
 			<CardActions>
@@ -1244,7 +1277,9 @@ function DriveBackupCard() {
 						disabled={Boolean(busy) || !canDriveBackup}
 					>
 						<GoogleGlyph className="w-3.5 h-3.5" />
-						{busy === "connect" ? "در حال اتصال…" : "اتصال به حساب گوگل"}
+						{busy === "connect"
+							? t("settings.drive.connecting")
+							: t("settings.drive.connectBtn")}
 					</Button>
 				) : (
 					<>
@@ -1255,20 +1290,22 @@ function DriveBackupCard() {
 								disabled={Boolean(busy)}
 							>
 								<Icons.upload className="w-3.5 h-3.5" />
-								{busy === "backup" ? "در حال ذخیره…" : "پشتیبان‌گیری"}
+								{busy === "backup"
+									? t("settings.common.saving")
+									: t("settings.drive.backupBtn")}
 							</Button>
 							<Button
 								onClick={() => setRestoreOpen(true)}
 								disabled={Boolean(busy) || !remote}
 							>
 								<Icons.download className="w-3.5 h-3.5" />
-								بازیابی
+								{t("settings.common.restore")}
 							</Button>
 						</div>
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 							<Button onClick={doDisconnect} disabled={Boolean(busy)}>
 								<Icons.close className="w-3.5 h-3.5" />
-								قطع اتصال
+								{t("settings.drive.disconnectBtn")}
 							</Button>
 							<Button
 								variant="danger"
@@ -1276,7 +1313,7 @@ function DriveBackupCard() {
 								disabled={Boolean(busy) || !remote}
 							>
 								<Icons.trash className="w-3.5 h-3.5" />
-								حذف پشتیبان
+								{t("settings.drive.deleteBtn")}
 							</Button>
 						</div>
 					</>
@@ -1285,24 +1322,27 @@ function DriveBackupCard() {
 
 			<Modal
 				open={restoreOpen}
-				title="بازیابی از گوگل درایو"
+				title={t("settings.drive.restoreTitle")}
 				onClose={() => setRestoreOpen(false)}
 				footer={
 					<>
-						<Button onClick={() => setRestoreOpen(false)}>انصراف</Button>
+						<Button onClick={() => setRestoreOpen(false)}>
+							{t("settings.common.cancel")}
+						</Button>
 						<Button
 							variant="primary"
 							onClick={doRestore}
 							disabled={Boolean(busy)}
 						>
-							{busy === "restore" ? "در حال بازیابی…" : "بازیابی و جایگزینی"}
+							{busy === "restore"
+								? t("settings.common.restoring")
+								: t("settings.common.restoreReplace")}
 						</Button>
 					</>
 				}
 			>
 				<div className="text-[11px] text-dangerSoft bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
-					داده‌های این مرورگر با فایل پشتیبان گوگل درایو جایگزین می‌شود. اگر
-					تغییرات این دستگاه تازه‌تر است، اول «پشتیبان‌گیری» را بزنید.
+					{t("settings.drive.restoreWarning")}
 				</div>
 			</Modal>
 
@@ -1335,6 +1375,7 @@ const GIST_TINT = {
  * audience a developer new-tab page has.
  */
 function GistSyncCard() {
+	const t = useT();
 	const { state, setSettings } = useStore();
 	const { collect, apply } = useBackupTransfer();
 	const gate = usePasswordGate();
@@ -1376,7 +1417,7 @@ function GistSyncCard() {
 	const doSaveToken = async () => {
 		const trimmed = token.trim();
 		if (!trimmed) {
-			toast("توکن را وارد کنید", "error");
+			toast(t("settings.gist.tokenRequired"), "error");
 			return;
 		}
 		setBusy("token");
@@ -1386,7 +1427,7 @@ function GistSyncCard() {
 			// access. The request must stay inside the click to be allowed.
 			const granted = await requestPermission(GIST_ORIGINS);
 			if (!granted) {
-				toast("دسترسی به api.github.com داده نشد", "error");
+				toast(t("settings.gist.originDenied"), "error");
 				return;
 			}
 			await setGistToken(trimmed);
@@ -1394,7 +1435,7 @@ function GistSyncCard() {
 			setAccount(who);
 			setConnected(true);
 			setToken("");
-			toast(`به گیت‌هاب وصل شد — ${who.login}`);
+			toast(t("settings.gist.connected", { login: who.login }));
 			await refresh();
 		} catch (err) {
 			// A token that does not work must not stay stored, or every later
@@ -1412,11 +1453,14 @@ function GistSyncCard() {
 		try {
 			const { parts, notes } = await collect();
 			const result = await backupToGist({ ...parts, password });
-			const size = `${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت`;
+			const size = `${toFa((result.bytes / 1024).toFixed(1))} ${t("settings.common.kb")}`;
 			toast(
 				notes.length
-					? `در گیست ذخیره شد (${size}) — ${notes.join("، ")}`
-					: `در گیست ذخیره شد — ${size}`,
+					? t("settings.gist.savedNotes", {
+							size,
+							notes: notes.join(t("settings.common.listSep")),
+						})
+					: t("settings.gist.saved", { size }),
 				notes.length ? "info" : "ok",
 			);
 			gate.close();
@@ -1433,15 +1477,17 @@ function GistSyncCard() {
 		try {
 			const result = await restoreFromGist(password);
 			if (!result) {
-				toast("هنوز پشتیبانی در گیست ذخیره نشده است", "error");
+				toast(t("settings.gist.nothingSaved"), "error");
 				return;
 			}
 			const notes = await apply(result);
 			await markGistRestored(result.updatedAt);
 			toast(
 				notes.length
-					? `بازیابی از گیست انجام شد — ${notes.join("، ")}`
-					: "داده‌ها از گیست بازیابی شد",
+					? t("settings.gist.restoredNotes", {
+							notes: notes.join(t("settings.common.listSep")),
+						})
+					: t("settings.gist.restored"),
 				notes.length ? "info" : "ok",
 			);
 			gate.close();
@@ -1467,7 +1513,7 @@ function GistSyncCard() {
 		setBusy("disconnect");
 		try {
 			await disconnectGist();
-			toast("توکن از این مرورگر پاک شد — گیست روی گیت‌هاب دست‌نخورده ماند");
+			toast(t("settings.gist.disconnected"));
 			await refresh();
 		} catch (err) {
 			toast(err.message, "error");
@@ -1480,7 +1526,11 @@ function GistSyncCard() {
 		setBusy("delete");
 		try {
 			const removed = await deleteGist();
-			toast(removed ? "گیست پشتیبان حذف شد" : "گیستی برای حذف نبود");
+			toast(
+				removed
+					? t("settings.gist.deleted")
+					: t("settings.gist.nothingToDelete"),
+			);
 			await refresh();
 		} catch (err) {
 			toast(err.message, "error");
@@ -1492,8 +1542,8 @@ function GistSyncCard() {
 	return (
 		<StorageCard
 			tint={GIST_TINT}
-			title="همگام‌سازی با گیست گیت‌هاب"
-			subtitle="یک گیست محرمانه روی حساب گیت‌هاب شما — بدون سقف حجم و بدون هیچ هزینه‌ای."
+			title={t("settings.gist.title")}
+			subtitle={t("settings.gist.subtitle")}
 			// `dir="ltr"` for the same reason the Drive card's badge has it: the
 			// pair is a logo, not a sentence, and RTL would put the braces first.
 			badge={
@@ -1504,28 +1554,20 @@ function GistSyncCard() {
 			}
 		>
 			<p className="text-[11px] text-fgMuted leading-relaxed">
-				یک توکن شخصی با دامنهٔ <span dir="ltr">gist</span> بسازید و اینجا وارد
-				کنید. افزونه یک گیست محرمانه به نام{" "}
-				<span dir="ltr" className="font-mono">
-					{BACKUP_FILE_NAME}
-				</span>{" "}
-				می‌سازد و از آن به بعد همان را به‌روز می‌کند. روی سیستم دوم فقط همین توکن
-				را وارد کنید تا پشتیبان پیدا شود.
+				{t("settings.gist.intro", { file: BACKUP_FILE_NAME })}
 			</p>
 			<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
 				<Icons.shield className="w-4 h-4 shrink-0 mt-0.5" />
 				<span>
-					«محرمانه» یعنی فهرست‌نشده، نه خصوصی: هرکس نشانی گیست را بداند می‌تواند
-					بخواند. به توکن فقط دامنهٔ <span dir="ltr">gist</span> را بدهید و نه
-					چیز دیگری — همین دامنه به مخازن شما دسترسی ندارد.
-					{!secure && " روی این مسیر، حالت امن را روشن کنید."}
+					{t("settings.gist.secretWarning")}
+					{!secure && ` ${t("settings.gist.enableSecure")}`}
 				</span>
 			</div>
 			<SecureBackupSwitch settings={state.settings} setSettings={setSettings} />
 
 			{!connected ? (
 				<>
-					<Field label="توکن شخصی گیت‌هاب">
+					<Field label={t("settings.gist.tokenLabel")}>
 						<Input
 							type="password"
 							dir="ltr"
@@ -1535,12 +1577,12 @@ function GistSyncCard() {
 						/>
 					</Field>
 					<p className="text-[11px] text-fgMuted leading-relaxed">
-						ساخت توکن:{" "}
+						{t("settings.gist.tokenHelpLead")}{" "}
 						<span dir="ltr">
-							github.com ← Settings ← Developer settings ← Personal access
-							tokens ← Tokens (classic) ← Generate new token
+							github.com → Settings → Developer settings → Personal access
+							tokens → Tokens (classic) → Generate new token
 						</span>
-						. فقط تیک <span dir="ltr">gist</span> را بزنید.
+						{t("settings.gist.tokenHelpTail")}
 					</p>
 					<CardActions>
 						<Button
@@ -1549,30 +1591,34 @@ function GistSyncCard() {
 							disabled={Boolean(busy)}
 						>
 							<Icons.key className="w-3.5 h-3.5" />
-							{busy === "token" ? "در حال بررسی…" : "ذخیره و اتصال"}
+							{busy === "token"
+								? t("settings.gist.checking")
+								: t("settings.gist.saveConnect")}
 						</Button>
 					</CardActions>
 				</>
 			) : (
 				<>
 					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-						<span>حساب گیت‌هاب</span>
+						<span>{t("settings.gist.accountLabel")}</span>
 						<span dir="ltr" className="text-brand">
-							{account?.login ?? "بررسی نشد"}
+							{account?.login ?? t("settings.gist.unchecked")}
 						</span>
 					</div>
 					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-						<span>گیست پشتیبان</span>
+						<span>{t("settings.gist.remoteLabel")}</span>
 						<span className="text-brand">
-							{remote ? relativeFa(Date.parse(remote.updated_at)) : "یافت نشد"}
+							{remote
+								? relativeFa(Date.parse(remote.updated_at))
+								: t("settings.drive.notFound")}
 						</span>
 					</div>
 					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-						<span>آخرین کار این دستگاه</span>
+						<span>{t("settings.drive.lastAction")}</span>
 						<span className="text-brand">
 							{last?.at
-								? `${relativeFa(last.at)}${last.direction === "pull" ? " (بازیابی)" : ""}`
-								: "هنوز انجام نشده"}
+								? `${relativeFa(last.at)}${last.direction === "pull" ? t("settings.common.restoredSuffix") : ""}`
+								: t("settings.common.notDone")}
 						</span>
 					</div>
 
@@ -1584,20 +1630,22 @@ function GistSyncCard() {
 								disabled={Boolean(busy)}
 							>
 								<Icons.upload className="w-3.5 h-3.5" />
-								{busy === "backup" ? "در حال ذخیره…" : "پشتیبان‌گیری"}
+								{busy === "backup"
+									? t("settings.common.saving")
+									: t("settings.drive.backupBtn")}
 							</Button>
 							<Button
 								onClick={() => setRestoreOpen(true)}
 								disabled={Boolean(busy) || !remote}
 							>
 								<Icons.download className="w-3.5 h-3.5" />
-								بازیابی
+								{t("settings.common.restore")}
 							</Button>
 						</div>
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 							<Button onClick={doDisconnect} disabled={Boolean(busy)}>
 								<Icons.close className="w-3.5 h-3.5" />
-								پاک‌کردن توکن
+								{t("settings.gist.clearToken")}
 							</Button>
 							<Button
 								variant="danger"
@@ -1605,7 +1653,7 @@ function GistSyncCard() {
 								disabled={Boolean(busy) || !remote}
 							>
 								<Icons.trash className="w-3.5 h-3.5" />
-								حذف گیست
+								{t("settings.gist.deleteBtn")}
 							</Button>
 						</div>
 					</CardActions>
@@ -1614,24 +1662,27 @@ function GistSyncCard() {
 
 			<Modal
 				open={restoreOpen}
-				title="بازیابی از گیست"
+				title={t("settings.gist.restoreTitle")}
 				onClose={() => setRestoreOpen(false)}
 				footer={
 					<>
-						<Button onClick={() => setRestoreOpen(false)}>انصراف</Button>
+						<Button onClick={() => setRestoreOpen(false)}>
+							{t("settings.common.cancel")}
+						</Button>
 						<Button
 							variant="primary"
 							onClick={doRestore}
 							disabled={Boolean(busy)}
 						>
-							{busy === "restore" ? "در حال بازیابی…" : "بازیابی و جایگزینی"}
+							{busy === "restore"
+								? t("settings.common.restoring")
+								: t("settings.common.restoreReplace")}
 						</Button>
 					</>
 				}
 			>
 				<div className="text-[11px] text-dangerSoft bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
-					داده‌های این مرورگر با محتوای گیست جایگزین می‌شود. اگر تغییرات این
-					دستگاه تازه‌تر است، اول «پشتیبان‌گیری» را بزنید.
+					{t("settings.gist.restoreWarning")}
 				</div>
 			</Modal>
 
@@ -1664,6 +1715,7 @@ const FOLDER_TINT = {
  * that works for whichever service the user already happens to run.
  */
 function FolderSyncCard() {
+	const t = useT();
 	const { state, setSettings } = useStore();
 	const { collect, apply } = useBackupTransfer();
 	const gate = usePasswordGate();
@@ -1700,7 +1752,7 @@ function FolderSyncCard() {
 		setBusy("pick");
 		try {
 			await pickBackupFolder();
-			toast("پوشه انتخاب شد");
+			toast(t("settings.folder.picked"));
 			await refresh();
 		} catch (err) {
 			// An abort is the user closing the picker, which is not an error.
@@ -1714,7 +1766,8 @@ function FolderSyncCard() {
 		setBusy("grant");
 		try {
 			const granted = await ensureBackupPermission(handle, true);
-			if (granted !== "granted") toast("دسترسی داده نشد", "error");
+			if (granted !== "granted")
+				toast(t("settings.permissions.denied"), "error");
 			await refresh();
 		} catch (err) {
 			toast(err.message, "error");
@@ -1728,11 +1781,14 @@ function FolderSyncCard() {
 		try {
 			const { parts, notes } = await collect();
 			const result = await backupToFolder(handle, { ...parts, password });
-			const size = `${toFa((result.bytes / 1024).toFixed(1))} کیلوبایت`;
+			const size = `${toFa((result.bytes / 1024).toFixed(1))} ${t("settings.common.kb")}`;
 			toast(
 				notes.length
-					? `در پوشه ذخیره شد (${size}) — ${notes.join("، ")}`
-					: `در پوشه ذخیره شد — ${size}`,
+					? t("settings.folder.savedNotes", {
+							size,
+							notes: notes.join(t("settings.common.listSep")),
+						})
+					: t("settings.folder.saved", { size }),
 				notes.length ? "info" : "ok",
 			);
 			gate.close();
@@ -1749,15 +1805,17 @@ function FolderSyncCard() {
 		try {
 			const result = await restoreFromFolder(handle, password);
 			if (!result) {
-				toast("در این پوشه فایل پشتیبانی نیست", "error");
+				toast(t("settings.folder.noBackup"), "error");
 				return;
 			}
 			const notes = await apply(result);
 			await markFolderRestored(result.updatedAt);
 			toast(
 				notes.length
-					? `بازیابی از پوشه انجام شد — ${notes.join("، ")}`
-					: "داده‌ها از پوشه بازیابی شد",
+					? t("settings.folder.restoredNotes", {
+							notes: notes.join(t("settings.common.listSep")),
+						})
+					: t("settings.folder.restored"),
 				notes.length ? "info" : "ok",
 			);
 			gate.close();
@@ -1783,7 +1841,7 @@ function FolderSyncCard() {
 		setBusy("forget");
 		try {
 			await clearBackupFolder();
-			toast("پوشه فراموش شد — فایل روی دیسک دست‌نخورده ماند");
+			toast(t("settings.folder.forgotten"));
 			await refresh();
 		} catch (err) {
 			toast(err.message, "error");
@@ -1797,57 +1855,48 @@ function FolderSyncCard() {
 	return (
 		<StorageCard
 			tint={FOLDER_TINT}
-			title="پشتیبان در پوشهٔ همگام‌شده"
-			subtitle="فایل پشتیبان در پوشه‌ای که خودتان انتخاب می‌کنید — بدون هیچ حساب و توکنی."
+			title={t("settings.folder.title")}
+			subtitle={t("settings.folder.subtitle")}
 			badge={<Icons.disk className="w-4 h-4" />}
 		>
 			<p className="text-[11px] text-fgMuted leading-relaxed">
-				افزونه فقط فایل{" "}
-				<span dir="ltr" className="font-mono">
-					{BACKUP_FILE_NAME}
-				</span>{" "}
-				را در پوشهٔ انتخابی می‌نویسد؛ رساندن آن به سیستم دوم کار همان همگام‌سازی
-				است که از قبل دارید — Google Drive، Dropbox، OneDrive، Nextcloud یا
-				Syncthing. روی سیستم دوم همان پوشه را انتخاب کنید و «بازیابی» را بزنید.
+				{t("settings.folder.intro", { file: BACKUP_FILE_NAME })}
 			</p>
 			<SecureBackupSwitch settings={state.settings} setSettings={setSettings} />
 
 			{!supportsFolderBackup ? (
 				<p className="text-[11px] text-warnSoft/90">
-					این مرورگر از انتخاب پوشه پشتیبانی نمی‌کند.
+					{t("settings.folder.unsupported")}
 				</p>
 			) : (
 				<>
 					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-						<span>پوشهٔ انتخابی</span>
+						<span>{t("settings.folder.selectedLabel")}</span>
 						<span dir="ltr" className={handle ? "text-brand" : ""}>
-							{handle?.name ?? "انتخاب نشده"}
+							{handle?.name ?? t("settings.folder.none")}
 						</span>
 					</div>
 					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-						<span>فایل پشتیبان در پوشه</span>
+						<span>{t("settings.folder.fileLabel")}</span>
 						<span className="text-brand">
 							{file
-								? `${relativeFa(file.at)} — ${toFa((file.bytes / 1024).toFixed(1))} کیلوبایت`
-								: "یافت نشد"}
+								? `${relativeFa(file.at)} — ${toFa((file.bytes / 1024).toFixed(1))} ${t("settings.common.kb")}`
+								: t("settings.drive.notFound")}
 						</span>
 					</div>
 					<div className="flex items-center justify-between text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-						<span>آخرین کار این دستگاه</span>
+						<span>{t("settings.drive.lastAction")}</span>
 						<span className="text-brand">
 							{last?.at
-								? `${relativeFa(last.at)}${last.direction === "pull" ? " (بازیابی)" : ""}`
-								: "هنوز انجام نشده"}
+								? `${relativeFa(last.at)}${last.direction === "pull" ? t("settings.common.restoredSuffix") : ""}`
+								: t("settings.common.notDone")}
 						</span>
 					</div>
 
 					{handle && !granted && (
 						<div className="flex items-start gap-2 text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
 							<Icons.unlock className="w-4 h-4 shrink-0 mt-0.5" />
-							<span>
-								کروم اجازهٔ پوشه را بعد از بستن مرورگر نگه نمی‌دارد. یک‌بار روی
-								«اجازهٔ دسترسی» بزنید — پوشه فراموش نشده است.
-							</span>
+							<span>{t("settings.folder.permissionWarning")}</span>
 						</div>
 					)}
 
@@ -1859,7 +1908,9 @@ function FolderSyncCard() {
 								disabled={Boolean(busy)}
 							>
 								<Icons.disk className="w-3.5 h-3.5" />
-								{handle ? "تغییر پوشه" : "انتخاب پوشه"}
+								{handle
+									? t("settings.folder.change")
+									: t("settings.folder.choose")}
 							</Button>
 							{handle && !granted ? (
 								<Button
@@ -1868,12 +1919,12 @@ function FolderSyncCard() {
 									disabled={Boolean(busy)}
 								>
 									<Icons.unlock className="w-3.5 h-3.5" />
-									اجازهٔ دسترسی
+									{t("settings.folder.grant")}
 								</Button>
 							) : (
 								<Button onClick={doForget} disabled={Boolean(busy) || !handle}>
 									<Icons.close className="w-3.5 h-3.5" />
-									فراموش‌کردن پوشه
+									{t("settings.folder.forget")}
 								</Button>
 							)}
 						</div>
@@ -1886,14 +1937,16 @@ function FolderSyncCard() {
 									disabled={Boolean(busy)}
 								>
 									<Icons.upload className="w-3.5 h-3.5" />
-									{busy === "backup" ? "در حال ذخیره…" : "پشتیبان‌گیری"}
+									{busy === "backup"
+										? t("settings.common.saving")
+										: t("settings.drive.backupBtn")}
 								</Button>
 								<Button
 									onClick={() => setRestoreOpen(true)}
 									disabled={Boolean(busy) || !file}
 								>
 									<Icons.download className="w-3.5 h-3.5" />
-									بازیابی
+									{t("settings.common.restore")}
 								</Button>
 							</div>
 						)}
@@ -1903,24 +1956,27 @@ function FolderSyncCard() {
 
 			<Modal
 				open={restoreOpen}
-				title="بازیابی از پوشه"
+				title={t("settings.folder.restoreTitle")}
 				onClose={() => setRestoreOpen(false)}
 				footer={
 					<>
-						<Button onClick={() => setRestoreOpen(false)}>انصراف</Button>
+						<Button onClick={() => setRestoreOpen(false)}>
+							{t("settings.common.cancel")}
+						</Button>
 						<Button
 							variant="primary"
 							onClick={doRestore}
 							disabled={Boolean(busy)}
 						>
-							{busy === "restore" ? "در حال بازیابی…" : "بازیابی و جایگزینی"}
+							{busy === "restore"
+								? t("settings.common.restoring")
+								: t("settings.common.restoreReplace")}
 						</Button>
 					</>
 				}
 			>
 				<div className="text-[11px] text-dangerSoft bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
-					داده‌های این مرورگر با فایل داخل پوشه جایگزین می‌شود. اگر تغییرات این
-					دستگاه تازه‌تر است، اول «پشتیبان‌گیری» را بزنید.
+					{t("settings.folder.restoreWarning")}
 				</div>
 			</Modal>
 
@@ -1950,8 +2006,8 @@ function FolderSyncCard() {
 const STORAGE_TILES = [
 	{
 		key: "gist",
-		title: "گیست گیت‌هاب",
-		subtitle: "یک گیست محرمانه روی حساب گیت‌هاب — بدون سقف حجم.",
+		titleKey: "settings.storage.tiles.gist.title",
+		subtitleKey: "settings.storage.tiles.gist.subtitle",
 		tint: GIST_TINT,
 		Card: GistSyncCard,
 		badge: (
@@ -1963,32 +2019,32 @@ const STORAGE_TILES = [
 	},
 	{
 		key: "folder",
-		title: "پوشهٔ همگام‌شده",
-		subtitle: "فایل پشتیبان در پوشه‌ای روی همین سیستم — بدون حساب و توکن.",
+		titleKey: "settings.storage.tiles.folder.title",
+		subtitleKey: "settings.storage.tiles.folder.subtitle",
 		tint: FOLDER_TINT,
 		Card: FolderSyncCard,
 		badge: <Icons.disk className="w-5 h-5" />,
 	},
 	{
 		key: "local",
-		title: "فایل محلی رمزنگاری‌شده",
-		subtitle: "گرفتن و بازگرداندن فایل پشتیبان روی همین مرورگر.",
+		titleKey: "settings.storage.tiles.local.title",
+		subtitleKey: "settings.storage.tiles.local.subtitle",
 		tint: LOCAL_TINT,
 		Card: BackupCard,
 		badge: <Icons.lock className="w-5 h-5" />,
 	},
 	{
 		key: "cloud",
-		title: "فضای مشترک گوگل",
-		subtitle: "فضای همگام‌سازی حساب کروم — سهمیهٔ کوچک و محدود.",
+		titleKey: "settings.storage.tiles.cloud.title",
+		subtitleKey: "settings.storage.tiles.cloud.subtitle",
 		tint: CLOUD_TINT,
 		Card: CloudSyncCard,
 		badge: <Icons.cloud className="w-5 h-5" />,
 	},
 	{
 		key: "drive",
-		title: "گوگل درایو",
-		subtitle: "پشتیبان دستی در پوشهٔ دادهٔ برنامه روی درایو.",
+		titleKey: "settings.storage.tiles.drive.title",
+		subtitleKey: "settings.storage.tiles.drive.subtitle",
 		tint: DRIVE_TINT,
 		Card: DriveBackupCard,
 		badge: <Icons.cloud className="w-5 h-5" />,
@@ -2027,6 +2083,7 @@ function useStorageReady() {
 }
 
 function StorageTile({ tile, ready, onOpen }) {
+	const t = useT();
 	return (
 		<button
 			type="button"
@@ -2048,21 +2105,22 @@ function StorageTile({ tile, ready, onOpen }) {
 			{ready && (
 				<span className="absolute top-3 end-3 flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 px-2 py-0.5 text-[10px] text-brandSoft">
 					<Icons.refresh className="w-3 h-3" />
-					همگام
+					{t("settings.storage.synced")}
 				</span>
 			)}
 			<h3 className="relative text-sm font-bold text-fg flex items-center gap-2">
 				<span className={`w-2 h-2 rounded-full ${tile.tint.dot}`} />
-				{tile.title}
+				{t(tile.titleKey)}
 			</h3>
 			<p className="relative text-[11px] text-fgMuted leading-relaxed">
-				{tile.subtitle}
+				{t(tile.subtitleKey)}
 			</p>
 		</button>
 	);
 }
 
 function StorageSection() {
+	const t = useT();
 	const ready = useStorageReady();
 	const [openKey, setOpenKey] = useState("");
 	const active = STORAGE_TILES.find((tile) => tile.key === openKey);
@@ -2085,7 +2143,7 @@ function StorageSection() {
 			    card nobody opened. */}
 			<Modal
 				open={Boolean(active)}
-				title={active?.title ?? ""}
+				title={active ? t(active.titleKey) : ""}
 				onClose={() => setOpenKey("")}
 				size="xl"
 			>
@@ -2186,10 +2244,11 @@ function useLockWallpaperUrl(onError) {
 }
 
 function LockScreenSettings({ settings, faDigits, setSettings }) {
+	const t = useT();
 	const toast = useToast();
 	const onWallpaperError = useCallback(
-		() => toast("تصویر قفل بارگذاری نشد", "error"),
-		[toast],
+		() => toast(t("settings.lock.wallpaperLoadFailed"), "error"),
+		[toast, t],
 	);
 	const [wallpaperUrl, showWallpaper] = useLockWallpaperUrl(onWallpaperError);
 	const [pickerOpen, setPickerOpen] = useState(false);
@@ -2201,12 +2260,12 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 	const [folderImages, setFolderImages] = useState([]);
 	const [folderState, setFolderState] = useState("idle");
 	const [activeFolderImage, setActiveFolderImage] = useState("");
-	/* Nothing in the picker is written until «تأیید»: a click only records the
+	/* Nothing in the picker is written until “Confirm”: a click only records the
 	   pending choice, so closing the modal leaves the saved wallpaper untouched.
 	   `kind` is "preset" | "file"; `file` carries the blob for the latter. */
 	const [draft, setDraft] = useState(null);
 	const [saving, setSaving] = useState(false);
-	/* The file picked through «انتخاب عکس» keeps its own tile whether or not it
+	/* The file picked through “Choose image” keeps its own tile whether or not it
 	   is the current draft, so clicking a preset does not make it disappear. */
 	const [singleImage, setSingleImage] = useState(null);
 
@@ -2270,7 +2329,7 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 		} catch (error) {
 			if (error?.name === "AbortError") return;
 			console.error("Unable to open the wallpaper folder", error);
-			toast("انتخاب پوشه ناموفق بود", "error");
+			toast(t("settings.lock.folderPickFailed"), "error");
 		}
 	};
 
@@ -2291,10 +2350,10 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 					weatherCoords: { lat: place.lat, lon: place.lon },
 				},
 			});
-			toast(`موقعیت شما: ${place.name}`);
+			toast(t("settings.lock.myLocationToast", { name: place.name }));
 		} catch (error) {
 			console.error("Unable to read the device location", error);
-			toast("دسترسی به موقعیت مکانی ممکن نشد", "error");
+			toast(t("settings.lock.locationFailed"), "error");
 		}
 	};
 
@@ -2312,7 +2371,7 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 		event.target.value = "";
 		if (!file) return;
 		if (file.size > 8 * 1024 * 1024)
-			return toast("حجم تصویر باید کمتر از ۸ مگابایت باشد", "error");
+			return toast(t("settings.lock.imageTooLarge"), "error");
 		releaseSingleThumb();
 		singleThumbRef.current = URL.createObjectURL(file);
 		const picked = {
@@ -2350,10 +2409,10 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 			setSingleImage(null);
 			releaseSingleThumb();
 			setPickerOpen(false);
-			toast("پس‌زمینهٔ صفحهٔ قفل ذخیره شد");
+			toast(t("settings.lock.wallpaperSaved"));
 		} catch (error) {
 			console.error("Unable to apply the lock-screen wallpaper", error);
-			toast("اعمال پس‌زمینه ناموفق بود", "error");
+			toast(t("settings.lock.wallpaperApplyFailed"), "error");
 		} finally {
 			setSaving(false);
 		}
@@ -2369,7 +2428,7 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 	const controls = [
 		{
 			key: "wallpaperOpacity",
-			label: "شفافیت تصویر",
+			label: t("settings.lock.controls.wallpaperOpacity"),
 			min: 10,
 			max: 100,
 			suffix: "%",
@@ -2377,7 +2436,7 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 		},
 		{
 			key: "wallpaperBlur",
-			label: "ماتی تصویر",
+			label: t("settings.lock.controls.wallpaperBlur"),
 			min: 0,
 			max: 24,
 			suffix: "px",
@@ -2385,7 +2444,7 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 		},
 		{
 			key: "glassOpacity",
-			label: "شفافیت شیشه",
+			label: t("settings.lock.controls.glassOpacity"),
 			min: 4,
 			max: 70,
 			suffix: "%",
@@ -2393,7 +2452,7 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 		},
 		{
 			key: "glassBlur",
-			label: "ماتی شیشه",
+			label: t("settings.lock.controls.glassBlur"),
 			min: 0,
 			max: 40,
 			suffix: "px",
@@ -2411,11 +2470,10 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 		<div className="bg-canvas border border-borderDark rounded-2xl p-5 space-y-4">
 			<h3 className="text-sm font-bold text-fg flex items-center gap-2">
 				<span className="w-2 h-2 rounded-full bg-cyan-400" />
-				صفحهٔ قفل
+				{t("settings.lock.title")}
 			</h3>
 			<p className="text-[11px] text-fgMuted leading-relaxed">
-				وضعیت قفل بین تب‌های DevTab مشترک است؛ تب جدید هم تا زمان بازکردن قفل،
-				صفحهٔ قفل را نشان می‌دهد.
+				{t("settings.lock.intro")}
 			</p>
 
 			{/* Preview and mixer sit side by side so a slider's effect is visible
@@ -2432,11 +2490,11 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 						<Button
 							variant="primary"
 							onClick={() => setPickerOpen(true)}
-							title="تغییر  پس‌زمینه"
+							title={t("settings.lock.changeBackground")}
 							className="absolute top-2 end-2 z-20 shadow-lg "
 						>
 							<Icons.pencil className="w-4 h-4 shrink-0" />
-							<span>تغییر پس‌زمینه</span>
+							<span>{t("settings.lock.changeBackground")}</span>
 						</Button>
 					</LockPreview>
 				</div>
@@ -2459,15 +2517,15 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 
 			<Modal
 				open={pickerOpen}
-				title="پس‌زمینهٔ صفحهٔ قفل"
+				title={t("settings.lock.pickerTitle")}
 				onClose={closePicker}
 				size="xl"
 				footer={
 					<>
-						<Button onClick={closePicker}>بستن</Button>
+						<Button onClick={closePicker}>{t("settings.common.close")}</Button>
 						<Button onClick={() => singleInputRef.current?.click()}>
 							<Icons.upload className="w-4 h-4" />
-							انتخاب عکس
+							{t("settings.lock.chooseImage")}
 						</Button>
 						{supportsImageFolder &&
 							(folderState === "blocked" && folderRef.current ? (
@@ -2475,12 +2533,14 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 								   every reload, and the browser only re-asks from a click. */
 								<Button onClick={() => readFolder(folderRef.current, true)}>
 									<MixerIcons.image className="w-4 h-4" />
-									تأیید دسترسی پوشه
+									{t("settings.lock.confirmFolderAccess")}
 								</Button>
 							) : (
 								<Button onClick={chooseFolder}>
 									<MixerIcons.image className="w-4 h-4" />
-									{folderName ? "تغییر پوشه" : "انتخاب پوشه"}
+									{folderName
+										? t("settings.folder.change")
+										: t("settings.folder.choose")}
 								</Button>
 							))}
 						<Button
@@ -2489,7 +2549,9 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 							disabled={!draft || saving}
 						>
 							<Icons.check className="w-4 h-4" />
-							{saving ? "در حال ذخیره…" : "تأیید"}
+							{saving
+								? t("settings.common.saving")
+								: t("settings.common.confirm")}
 						</Button>
 					</>
 				}
@@ -2502,15 +2564,13 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 					onChange={chooseSingleImage}
 				/>
 				<p className="text-[11px] text-fgMuted leading-relaxed">
-					یکی از پس‌زمینه‌های آماده را انتخاب کنید، یا با «انتخاب عکس» یک تصویر و
-					با «انتخاب پوشه» یک پوشهٔ تصاویر از سیستم خودتان بیاورید. انتخاب شما پس
-					از زدن «تأیید» اعمال می‌شود.
+					{t("settings.lock.pickerHint")}
 				</p>
 
 				<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
 					{WALLPAPER_PRESETS.map((preset) => {
 						/* While a draft is pending it alone shows as selected, so the
-						   highlight tracks what «تأیید» would save, not what is saved. */
+						   highlight tracks what “Confirm” would save, not what is saved. */
 						const on = draft
 							? draft.kind === "preset" && draft.id === preset.id
 							: !wallpaperUrl && settings.wallpaper === preset.id;
@@ -2543,11 +2603,11 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 
 				{/* A single picked file gets the same tile treatment as a folder
 				    image, in its own row under the presets — it is one more
-				    candidate for «تأیید», not a separate kind of choice. */}
+				    candidate for “Confirm”, not a separate kind of choice. */}
 				{singleImage && (
 					<div className="space-y-2.5 border-t border-borderDark/70 pt-3">
 						<p className="text-[11px] text-fgMuted leading-relaxed">
-							تصویر انتخاب‌شده از سیستم
+							{t("settings.lock.pickedImage")}
 						</p>
 						<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
 							<button
@@ -2582,12 +2642,12 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 						{folderState !== "ready" && (
 							<p className="text-[11px] text-fgMuted leading-relaxed">
 								{folderState === "blocked"
-									? "برای نمایش تصاویر این پوشه، دسترسی را تأیید کنید."
+									? t("settings.lock.folderBlocked")
 									: folderState === "loading"
-										? "در حال خواندن پوشه…"
+										? t("settings.lock.folderLoading")
 										: folderState === "empty"
-											? "در این پوشه تصویری پیدا نشد."
-											: "یک پوشهٔ تصاویر انتخاب کنید تا فقط عکس‌های همان پوشه اینجا بیاید."}
+											? t("settings.lock.folderEmpty")
+											: t("settings.lock.folderIdle")}
 							</p>
 						)}
 
@@ -2605,7 +2665,7 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 											onClick={() => {
 												if (item.file.size > 8 * 1024 * 1024)
 													return toast(
-														"حجم تصویر باید کمتر از ۸ مگابایت باشد",
+														t("settings.lock.imageTooLarge"),
 														"error",
 													);
 												setDraft({
@@ -2649,8 +2709,8 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 			    tab, and a personal one wants to stop unlocking it all day. */}
 			<div className="rounded-2xl bg-elevated/60 border border-borderDark/70 px-4 py-4 space-y-3">
 				<Switch
-					label="قفل در هر تب جدید"
-					hint="با هر تب جدید صفحهٔ قفل باز می‌شود"
+					label={t("settings.lock.lockOnOpen.label")}
+					hint={t("settings.lock.lockOnOpen.hint")}
 					checked={settings.lockOnOpen !== false}
 					onChange={(checked) =>
 						setSettings({
@@ -2659,9 +2719,7 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 					}
 				/>
 				<p className="text-[10px] text-fgSubtle leading-relaxed">
-					خاموش که باشد، تب جدید همان‌طور باز می‌شود که آخرین تب را رها کرده‌اید:
-					اگر قفل کرده بودید قفل است، اگر باز بود باز. روشن که باشد — حالت
-					پیش‌فرض — هر تب جدید قفل است و باز کردن قفل فقط به همان تب مربوط می‌شود.
+					{t("settings.lock.lockOnOpen.note")}
 				</p>
 			</div>
 
@@ -2669,7 +2727,7 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 			    is spelled out next to the switch that enables it. */}
 			<div className="rounded-2xl bg-elevated/60 border border-borderDark/70 px-4 py-4 space-y-3">
 				<Switch
-					label="نمایش آب‌وهوا"
+					label={t("settings.lock.weather.label")}
 					checked={settings.showWeather !== false}
 					onChange={(checked) =>
 						setSettings({
@@ -2678,13 +2736,10 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 					}
 				/>
 				<p className="text-[10px] text-fgSubtle leading-relaxed">
-					برای گرفتن آب‌وهوا، مختصات شهر انتخابی شما به سرویس Open-Meteo فرستاده
-					می‌شود. این تنها بخشی از برنامه است که به اینترنت وصل می‌شود؛ با
-					خاموش‌کردن این گزینه هیچ درخواستی ارسال نمی‌شود. دکمهٔ «موقعیت من» مختصات
-					دقیق دستگاه شما را جایگزین مختصات شهر می‌کند.
+					{t("settings.lock.weather.note")}
 				</p>
 				{settings.showWeather !== false && (
-					<Field label="شهر">
+					<Field label={t("settings.lock.weather.city")}>
 						<div className="flex items-center gap-2">
 							<Select
 								className="flex-1"
@@ -2707,24 +2762,25 @@ function LockScreenSettings({ settings, faDigits, setSettings }) {
 								{!CITIES.some((c) => c.name === settings.weatherCity) &&
 									settings.weatherCity && (
 										<option value={settings.weatherCity}>
-											{settings.weatherCity}
+											{cityLabel(settings.weatherCity)}
 										</option>
 									)}
 								{CITIES.map((city) => (
 									<option key={city.name} value={city.name}>
-										{city.name}
+										{cityLabel(city.name)}
 									</option>
 								))}
 							</Select>
-							<Button onClick={useMyLocation}>موقعیت من</Button>
+							<Button onClick={useMyLocation}>
+								{t("settings.lock.weather.myLocation")}
+							</Button>
 						</div>
 					</Field>
 				)}
 			</div>
 
 			<p className="text-[10px] text-fgSubtle">
-				تصویر در IndexedDB همین مرورگر نگه‌داری می‌شود و داخل فایل پشتیبان تنظیمات
-				قرار نمی‌گیرد.
+				{t("settings.lock.imageStorageNote")}
 			</p>
 		</div>
 	);
@@ -2804,9 +2860,10 @@ function usePreviewScale(boxRef) {
 /* The whole lock screen, drawn small and read-only from the saved settings:
  * the wallpaper as it is set, every widget where and as large as it is
  * placed, the time ticking and the real weather. It is the same model the
- * «ویجت‌ها» editor draws — the screen's own grid, scaled by one factor — so
+ * Widgets editor draws — the screen's own grid, scaled by one factor — so
  * what it shows is what locking will show. `children` are drawn over it. */
 function LockPreview({ settings, faDigits, wallpaperUrl, children }) {
+	const { isRtl } = useI18n();
 	const boxRef = useRef(null);
 	const { scale, aspectRatio } = usePreviewScale(boxRef);
 	const [now, setNow] = useState(() => new Date());
@@ -2858,11 +2915,12 @@ function LockPreview({ settings, faDigits, wallpaperUrl, children }) {
 							    widget editor, so nothing inside is re-tuned for the
 							    preview. */}
 							<div
-								className="absolute top-0 right-0 origin-top-right"
+								className="absolute top-0 start-0"
 								style={{
 									width: `${100 / scale}%`,
 									height: `${100 / scale}%`,
 									transform: `scale(${scale})`,
+									transformOrigin: isRtl ? "top right" : "top left",
 								}}
 							>
 								<WidgetBody
@@ -2882,10 +2940,12 @@ function LockPreview({ settings, faDigits, wallpaperUrl, children }) {
 }
 
 function WidgetsSection({ s, setSettings }) {
+	const t = useT();
+	const { isRtl } = useI18n();
 	const toast = useToast();
 	const onWallpaperError = useCallback(
-		() => toast("تصویر قفل بارگذاری نشد", "error"),
-		[toast],
+		() => toast(t("settings.lock.wallpaperLoadFailed"), "error"),
+		[toast, t],
 	);
 	const [wallpaperUrl] = useLockWallpaperUrl(onWallpaperError);
 	const settings = s.lockScreen ?? {};
@@ -2916,7 +2976,7 @@ function WidgetsSection({ s, setSettings }) {
 	const addWidget = (type) => {
 		const widget = createWidget(type);
 		const placed = widget && placeWidget(widget, widgets);
-		if (!placed) return toast("جایی برای ویجت جدید نمانده است", "error");
+		if (!placed) return toast(t("settings.lock.widgets.noRoom"), "error");
 		writeWidgets([...widgets, placed]);
 		setEditing(placed.id);
 	};
@@ -2970,7 +3030,10 @@ function WidgetsSection({ s, setSettings }) {
 		const widget = widgets.find((item) => item.id === resize.id);
 		const cell = physicalCell(event);
 		if (!widget || !cell) return;
-		const box = resizeFromCorner(widget, resize.corner, cell);
+		// `resizeFromCorner` stores `x` counted from the right (RTL order); in LTR
+		// the box is mirrored on the way in and out.
+		const flip = (b) => (isRtl ? b : { ...b, x: GRID_COLS - b.x - b.w });
+		const box = flip(resizeFromCorner(flip(widget), resize.corner, cell));
 		const prev = resize.box;
 		if (
 			box.x !== prev.x ||
@@ -2988,14 +3051,14 @@ function WidgetsSection({ s, setSettings }) {
 		setResize(null);
 		const peers = widgets.filter((item) => item.id !== id);
 		if (!fits(box, peers))
-			return toast("این اندازه روی ویجت دیگری می‌افتد", "error");
+			return toast(t("settings.lock.widgets.overlap"), "error");
 		patchWidget(id, { x: box.x, y: box.y, w: box.w, h: box.h });
 	};
 
 	/* The cell under the pointer. The grid is read from the DOM rather than
 	   assumed, so it stays correct at every preview width, and the maths is
-	   done left-to-right even though the page is RTL — `getBoundingClientRect`
-	   is always physical, while `grid-column` counts from the right here. */
+	   done on physical edges — `getBoundingClientRect` is always physical, while
+	   `grid-column` counts from the inline-start edge. */
 	const cellAt = (event, box) => {
 		const rect = gridRef.current?.getBoundingClientRect();
 		if (!rect) return null;
@@ -3006,9 +3069,11 @@ function WidgetsSection({ s, setSettings }) {
 		const rowHeight =
 			(rect.height - (LOCK_GRID_PAD.top + LOCK_GRID_PAD.bottom) * scale) /
 			GRID_ROWS;
-		// RTL: column 1 is the rightmost one.
-		const fromRight = rect.right - padInline - event.clientX;
-		const col = Math.floor(fromRight / colWidth - (box.w - 1) / 2);
+		// Column 1 is the inline-start one: rightmost in RTL, leftmost in LTR.
+		const fromStart = isRtl
+			? rect.right - padInline - event.clientX
+			: event.clientX - rect.left - padInline;
+		const col = Math.floor(fromStart / colWidth - (box.w - 1) / 2);
 		const row = Math.floor(
 			(event.clientY - rect.top - LOCK_GRID_PAD.top * scale) / rowHeight -
 				(box.h - 1) / 2,
@@ -3057,7 +3122,7 @@ function WidgetsSection({ s, setSettings }) {
 		// A drop onto an occupied cell is nudged to the nearest free one rather
 		// than rejected, so a near-miss still lands.
 		const slot = nearestFreeSlot({ ...widget, x: drag.x, y: drag.y }, peers);
-		if (!slot) return toast("این جا پر است", "error");
+		if (!slot) return toast(t("settings.lock.widgets.spotTaken"), "error");
 		patchWidget(widget.id, slot);
 	};
 
@@ -3083,14 +3148,13 @@ function WidgetsSection({ s, setSettings }) {
 		<div className="bg-canvas border border-borderDark rounded-2xl p-5 space-y-4">
 			<h3 className="text-sm font-bold text-fg flex items-center gap-2">
 				<span className="w-2 h-2 rounded-full bg-cyan-400" />
-				ویجت‌های صفحهٔ قفل
+				{t("settings.lock.widgets.title")}
 			</h3>
 			<p className="text-[11px] text-fgMuted leading-relaxed">
-				روی هر ویجت در پیش‌نمایش کلیک کنید تا انتخاب شود و تنظیماتش باز شود؛
-				گوشه‌های ویجت انتخاب‌شده را بکشید تا خانه‌به‌خانه روی شبکهٔ {toFa(GRID_COLS)}
-				×{toFa(GRID_ROWS)} بزرگ یا کوچک شود، و خودِ ویجت را بکشید تا جابه‌جا شود.
-				خودِ صفحهٔ قفل فقط نمایشی است و تنها لینک‌ها، نوار جست‌وجو و دکمهٔ قفل‌گشایی
-				در آن کلیک‌شدنی‌اند.
+				{t("settings.lock.widgets.intro", {
+					cols: toFa(GRID_COLS),
+					rows: toFa(GRID_ROWS),
+				})}
 			</p>
 
 			{/* The preview: the lock screen itself, drawn small. The box takes the
@@ -3133,7 +3197,7 @@ function WidgetsSection({ s, setSettings }) {
 						WebkitBackdropFilter: `blur(${settings.glassBlur ?? 24}px)`,
 					}}
 				>
-					۱۲:۳۰
+					12:30
 				</span> */}
 
 				{/* The lock screen's own inset and gap, times the scale — so the cells
@@ -3189,7 +3253,9 @@ function WidgetsSection({ s, setSettings }) {
 								// away, the window loses focus — would otherwise leave the grid
 								// lines and the drop ghost on screen for good.
 								onLostPointerCapture={() => setDrag(null)}
-								title={`${widgetLabel(widget.type)} — کلیک برای انتخاب، کشیدن برای جابه‌جایی`}
+								title={t("settings.lock.widgets.dragTitle", {
+									label: widgetLabel(widget.type),
+								})}
 								className={`relative min-w-0 cursor-grab rounded-xl text-start transition ${
 									dragging?.id === widget.id
 										? "opacity-40"
@@ -3210,14 +3276,15 @@ function WidgetsSection({ s, setSettings }) {
 								    out against a cell the size of the real one, so nothing inside
 								    it is re-tuned for the preview. The box is `1/scale` of the
 								    cell and shrinks back onto it exactly; the origin is the top
-								    inline-start corner, which is the right one on this RTL page. */}
+								    inline-start corner, whichever way the page runs. */}
 								{scale > 0 && (
 									<div
-										className="pointer-events-none absolute top-0 right-0 origin-top-right"
+										className="pointer-events-none absolute top-0 start-0"
 										style={{
 											width: `${100 / scale}%`,
 											height: `${100 / scale}%`,
 											transform: `scale(${scale})`,
+											transformOrigin: isRtl ? "top right" : "top left",
 										}}
 									>
 										<WidgetBody
@@ -3268,14 +3335,14 @@ function WidgetsSection({ s, setSettings }) {
 			) : (
 				<p className="rounded-xl border border-dashed border-borderDark bg-elevated/40 px-4 py-3 text-center text-[11px] text-fgSubtle">
 					{widgets.length === 0
-						? "هنوز ویجتی اضافه نشده است. از دکمه‌های زیر یکی اضافه کنید."
-						: "روی یک ویجت در پیش‌نمایش بالا کلیک کنید تا تنظیماتش باز شود و گوشه‌هایش برای تغییر اندازه ظاهر شوند."}
+						? t("settings.lock.widgets.emptyHint")
+						: t("settings.lock.widgets.selectHint")}
 				</p>
 			)}
 
 			<div className="space-y-2">
 				<span className="block text-[11px] font-semibold text-fgMuted">
-					افزودن ویجت
+					{t("settings.lock.widgets.add")}
 				</span>
 				<div className="flex flex-wrap gap-2">
 					{Object.entries(WIDGET_TYPES).map(([type, spec]) => (
@@ -3299,6 +3366,7 @@ function WidgetsSection({ s, setSettings }) {
 /* One widget's settings, opened by clicking it in the preview: what it is,
    its own options, and the one button that removes it. */
 function WidgetPanel({ widget, onClose, onRemove, onChange }) {
+	const t = useT();
 	const spec = WIDGET_TYPES[widget.type];
 	return (
 		<div className="rounded-xl border border-emerald-500/40 bg-elevated/60 p-4 space-y-3">
@@ -3312,10 +3380,14 @@ function WidgetPanel({ widget, onClose, onRemove, onChange }) {
 						{spec.hint}
 					</span>
 				</span>
-				<Button variant="danger" onClick={onRemove} title="حذف ویجت">
+				<Button
+					variant="danger"
+					onClick={onRemove}
+					title={t("settings.lock.widgets.remove")}
+				>
 					<Icons.trash className="w-3.5 h-3.5" />
 				</Button>
-				<Button onClick={onClose} title="بستن">
+				<Button onClick={onClose} title={t("settings.common.close")}>
 					<Icons.close className="w-3.5 h-3.5" />
 				</Button>
 			</div>
@@ -3330,14 +3402,26 @@ function WidgetPanel({ widget, onClose, onRemove, onChange }) {
 /* What the clock card may show, as one group: the label is what the chip says,
    the hint is its tooltip. `key` is the prop each chip writes. */
 const CLOCK_PARTS = [
-	{ key: "showTime", label: "ساعت", hint: "عددهای ساعت" },
-	{ key: "showSeconds", label: "ثانیه", hint: "مثل ۱۲:۳۰:۴۵ به جای ۱۲:۳۰" },
+	{
+		key: "showTime",
+		labelKey: "settings.lock.parts.time.label",
+		hintKey: "settings.lock.parts.time.hint",
+	},
+	{
+		key: "showSeconds",
+		labelKey: "settings.lock.parts.seconds.label",
+		hintKey: "settings.lock.parts.seconds.hint",
+	},
 	{
 		key: "showDate",
-		label: "تاریخ",
-		hint: "روز هفته و تاریخ خورشیدی — در اندازهٔ کوچک کوتاه‌تر",
+		labelKey: "settings.lock.parts.date.label",
+		hintKey: "settings.lock.parts.date.hint",
 	},
-	{ key: "showWeather", label: "آب‌وهوا", hint: "دما و وضعیت شهر انتخابی" },
+	{
+		key: "showWeather",
+		labelKey: "settings.lock.parts.weather.label",
+		hintKey: "settings.lock.parts.weather.hint",
+	},
 ];
 
 /* The parts that make up what the clock shows. Seconds are a detail of the
@@ -3348,18 +3432,19 @@ const CLOCK_MAIN_PARTS = ["showTime", "showDate", "showWeather"];
 const CALENDAR_PARTS = [
 	{
 		key: "showGregorian",
-		label: "تاریخ میلادی",
-		hint: "در اندازهٔ کوچک و بزرگ، زیر تاریخ خورشیدی",
+		labelKey: "settings.lock.parts.gregorian.label",
+		hintKey: "settings.lock.parts.gregorian.hint",
 	},
 ];
 
 /* Why a part chip cannot be pressed right now, or null when it can. */
 function partLock(type, props, key) {
 	if (type !== "clock") return null;
-	if (key === "showSeconds" && !props.showTime) return "اول ساعت را روشن کنید";
+	if (key === "showSeconds" && !props.showTime)
+		return "settings.lock.parts.needTime";
 	const on = CLOCK_MAIN_PARTS.filter((item) => props[item]);
 	if (props[key] && on.length === 1 && on[0] === key)
-		return "دست‌کم یکی از ساعت، تاریخ یا آب‌وهوا باید روشن بماند";
+		return "settings.lock.parts.keepOne";
 	return null;
 }
 
@@ -3368,6 +3453,7 @@ function partLock(type, props, key) {
    one — an accent colour and a row of part chips. Neither shows a heading, so
    neither is offered one. */
 function WidgetEditor({ widget, onChange }) {
+	const t = useT();
 	const { props, type } = widget;
 	const patch = (next) => onChange({ ...props, ...next });
 
@@ -3384,7 +3470,13 @@ function WidgetEditor({ widget, onChange }) {
 			{/* Swatches alone, with the colour name in the tooltip: the colour is
 			    the thing being chosen, and six named chips cost a whole row of
 			    width to say what the circle already says. */}
-			<Field label={calendar ? "رنگ روز جاری" : "رنگ عدد ساعت"}>
+			<Field
+				label={
+					calendar
+						? t("settings.lock.parts.colorCalendar")
+						: t("settings.lock.parts.colorClock")
+				}
+			>
 				<div className="flex flex-wrap gap-1.5">
 					{Object.entries(CLOCK_COLORS).map(([key, tone]) => {
 						const on = props.color === key;
@@ -3416,7 +3508,7 @@ function WidgetEditor({ widget, onChange }) {
 			{/* The three parts of the card as toggle chips rather than switch rows:
 			    a switch row spends the panel's whole width on one boolean, and
 			    these three read as one group — what the clock shows. */}
-			<Field label="چه چیزی نمایش داده شود">
+			<Field label={t("settings.lock.parts.whatToShow")}>
 				<div className="flex flex-wrap gap-1.5">
 					{parts.map((part) => {
 						const on = props[part.key] === true;
@@ -3428,7 +3520,7 @@ function WidgetEditor({ widget, onChange }) {
 								onClick={() => patch({ [part.key]: !on })}
 								disabled={lock !== null}
 								aria-pressed={on}
-								title={lock ?? part.hint}
+								title={lock ? t(lock) : t(part.hintKey)}
 								className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
 									on
 										? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
@@ -3445,7 +3537,7 @@ function WidgetEditor({ widget, onChange }) {
 								>
 									{on && <Icons.check className="h-2.5 w-2.5" />}
 								</span>
-								{part.label}
+								{t(part.labelKey)}
 							</button>
 						);
 					})}
@@ -3455,7 +3547,7 @@ function WidgetEditor({ widget, onChange }) {
 			{/* The one caveat that is not obvious from the chip itself. */}
 			{!calendar && props.showWeather && (
 				<p className="text-[10px] text-fgSubtle leading-relaxed">
-					اگر آب‌وهوا در بخش «پس‌زمینه و شیشه» خاموش باشد، اینجا هم چیزی نمی‌آید.
+					{t("settings.lock.parts.weatherCaveat")}
 				</p>
 			)}
 		</div>
@@ -3466,6 +3558,7 @@ function WidgetEditor({ widget, onChange }) {
    star on an enabled one makes it the engine the bar starts on. One engine
    always stays on, since a bar with none could not search. */
 function SearchWidgetEditor({ widget, onChange }) {
+	const t = useT();
 	const { props } = widget;
 	const { engines, engine } = props;
 
@@ -3485,7 +3578,7 @@ function SearchWidgetEditor({ widget, onChange }) {
 
 	return (
 		<div className="space-y-3">
-			<Field label="موتورهای جست‌وجو">
+			<Field label={t("settings.lock.search.engines")}>
 				<div className="flex flex-wrap gap-1.5">
 					{Object.entries(SEARCH_ENGINES).map(([key, spec]) => {
 						const on = engines.includes(key);
@@ -3497,7 +3590,7 @@ function SearchWidgetEditor({ widget, onChange }) {
 								aria-pressed={on}
 								title={
 									on && engines.length === 1
-										? "دست‌کم یک موتور باید روشن بماند"
+										? t("settings.lock.search.keepOne")
 										: spec.label
 								}
 								className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
@@ -3524,7 +3617,7 @@ function SearchWidgetEditor({ widget, onChange }) {
 			</Field>
 
 			{engines.length > 1 && (
-				<Field label="موتور پیش‌فرض">
+				<Field label={t("settings.lock.search.default")}>
 					<div className="flex flex-wrap gap-1.5">
 						{engines.map((key) => {
 							const on = key === engine;
@@ -3549,52 +3642,51 @@ function SearchWidgetEditor({ widget, onChange }) {
 			)}
 
 			<p className="text-[10px] text-fgSubtle leading-relaxed">
-				نتیجه در همین تب باز می‌شود. با بیش از یک موتور، روی آیکون ابتدای نوار در
-				صفحهٔ قفل بزنید تا بین آن‌ها جابه‌جا شوید.
+				{t("settings.lock.search.note")}
 			</p>
 		</div>
 	);
 }
 
-/* The three lists «مدیریت تب‌ها» shows, offered here as link sources so a
+/* The three lists the Tab manager shows, offered here as link sources so a
    favourite can be picked instead of typed. Each list sits behind its own
    optional permission, which the picker asks for only once that source is
    opened — picking a bookmark never costs the tabs permission. */
 const LINK_SOURCES = [
 	{
 		key: "tabs",
-		label: "تب‌های باز",
+		label: "settings.lock.links.sources.tabs.label",
 		icon: "tab",
 		permission: "tabs",
 		load: () => listOpenTabs(),
-		locked: "برای خواندن تب‌های باز مرورگر، اجازه دسترسی لازم است.",
-		empty: "تب بازی نیست.",
-		search: "جست‌وجو در تب‌های باز…",
+		locked: "settings.lock.links.sources.tabs.locked",
+		empty: "settings.lock.links.sources.tabs.empty",
+		search: "settings.lock.links.sources.tabs.search",
 	},
 	{
 		key: "bookmarks",
-		label: "نشانک‌ها",
+		label: "settings.lock.links.sources.bookmarks.label",
 		icon: "bookmark",
 		permission: "bookmarks",
 		load: () => listBookmarks(60),
-		locked: "برای خواندن نشانک‌های مرورگر، اجازه دسترسی لازم است.",
-		empty: "نشانکی یافت نشد.",
-		search: "جست‌وجو در نشانک‌ها…",
+		locked: "settings.lock.links.sources.bookmarks.locked",
+		empty: "settings.lock.links.sources.bookmarks.empty",
+		search: "settings.lock.links.sources.bookmarks.search",
 	},
 	{
 		key: "topSites",
-		label: "پربازدیدها",
+		label: "settings.lock.links.sources.topSites.label",
 		icon: "chart",
 		permission: "topSites",
 		load: () => listTopSites(30),
-		locked: "برای خواندن سایت‌های پربازدید، اجازه دسترسی لازم است.",
-		empty: "موردی یافت نشد.",
-		search: "جست‌وجو در پربازدیدها…",
+		locked: "settings.lock.links.sources.topSites.locked",
+		empty: "settings.lock.links.sources.topSites.empty",
+		search: "settings.lock.links.sources.topSites.search",
 	},
 ];
 
 /* A link's name is shown on one tile of the strip, so the picker trims a long
-   page title to the same length the «نام» box accepts. */
+   page title to the same length the Name box accepts. */
 const pickedLabel = (item, url) =>
 	(item.title || "").trim().slice(0, 24) || hostLabel(url);
 
@@ -3604,6 +3696,7 @@ const pickedLabel = (item, url) =>
    `taken` holds the URLs the widget already has: those rows stay visible but
    unselectable, so the same site is never added twice. */
 function LinkPicker({ open, mode, remaining, taken, onClose, onPick }) {
+	const t = useT();
 	const [sourceKey, setSourceKey] = useState(LINK_SOURCES[0].key);
 	const [granted, setGranted] = useState(false);
 	const [checking, setChecking] = useState(true);
@@ -3699,26 +3792,31 @@ function LinkPicker({ open, mode, remaining, taken, onClose, onPick }) {
 			onClose={onClose}
 			size="lg"
 			title={
-				mode === "edit" ? "انتخاب نشانی از مرورگر" : "افزودن لینک از مرورگر"
+				mode === "edit"
+					? t("settings.lock.links.pickEditTitle")
+					: t("settings.lock.links.pickAddTitle")
 			}
 			footer={
 				mode === "edit" ? (
-					<Button onClick={onClose}>بستن</Button>
+					<Button onClick={onClose}>{t("settings.common.close")}</Button>
 				) : (
 					<>
 						<span className="me-auto text-[11px] text-fgSubtle">
 							{picked.length
-								? `${toFa(picked.length)} لینک انتخاب شده`
-								: `تا ${toFa(remaining)} لینک می‌توانید انتخاب کنید`}
+								? t("settings.lock.links.pickedCount", {
+										count: picked.length,
+										n: toFa(picked.length),
+									})
+								: t("settings.lock.links.canPick", { n: toFa(remaining) })}
 						</span>
-						<Button onClick={onClose}>انصراف</Button>
+						<Button onClick={onClose}>{t("settings.common.cancel")}</Button>
 						<Button
 							variant="primary"
 							disabled={picked.length === 0}
 							onClick={() => onPick(picked)}
 						>
 							<Icons.plus className="w-4 h-4" />
-							افزودن
+							{t("settings.common.add")}
 						</Button>
 					</>
 				)
@@ -3743,7 +3841,7 @@ function LinkPicker({ open, mode, remaining, taken, onClose, onPick }) {
 							}`}
 						>
 							<Glyph className="w-3.5 h-3.5" />
-							{item.label}
+							{t(item.label)}
 						</button>
 					);
 				})}
@@ -3751,30 +3849,32 @@ function LinkPicker({ open, mode, remaining, taken, onClose, onPick }) {
 
 			{!isExtension ? (
 				<p className="rounded-xl border border-borderDark bg-canvas px-3 py-6 text-center text-[11px] text-fgSubtle leading-relaxed">
-					این فهرست‌ها فقط وقتی افزونه در مرورگر نصب باشد خوانده می‌شوند. فعلاً
-					نشانی را دستی وارد کنید.
+					{t("settings.lock.links.browserOnly")}
 				</p>
 			) : checking ? (
 				<p className="px-3 py-6 text-center text-[11px] text-fgSubtle">
-					در حال بررسی دسترسی…
+					{t("settings.lock.links.checking")}
 				</p>
 			) : !granted ? (
 				<div className="flex flex-col items-center gap-2 rounded-xl border border-borderDark bg-canvas px-3 py-6 text-center">
 					<Icons.lock className="w-5 h-5 text-fgSubtle" />
 					<p className="text-[11px] text-fgSubtle leading-relaxed">
-						{source.locked}
+						{t(source.locked)}
 					</p>
-					<Button onClick={grant}>اجازه دادن</Button>
+					<Button onClick={grant}>{t("settings.lock.links.grant")}</Button>
 				</div>
 			) : (
 				<div className="space-y-2">
 					<div className="flex items-center gap-2">
 						<Input
 							value={query}
-							placeholder={source.search}
+							placeholder={t(source.search)}
 							onChange={(event) => setQuery(event.target.value)}
 						/>
-						<Button onClick={() => refresh(source)} title="بازخوانی">
+						<Button
+							onClick={() => refresh(source)}
+							title={t("settings.lock.links.reload")}
+						>
 							<Icons.refresh
 								className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
 							/>
@@ -3783,18 +3883,17 @@ function LinkPicker({ open, mode, remaining, taken, onClose, onPick }) {
 
 					{mode === "add" && full && (
 						<p className="text-[10px] text-amber-300">
-							به سقف {toFa(MAX_LINKS)} لینک رسیدید؛ برای انتخاب بیشتر، یکی را از
-							حالت انتخاب خارج کنید.
+							{t("settings.lock.links.limit", { n: toFa(MAX_LINKS) })}
 						</p>
 					)}
 
 					{rows.length === 0 ? (
 						<p className="px-3 py-6 text-center text-[11px] text-fgSubtle">
 							{loading
-								? "در حال خواندن…"
+								? t("settings.lock.links.reading")
 								: items.length === 0
-									? source.empty
-									: "با این جست‌وجو چیزی نبود."}
+									? t(source.empty)
+									: t("settings.lock.links.noMatch")}
 						</p>
 					) : (
 						<ul className="max-h-72 space-y-1.5 overflow-y-auto pe-1">
@@ -3808,7 +3907,7 @@ function LinkPicker({ open, mode, remaining, taken, onClose, onPick }) {
 											onClick={() => toggle(row)}
 											disabled={already || (!on && full)}
 											aria-pressed={on}
-											className={`flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-right transition disabled:cursor-not-allowed disabled:opacity-40 ${
+											className={`flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-start transition disabled:cursor-not-allowed disabled:opacity-40 ${
 												on
 													? "border-primary bg-primary/10"
 													: "border-borderDark bg-canvas hover:border-primary/50"
@@ -3837,7 +3936,7 @@ function LinkPicker({ open, mode, remaining, taken, onClose, onPick }) {
 											</span>
 											{already ? (
 												<span className="shrink-0 text-[10px] text-fgSubtle">
-													افزوده شده
+													{t("settings.lock.links.already")}
 												</span>
 											) : mode === "edit" ? (
 												<Icons.check className="w-3.5 h-3.5 shrink-0 text-fgSubtle" />
@@ -3865,7 +3964,7 @@ function LinkPicker({ open, mode, remaining, taken, onClose, onPick }) {
 	);
 }
 
-/* The link list of one «لینک‌های مورد علاقه» widget. A row is only written
+/* The link list of one Favourite links widget. A row is only written
    once its URL passes `safeUrl`, so a half-typed address never reaches the
    lock screen, and `javascript:` never reaches it at all.
 
@@ -3877,6 +3976,7 @@ function LinkPicker({ open, mode, remaining, taken, onClose, onPick }) {
    Rows are reordered by dragging; the order is the display order on the lock
    screen, so the move is written to the widget props straight away. */
 function LinksWidgetEditor({ widget, onChange }) {
+	const t = useT();
 	const toast = useToast();
 	const { title, links } = widget.props;
 	const [label, setLabel] = useState("");
@@ -3908,13 +4008,16 @@ function LinksWidgetEditor({ widget, onChange }) {
 
 	const addLink = () => {
 		const safe = safeUrl(url);
-		if (!safe) return toast("نشانی باید با http یا https باشد", "error");
-		// The strip shows nine tiles and keeps its tenth slot for «افزودن لینک»,
+		if (!safe) return toast(t("settings.lock.links.badUrl"), "error");
+		// The strip shows nine tiles and keeps its tenth slot for the add-link tile,
 		// so a tenth link would be added and never seen.
 		if (links.length >= MAX_LINKS)
-			return toast(`حداکثر ${toFa(MAX_LINKS)} لینک`, "error");
+			return toast(
+				t("settings.lock.links.maxToast", { n: toFa(MAX_LINKS) }),
+				"error",
+			);
 		if (takenUrls.includes(safe))
-			return toast("این نشانی از قبل در فهرست است", "error");
+			return toast(t("settings.lock.links.duplicate"), "error");
 		onChange({
 			title,
 			links: [
@@ -3942,7 +4045,12 @@ function LinksWidgetEditor({ widget, onChange }) {
 			],
 		});
 		setPicker(null);
-		toast(`${toFa(Math.min(fresh.length, remaining))} لینک افزوده شد`);
+		toast(
+			t("settings.lock.links.addedCount", {
+				count: Math.min(fresh.length, remaining),
+				n: toFa(Math.min(fresh.length, remaining)),
+			}),
+		);
 	};
 
 	const startEdit = (link) => {
@@ -3957,9 +4065,9 @@ function LinksWidgetEditor({ widget, onChange }) {
 
 	const saveEdit = () => {
 		const safe = safeUrl(draft.url);
-		if (!safe) return toast("نشانی باید با http یا https باشد", "error");
+		if (!safe) return toast(t("settings.lock.links.badUrl"), "error");
 		if (links.some((link) => link.id !== editId && link.url === safe))
-			return toast("این نشانی از قبل در فهرست است", "error");
+			return toast(t("settings.lock.links.duplicate"), "error");
 		onChange({
 			title,
 			links: links.map((link) =>
@@ -3982,12 +4090,12 @@ function LinksWidgetEditor({ widget, onChange }) {
 			<div className="space-y-1.5">
 				{links.length > 1 && (
 					<p className="text-[10px] text-fgSubtle">
-						برای جابه‌جایی، هر لینک را بکشید و رها کنید.
+						{t("settings.lock.links.dragHint")}
 					</p>
 				)}
 				{links.length === 0 ? (
 					<p className="text-[10px] text-fgSubtle">
-						هنوز لینکی افزوده نشده است.
+						{t("settings.lock.links.empty")}
 					</p>
 				) : (
 					<ul className="space-y-1.5">
@@ -4000,7 +4108,7 @@ function LinksWidgetEditor({ widget, onChange }) {
 									className="space-y-2 rounded-lg border border-primary bg-canvas px-2.5 py-2"
 								>
 									<div className="flex flex-wrap items-end gap-2">
-										<Field label="نام">
+										<Field label={t("settings.lock.links.nameLabel")}>
 											<Input
 												value={draft.label}
 												maxLength={24}
@@ -4009,7 +4117,7 @@ function LinksWidgetEditor({ widget, onChange }) {
 												}
 											/>
 										</Field>
-										<Field label="نشانی">
+										<Field label={t("settings.lock.links.urlLabel")}>
 											<Input
 												value={draft.url}
 												dir="ltr"
@@ -4026,13 +4134,15 @@ function LinksWidgetEditor({ widget, onChange }) {
 									<div className="flex flex-wrap items-center gap-2">
 										<Button variant="primary" onClick={saveEdit}>
 											<Icons.check className="w-3.5 h-3.5" />
-											ذخیره
+											{t("settings.common.save")}
 										</Button>
 										<Button onClick={() => setPicker("edit")}>
 											<Icons.bookmark className="w-3.5 h-3.5" />
-											انتخاب از مرورگر
+											{t("settings.lock.links.pickFromBrowser")}
 										</Button>
-										<Button onClick={cancelEdit}>انصراف</Button>
+										<Button onClick={cancelEdit}>
+											{t("settings.common.cancel")}
+										</Button>
 									</div>
 								</li>
 							) : (
@@ -4078,7 +4188,10 @@ function LinksWidgetEditor({ widget, onChange }) {
 											{link.url}
 										</span>
 									</span>
-									<Button onClick={() => startEdit(link)} title="ویرایش لینک">
+									<Button
+										onClick={() => startEdit(link)}
+										title={t("settings.lock.links.edit")}
+									>
 										<Icons.pencil className="w-3.5 h-3.5" />
 									</Button>
 									<Button
@@ -4089,7 +4202,7 @@ function LinksWidgetEditor({ widget, onChange }) {
 												links: links.filter((item) => item.id !== link.id),
 											})
 										}
-										title="حذف لینک"
+										title={t("settings.lock.links.remove")}
 									>
 										<Icons.trash className="w-3.5 h-3.5" />
 									</Button>
@@ -4105,15 +4218,15 @@ function LinksWidgetEditor({ widget, onChange }) {
 			    is already open in the browser. */}
 			<div className="space-y-2.5 border-t border-borderDark/70 pt-2.5">
 				<div className="flex flex-wrap items-end gap-2">
-					<Field label="نام">
+					<Field label={t("settings.lock.links.nameLabel")}>
 						<Input
 							value={label}
 							maxLength={24}
-							placeholder="گیت‌هاب"
+							placeholder={t("settings.lock.links.namePlaceholder")}
 							onChange={(event) => setLabel(event.target.value)}
 						/>
 					</Field>
-					<Field label="نشانی">
+					<Field label={t("settings.lock.links.urlLabel")}>
 						<Input
 							value={url}
 							dir="ltr"
@@ -4124,25 +4237,24 @@ function LinksWidgetEditor({ widget, onChange }) {
 					</Field>
 					<Button variant="primary" onClick={addLink} disabled={remaining <= 0}>
 						<Icons.plus className="w-4 h-4" />
-						افزودن
+						{t("settings.common.add")}
 					</Button>
 					<Button
 						onClick={() => setPicker("add")}
 						disabled={remaining <= 0}
-						title="انتخاب از تب‌های باز، نشانک‌ها و پربازدیدها"
+						title={t("settings.lock.links.pickFromBrowserHint")}
 					>
 						<Icons.bookmark className="w-4 h-4" />
-						انتخاب از مرورگر
+						{t("settings.lock.links.pickFromBrowser")}
 					</Button>
 				</div>
 				{remaining <= 0 && (
 					<p className="text-[10px] text-amber-300">
-						فهرست پر است؛ برای افزودن لینک تازه یکی را حذف کنید.
+						{t("settings.lock.links.full")}
 					</p>
 				)}
 				<p className="text-[10px] text-fgSubtle leading-relaxed">
-					آیکون هر سایت از سرویس فاوآیکون گوگل گرفته می‌شود؛ یعنی دامنهٔ هر لینک
-					به گوگل فرستاده می‌شود. اگر دریافت نشود، حرف اول نام نمایش داده می‌شود.
+					{t("settings.lock.links.faviconNote")}
 				</p>
 			</div>
 
@@ -4185,6 +4297,7 @@ function LinksWidgetEditor({ widget, onChange }) {
    granted (or where the API is missing) the measured list stands in; it finds
    far fewer families, but needs no permission at all. */
 function FontPicker({ value, setSettings }) {
+	const t = useT();
 	const toast = useToast();
 	const [fonts, setFonts] = useState([]);
 	const [full, setFull] = useState(false);
@@ -4201,7 +4314,7 @@ function FontPicker({ value, setSettings }) {
 			setFull(true);
 		} catch (error) {
 			console.error("Unable to read the local font list", error);
-			toast("دسترسی به فونت‌های سیستم داده نشد", "error");
+			toast(t("settings.appearance.font.accessDenied"), "error");
 		}
 	};
 
@@ -4215,12 +4328,12 @@ function FontPicker({ value, setSettings }) {
 
 	return (
 		<Field
-			label="فونت برنامه"
-			hint="فقط فونت‌های نصب‌شده روی همین سیستم؛ روی همهٔ تب‌ها و صفحهٔ قفل اعمال می‌شود."
+			label={t("settings.appearance.font.label")}
+			hint={t("settings.appearance.font.hint")}
 		>
 			<div className="space-y-2.5">
 				<Switch
-					label="فقط فونت‌های فارسی"
+					label={t("settings.appearance.font.persianOnly")}
 					checked={persianOnly}
 					onChange={setPersianOnly}
 				/>
@@ -4228,16 +4341,17 @@ function FontPicker({ value, setSettings }) {
 				{!full && canQueryLocalFonts() && (
 					<div className="flex items-center gap-2 rounded-xl border border-borderDark bg-elevated/60 px-3 py-2.5">
 						<span className="flex-1 text-[10px] text-fgMuted leading-relaxed">
-							برای دیدن همهٔ فونت‌های نصب‌شده، به فهرست فونت‌های سیستم دسترسی بدهید.
-							فهرست فقط در همین مرورگر خوانده می‌شود و جایی ارسال نمی‌شود.
+							{t("settings.appearance.font.grantNote")}
 						</span>
-						<Button onClick={grantAccess}>اجازه دادن</Button>
+						<Button onClick={grantAccess}>
+							{t("settings.lock.links.grant")}
+						</Button>
 					</div>
 				)}
 
 				<Input
 					value={query}
-					placeholder="جست‌وجوی فونت…"
+					placeholder={t("settings.appearance.font.searchPlaceholder")}
 					onChange={(event) => setQuery(event.target.value)}
 				/>
 
@@ -4247,13 +4361,13 @@ function FontPicker({ value, setSettings }) {
 							type="button"
 							aria-pressed="true"
 							style={{ fontFamily: appFontCss(value) }}
-							className="rounded-xl px-3 py-2.5 text-right transition bg-surface ring-2 ring-primary border border-primary"
+							className="rounded-xl px-3 py-2.5 text-start transition bg-surface ring-2 ring-primary border border-primary"
 						>
 							<span className="block text-xs truncate text-fg font-bold">
 								{value}
 							</span>
 							<span className="block text-[10px] text-fgSubtle truncate mt-0.5">
-								شناسایی نشد
+								{t("settings.appearance.font.unknown")}
 							</span>
 						</button>
 					)}
@@ -4266,7 +4380,7 @@ function FontPicker({ value, setSettings }) {
 								onClick={() => setSettings({ appFont: font.family })}
 								aria-pressed={on}
 								style={{ fontFamily: appFontCss(font.family) }}
-								className={`rounded-xl px-3 py-2.5 text-right transition bg-surface ${
+								className={`rounded-xl px-3 py-2.5 text-start transition bg-surface ${
 									on
 										? "ring-2 ring-primary border border-primary"
 										: "border border-borderDark hover:border-fgSubtle"
@@ -4278,14 +4392,16 @@ function FontPicker({ value, setSettings }) {
 									{font.label}
 								</span>
 								<span className="block text-[10px] text-fgSubtle truncate mt-0.5">
-									{font.persian ? "آزمایش ۱۲۳" : "Sample 123"}
+									{font.persian
+										? t("settings.appearance.font.sample")
+										: "Sample 123"}
 								</span>
 							</button>
 						);
 					})}
 					{!shown.length && (
 						<p className="col-span-full py-6 text-center text-[11px] text-fgSubtle">
-							فونتی پیدا نشد.
+							{t("settings.appearance.font.none")}
 						</p>
 					)}
 				</div>
@@ -4312,38 +4428,76 @@ function SectionCard({ dot, title, children }) {
 	);
 }
 
-function AppearanceSection({ s, setSettings }) {
+function LanguagePicker() {
+	const { t, locale, setLocale } = useI18n();
 	return (
-		<SectionCard dot="bg-emerald-400" title="پوسته و ظاهر">
+		<fieldset className="block space-y-1.5">
+			<legend className="block text-xs text-fgMuted">
+				{t("settings.language.label")}
+			</legend>
+			<div className="flex flex-wrap gap-2">
+				{Object.entries(LOCALES).map(([code, info]) => {
+					const on = locale === code;
+					return (
+						<button
+							key={code}
+							type="button"
+							lang={code}
+							dir={info.dir}
+							onClick={() => setLocale(code)}
+							aria-pressed={on}
+							className={`px-4 py-2 rounded-xl text-sm transition ${
+								on
+									? "ring-2 ring-primary border border-primary text-fg font-bold"
+									: "border border-borderDark text-fgBody hover:border-fgSubtle"
+							}`}
+						>
+							{info.nativeLabel}
+						</button>
+					);
+				})}
+			</div>
+			<p className="text-[11px] text-fgSubtle">{t("settings.language.hint")}</p>
+		</fieldset>
+	);
+}
+
+function AppearanceSection({ s, setSettings }) {
+	const { t, locale } = useI18n();
+	return (
+		<SectionCard dot="bg-emerald-400" title={t("settings.appearance.title")}>
+			<LanguagePicker />
 			{/* A plain <div>, not <Field>: that renders a <label>, and a label with
 			    no `for` targets its first labelable child — so hovering any theme
 			    button also hovered (and clicking could activate) the first one. */}
 			<fieldset className="block space-y-1.5">
-				<legend className="block text-xs text-fgMuted">تم رنگی</legend>
+				<legend className="block text-xs text-fgMuted">
+					{t("settings.appearance.colorTheme")}
+				</legend>
 				<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-					{THEMES.map((t) => {
-						const on = s.theme === t.key;
+					{THEMES.map((theme) => {
+						const on = s.theme === theme.key;
 						return (
 							<button
-								key={t.key}
+								key={theme.key}
 								type="button"
-								onClick={() => setSettings({ theme: t.key })}
+								onClick={() => setSettings({ theme: theme.key })}
 								aria-pressed={on}
-								className={`rounded-xl overflow-hidden text-right transition ${
+								className={`rounded-xl overflow-hidden text-start transition ${
 									on
 										? "ring-2 ring-primary border border-primary"
 										: "border border-borderDark hover:border-fgSubtle"
 								}`}
 							>
-								<ThemeThumb swatch={t.swatch} />
+								<ThemeThumb swatch={theme.swatch} />
 								<span className="flex items-center justify-between gap-1 px-2.5 py-1.5 bg-surface">
 									<span
 										className={`text-[11px] truncate ${on ? "text-fg font-bold" : "text-fgBody"}`}
 									>
-										{t.label}
+										{theme.label}
 									</span>
 									<span className="text-[9px] text-fgSubtle shrink-0">
-										{t.mode}
+										{theme.mode}
 									</span>
 								</span>
 							</button>
@@ -4353,8 +4507,8 @@ function AppearanceSection({ s, setSettings }) {
 			</fieldset>
 
 			<Field
-				label="نام نمایشی"
-				hint="در سلام صفحه اصلی و آواتار استفاده می‌شود."
+				label={t("settings.appearance.displayName.label")}
+				hint={t("settings.appearance.displayName.hint")}
 			>
 				<Input
 					value={s.displayName}
@@ -4366,20 +4520,22 @@ function AppearanceSection({ s, setSettings }) {
 
 			<div className="space-y-3 pt-1">
 				<Switch
-					label="حالت مینیمال فوکوس"
-					hint="تا وقتی تایمر در حال اجراست (تمرکز یا استراحت) فقط تایمر روشن می‌ماند و کارت تسک‌ها کم‌رنگ می‌شود"
+					label={t("settings.appearance.focusMode.label")}
+					hint={t("settings.appearance.focusMode.hint")}
 					checked={s.focusMode}
 					onChange={(v) => setSettings({ focusMode: v })}
 				/>
+				{locale === "fa" && (
+					<Switch
+						label={t("settings.appearance.faDigits.label")}
+						hint={t("settings.appearance.faDigits.hint")}
+						checked={s.faDigits}
+						onChange={(v) => setSettings({ faDigits: v })}
+					/>
+				)}
 				<Switch
-					label="اعداد فارسی"
-					hint="نمایش شمارنده‌ها با ارقام فارسی"
-					checked={s.faDigits}
-					onChange={(v) => setSettings({ faDigits: v })}
-				/>
-				<Switch
-					label="پایش خودکار پورت‌ها"
-					hint="بررسی سلامت سرویس‌ها هنگام باز شدن تب"
+					label={t("settings.appearance.autoProbe.label")}
+					hint={t("settings.appearance.autoProbe.hint")}
 					checked={s.autoProbePorts}
 					onChange={(v) => setSettings({ autoProbePorts: v })}
 				/>
@@ -4388,11 +4544,11 @@ function AppearanceSection({ s, setSettings }) {
 	);
 }
 
-/* The two side columns as the user sees them: `start` is the right edge in
-   this RTL layout, `end` the left. */
+/* The two side columns: `start` is the inline-start edge (right in RTL, left
+   in LTR), `end` the opposite one. */
 const DASHBOARD_COLUMNS = [
-	{ side: "start", label: "ستون راست" },
-	{ side: "end", label: "ستون چپ" },
+	{ side: "start", labelKey: "settings.dashboard.columns.start" },
+	{ side: "end", labelKey: "settings.dashboard.columns.end" },
 ];
 
 const DASHBOARD_ICONS = {
@@ -4437,14 +4593,15 @@ function DashboardSection(props) {
 }
 
 function DashboardLayoutSection({ s, setSettings }) {
+	const t = useT();
 	const layout = normalizeDashboard(s.dashboard);
 	const save = (next) => setSettings({ dashboard: next });
 	const hidden = hiddenCards(layout);
 
 	return (
-		<SectionCard dot="bg-teal-400" title="چیدمان داشبورد">
+		<SectionCard dot="bg-teal-400" title={t("settings.dashboard.title")}>
 			<div className="grid grid-cols-1 md:grid-cols-[1fr_minmax(6rem,0.8fr)_1fr] gap-3">
-				{DASHBOARD_COLUMNS.map(({ side, label }, column) => {
+				{DASHBOARD_COLUMNS.map(({ side, labelKey }, column) => {
 					const cards = cardsOn(layout, side);
 					const other = side === "start" ? "end" : "start";
 					return (
@@ -4455,7 +4612,7 @@ function DashboardLayoutSection({ s, setSettings }) {
 								column === 0 ? "md:order-1" : "md:order-3"
 							}`}
 						>
-							<div className="text-[11px] text-fgMuted px-1">{label}</div>
+							<div className="text-[11px] text-fgMuted px-1">{t(labelKey)}</div>
 							{cards.map((card, at) => {
 								const info = cardInfo(card.id);
 								const Icon = DASHBOARD_ICONS[card.id];
@@ -4474,33 +4631,33 @@ function DashboardLayoutSection({ s, setSettings }) {
 											</span>
 										</span>
 										{/* Cards in a column sit side by side on the dashboard,
-										    first on the right, so the arrows point sideways. */}
+										    first at the inline start, so the arrows point sideways. */}
 										<RowAction
-											title="جابه‌جایی به راست"
+											title={t("settings.dashboard.moveStart")}
 											disabled={at === 0}
 											onClick={() => save(moveCard(layout, card.id, -1))}
 										>
-											<Icons.chevron className="w-3.5 h-3.5 -rotate-90" />
+											<Icons.chevron className="w-3.5 h-3.5 ltr:rotate-90 rtl:-rotate-90" />
 										</RowAction>
 										<RowAction
-											title="جابه‌جایی به چپ"
+											title={t("settings.dashboard.moveEnd")}
 											disabled={at === cards.length - 1}
 											onClick={() => save(moveCard(layout, card.id, 1))}
 										>
-											<Icons.chevron className="w-3.5 h-3.5 rotate-90" />
+											<Icons.chevron className="w-3.5 h-3.5 ltr:-rotate-90 rtl:rotate-90" />
 										</RowAction>
 										<RowAction
 											title={
 												other === "start"
-													? "انتقال به ستون راست"
-													: "انتقال به ستون چپ"
+													? t("settings.dashboard.toStartColumn")
+													: t("settings.dashboard.toEndColumn")
 											}
 											onClick={() => save(showCard(layout, card.id, other))}
 										>
 											<Icons.swap className="w-3.5 h-3.5" />
 										</RowAction>
 										<RowAction
-											title="پنهان کردن"
+											title={t("settings.dashboard.hide")}
 											danger
 											onClick={() => save(hideCard(layout, card.id))}
 										>
@@ -4511,19 +4668,21 @@ function DashboardLayoutSection({ s, setSettings }) {
 							})}
 							{cards.length === 0 && (
 								<p className="text-[11px] text-fgSubtle text-center py-4">
-									خالی — جای این ستون به کارت اصلی می‌رسد.
+									{t("settings.dashboard.emptyColumn")}
 								</p>
 							)}
 						</div>
 					);
 				})}
 				<div className="hidden md:flex md:order-2 rounded-xl bg-emerald-500/5 border border-emerald-500/25 items-center justify-center text-[11px] text-fgMuted text-center p-3">
-					ساعت، خوش‌آمد و آب‌وهوا
+					{t("settings.dashboard.heroStandIn")}
 				</div>
 			</div>
 
 			<div className="space-y-2">
-				<div className="text-xs text-fgMuted">کارت‌های پنهان</div>
+				<div className="text-xs text-fgMuted">
+					{t("settings.dashboard.hiddenCards")}
+				</div>
 				{hidden.length > 0 ? (
 					<div className="grid gap-2 sm:grid-cols-2">
 						{hidden.map((info) => {
@@ -4547,14 +4706,14 @@ function DashboardLayoutSection({ s, setSettings }) {
 										onClick={() => save(showCard(layout, info.id, "start"))}
 									>
 										<Icons.plus className="w-3 h-3" />
-										راست
+										{t("settings.dashboard.addStart")}
 									</Button>
 									<Button
 										className="px-2 py-1 text-[11px]"
 										onClick={() => save(showCard(layout, info.id, "end"))}
 									>
 										<Icons.plus className="w-3 h-3" />
-										چپ
+										{t("settings.dashboard.addEnd")}
 									</Button>
 								</div>
 							);
@@ -4562,7 +4721,7 @@ function DashboardLayoutSection({ s, setSettings }) {
 					</div>
 				) : (
 					<p className="text-[11px] text-fgSubtle">
-						همهٔ کارت‌ها روی داشبورد هستند.
+						{t("settings.dashboard.allShown")}
 					</p>
 				)}
 			</div>
@@ -4601,12 +4760,13 @@ function HeroSlider({ label, value, range, suffix, onChange }) {
  * the aurora behind it — blob count and colours, drift speed, blur, strength.
  */
 function HeroSection({ s, setSettings }) {
+	const t = useT();
 	const hero = normalizeHero(s.dashboardHero);
 	const save = (next) => setSettings({ dashboardHero: next });
 	const patch = (fields) => save({ ...hero, ...fields });
 
 	return (
-		<SectionCard dot="bg-emerald-400" title="کارت اصلی (وسط)">
+		<SectionCard dot="bg-emerald-400" title={t("settings.hero.title")}>
 			<div className="grid gap-3 sm:grid-cols-2">
 				{HERO_PARTS.map(({ key, label, hint }) => (
 					<Switch
@@ -4620,7 +4780,9 @@ function HeroSection({ s, setSettings }) {
 			</div>
 
 			<div className="space-y-3 pt-1">
-				<div className="text-xs text-fgMuted">گرادیانت‌های پس‌زمینه</div>
+				<div className="text-xs text-fgMuted">
+					{t("settings.hero.gradients")}
+				</div>
 				<div className="flex flex-wrap items-center gap-2">
 					{hero.colors.map((color, i) => (
 						<span
@@ -4631,12 +4793,14 @@ function HeroSection({ s, setSettings }) {
 							<input
 								type="color"
 								value={color}
-								aria-label={`رنگ گرادیانت ${toFa(i + 1)}`}
+								aria-label={t("settings.hero.gradientColor", {
+									n: toFa(i + 1),
+								})}
 								onChange={(e) => save(setHeroBlob(hero, i, e.target.value))}
 								className="w-7 h-7 rounded-lg cursor-pointer bg-transparent border-0 p-0"
 							/>
 							<RowAction
-								title="حذف گرادیانت"
+								title={t("settings.hero.removeGradient")}
 								danger
 								onClick={() => save(removeHeroBlob(hero, i))}
 							>
@@ -4650,34 +4814,39 @@ function HeroSection({ s, setSettings }) {
 						onClick={() => save(addHeroBlob(hero))}
 					>
 						<Icons.plus className="w-3 h-3" />
-						افزودن ({toFa(hero.colors.length)}/{toFa(HERO_BLOBS.max)})
+						{t("settings.hero.addGradient", {
+							n: toFa(hero.colors.length),
+							max: toFa(HERO_BLOBS.max),
+						})}
 					</Button>
 				</div>
 
 				<div className="grid gap-4 sm:grid-cols-3">
 					<HeroSlider
-						label="مدت هر دور حرکت"
-						suffix=" ثانیه"
+						label={t("settings.hero.speed")}
+						suffix={` ${t("settings.hero.secondsSuffix")}`}
 						value={hero.speed}
 						range={HERO_SPEED}
 						onChange={(v) => patch({ speed: v })}
 					/>
 					<HeroSlider
-						label="نرمی (بلور)"
+						label={t("settings.hero.blur")}
 						suffix="px"
 						value={hero.blur}
 						range={HERO_BLUR}
 						onChange={(v) => patch({ blur: v })}
 					/>
 					<HeroSlider
-						label="شدت رنگ"
-						suffix="٪"
+						label={t("settings.hero.intensity")}
+						suffix={t("settings.common.percent")}
 						value={hero.intensity}
 						range={HERO_INTENSITY}
 						onChange={(v) => patch({ intensity: v })}
 					/>
 				</div>
-				<p className="text-[11px] text-fgSubtle">عدد کمتر یعنی حرکت سریع‌تر.</p>
+				<p className="text-[11px] text-fgSubtle">
+					{t("settings.hero.speedNote")}
+				</p>
 			</div>
 
 			<div>
@@ -4685,7 +4854,7 @@ function HeroSection({ s, setSettings }) {
 					className="px-2.5 py-1 text-[11px]"
 					onClick={() => save(defaultHero())}
 				>
-					بازگشت به پیش‌فرض
+					{t("settings.hero.reset")}
 				</Button>
 			</div>
 		</SectionCard>
@@ -4693,14 +4862,16 @@ function HeroSection({ s, setSettings }) {
 }
 
 function FontSection({ s, setSettings }) {
+	const t = useT();
 	return (
-		<SectionCard dot="bg-sky-400" title="فونت">
+		<SectionCard dot="bg-sky-400" title={t("settings.fontSection.title")}>
 			<FontPicker value={s.appFont} setSettings={setSettings} />
 		</SectionCard>
 	);
 }
 
 function PomodoroSection({ s, state, replaceAll, setSettings }) {
+	const t = useT();
 	const toast = useToast();
 
 	const setPomodoro = (key, value) => {
@@ -4709,12 +4880,12 @@ function PomodoroSection({ s, state, replaceAll, setSettings }) {
 	};
 
 	return (
-		<SectionCard dot="bg-amber-400" title="مدت جلسات پومودورو">
+		<SectionCard dot="bg-amber-400" title={t("settings.pomodoro.title")}>
 			<div className="grid grid-cols-3 gap-3">
 				{[
-					["focus", "تمرکز"],
-					["short", "استراحت کوتاه"],
-					["long", "استراحت طولانی"],
+					["focus", t("settings.pomodoro.focus")],
+					["short", t("settings.pomodoro.short")],
+					["long", t("settings.pomodoro.long")],
 				].map(([key, label]) => (
 					<Field key={key} label={label}>
 						<Input
@@ -4730,10 +4901,12 @@ function PomodoroSection({ s, state, replaceAll, setSettings }) {
 				))}
 			</div>
 			<div className="text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2 flex items-center justify-between">
-				<span>مجموع جلسات انجام‌شده</span>
+				<span>{t("settings.pomodoro.totalLabel")}</span>
 				<span className="  text-brand">
-					{toFa(state.stats.pomodoroSessions)} جلسه /{" "}
-					{toFa(state.stats.focusMinutes)} دقیقه
+					{t("settings.pomodoro.totals", {
+						sessions: toFa(state.stats.pomodoroSessions),
+						minutes: toFa(state.stats.focusMinutes),
+					})}
 				</span>
 			</div>
 			<Button
@@ -4741,16 +4914,17 @@ function PomodoroSection({ s, state, replaceAll, setSettings }) {
 				className="w-full"
 				onClick={() => {
 					replaceAll({ ...state, stats: defaultState().stats });
-					toast("آمار تمرکز صفر شد");
+					toast(t("settings.pomodoro.resetDone"));
 				}}
 			>
-				صفر کردن آمار تمرکز
+				{t("settings.pomodoro.reset")}
 			</Button>
 		</SectionCard>
 	);
 }
 
 function SchedulesSection({ s, setSettings }) {
+	const t = useT();
 	// `||` rather than `??`: a backup written before this setting existed can
 	// carry an explicit null, which would otherwise reach the number inputs.
 	const dueDefault =
@@ -4762,10 +4936,10 @@ function SchedulesSection({ s, setSettings }) {
 	};
 
 	return (
-		<SectionCard dot="bg-rose-400" title="سررسید و اقساط">
+		<SectionCard dot="bg-rose-400" title={t("settings.schedules.title")}>
 			<Field
-				label="واحد پول"
-				hint="فقط برچسب مبالغ را عوض می‌کند؛ عددها دست‌نخورده می‌مانند."
+				label={t("settings.schedules.currency.label")}
+				hint={t("settings.schedules.currency.hint")}
 			>
 				<Select
 					value={s.currency ?? "toman"}
@@ -4782,7 +4956,7 @@ function SchedulesSection({ s, setSettings }) {
 			{/* The offset a new plan's first alert starts with. Existing plans
 			    keep whatever rules they already carry. */}
 			<div className="grid grid-cols-3 gap-3">
-				<Field label="هشدار پیش‌فرض (روز)">
+				<Field label={t("settings.schedules.defaultAlert")}>
 					<Input
 						type="number"
 						min={0}
@@ -4793,7 +4967,7 @@ function SchedulesSection({ s, setSettings }) {
 						onChange={(e) => setDueDefault("days", e.target.value, 0, 365)}
 					/>
 				</Field>
-				<Field label="ساعت">
+				<Field label={t("settings.schedules.hour")}>
 					<Input
 						type="number"
 						min={0}
@@ -4804,7 +4978,7 @@ function SchedulesSection({ s, setSettings }) {
 						onChange={(e) => setDueDefault("hour", e.target.value, 0, 23)}
 					/>
 				</Field>
-				<Field label="دقیقه">
+				<Field label={t("settings.schedules.minute")}>
 					<Input
 						type="number"
 						min={0}
@@ -4817,33 +4991,33 @@ function SchedulesSection({ s, setSettings }) {
 				</Field>
 			</div>
 			<p className="text-[11px] text-fgMuted bg-surface border border-borderDark rounded-xl px-3 py-2">
-				این مقدار فقط برای طرح‌های تازه به کار می‌رود. هشدار سیستمی به اجازهٔ
-				«اعلان‌ها» نیاز دارد.
+				{t("settings.schedules.note")}
 			</p>
 		</SectionCard>
 	);
 }
 
 function HotkeysSection() {
+	const t = useT();
 	return (
-		<SectionCard dot="bg-indigo-400" title="کلیدهای میانبر">
+		<SectionCard dot="bg-indigo-400" title={t("settings.hotkeys.title")}>
 			<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 text-xs">
 				{/* Mirrors the `key` field of TABS in App.jsx; keep the two in step. */}
 				{[
-					["۱", "داشبورد"],
-					["۲", "تمرکز"],
-					["۳", "یادداشت‌ها"],
-					["۴", "ابزارهای فوری"],
-					["۵", "سررسید"],
-					["۶", "مدیریت تب‌ها"],
-					["۷", "تنظیمات"],
-					["Esc", "بستن پنجره‌ها"],
+					["1", t("settings.hotkeys.dashboard")],
+					["2", t("settings.pomodoro.focus")],
+					["3", t("settings.hotkeys.notes")],
+					["4", t("settings.hotkeys.tools")],
+					["5", t("settings.hotkeys.schedules")],
+					["6", t("settings.hotkeys.tabs")],
+					["7", t("settings.hotkeys.settings")],
+					["Esc", t("settings.hotkeys.close")],
 				].map(([key, label]) => (
 					<div
 						key={key}
 						className="p-2 rounded-lg bg-surface border border-borderDark text-center text-fgBody"
 					>
-						<kbd className="  text-brand">{key}</kbd> {label}
+						<kbd className="  text-brand">{toFa(key)}</kbd> {label}
 					</div>
 				))}
 			</div>
@@ -4852,12 +5026,12 @@ function HotkeysSection() {
 }
 
 /* Contact rows. `copy` is the raw value put on the clipboard — the label may be
-   shaped for reading («۰۹۱۹…» in Persian digits) while the copy stays dialable. */
+   shaped for reading (Persian digits, say) while the copy stays dialable. */
 const CONTACTS = [
 	{
 		id: "telegram",
 		icon: Icons.telegram,
-		label: "تلگرام",
+		labelKey: "settings.about.contacts.telegram",
 		value: "@he_tlg",
 		copy: "he_tlg",
 		href: "https://t.me/he_tlg",
@@ -4865,7 +5039,7 @@ const CONTACTS = [
 	{
 		id: "phone",
 		icon: Icons.phone,
-		label: "تلفن",
+		labelKey: "settings.about.contacts.phone",
 		value: "09193137090",
 		copy: "09193137090",
 		href: "tel:+989193137090",
@@ -4873,7 +5047,7 @@ const CONTACTS = [
 	{
 		id: "email",
 		icon: Icons.mail,
-		label: "ایمیل",
+		labelKey: "settings.about.contacts.email",
 		value: "h.esmaeili@gmail.com",
 		copy: "h.esmaeili@gmail.com",
 		href: "mailto:h.esmaeili@gmail.com",
@@ -4881,10 +5055,11 @@ const CONTACTS = [
 ];
 
 function AboutSection() {
+	const t = useT();
 	const toast = useToast();
 
 	return (
-		<SectionCard dot="bg-violet-400" title="درباره ما">
+		<SectionCard dot="bg-violet-400" title={t("settings.about.title")}>
 			<div className="flex flex-col sm:flex-row sm:items-center gap-4">
 				{/* `public/` is copied to the extension root, so the path is relative
 				    to index.html — the same form `base: "./"` builds for. */}
@@ -4892,14 +5067,11 @@ function AboutSection() {
 				    block on a dark theme. */}
 				<img
 					src="images/H_M_S-transparent.png"
-					alt="لوگوی هادی اسماعیلی"
+					alt={t("settings.about.logoAlt")}
 					className="h-24 w-auto shrink-0 self-center sm:self-start"
 				/>
 				<p className="text-xs text-fgBody leading-relaxed">
-					DevTab یک داشبورد شخصی برای تب جدید مرورگر است: تسک‌ها، یادداشت‌ها،
-					سررسیدها و یک جعبه‌ابزار توسعه‌دهنده، همگی در یک صفحه. تمام پردازش و
-					داده‌ها روی همین دستگاه می‌ماند و چیزی بدون خواست شما به بیرون نمی‌رود.
-					برای گزارش ایراد، پیشنهاد یا همکاری از راه‌های زیر در تماس باشید.
+					{t("settings.about.text")}
 				</p>
 			</div>
 
@@ -4914,7 +5086,7 @@ function AboutSection() {
 							<Icon className="w-4 h-4 shrink-0 text-brand" />
 							<span className="min-w-0 flex-1">
 								<span className="block text-[10px] text-fgMuted">
-									{item.label}
+									{t(item.labelKey)}
 								</span>
 								<a
 									href={item.href}
@@ -4928,12 +5100,16 @@ function AboutSection() {
 							</span>
 							<button
 								type="button"
-								title="رونوشت"
-								aria-label={`رونوشت ${item.label}`}
+								title={t("settings.about.copy")}
+								aria-label={t("settings.about.copyLabel", {
+									label: t(item.labelKey),
+								})}
 								className="shrink-0 rounded-lg p-1.5 text-fgMuted transition hover:bg-elevated hover:text-fg"
 								onClick={async () => {
 									if (await copyToClipboard(item.copy))
-										toast(`${item.label} رونوشت شد`);
+										toast(
+											t("settings.about.copied", { label: t(item.labelKey) }),
+										);
 								}}
 							>
 								<Icons.copy className="w-3.5 h-3.5" />
@@ -4947,6 +5123,7 @@ function AboutSection() {
 }
 
 function DangerSection({ replaceAll }) {
+	const t = useT();
 	const { resetAll: resetTasks } = useTasks();
 	const { resetAll: resetSchedules } = useSchedules();
 	const toast = useToast();
@@ -4956,10 +5133,11 @@ function DangerSection({ replaceAll }) {
 		<>
 			<div className="bg-rose-500/5 border border-rose-500/20 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 				<div>
-					<h3 className="text-sm font-bold text-dangerSoft">بازنشانی کامل</h3>
+					<h3 className="text-sm font-bold text-dangerSoft">
+						{t("settings.danger.title")}
+					</h3>
 					<p className="text-[11px] text-fgMuted mt-1">
-						همه تسک‌ها، سررسیدها، نشانک‌ها، سرویس‌ها و تنظیمات به حالت اولیه
-						برمی‌گردند.
+						{t("settings.danger.text")}
 					</p>
 				</div>
 				<Button
@@ -4968,17 +5146,19 @@ function DangerSection({ replaceAll }) {
 					onClick={() => setResetOpen(true)}
 				>
 					<Icons.trash className="w-3.5 h-3.5" />
-					بازنشانی DevTab
+					{t("settings.danger.button")}
 				</Button>
 			</div>
 
 			<Modal
 				open={resetOpen}
-				title="بازنشانی کامل؟"
+				title={t("settings.danger.confirmTitle")}
 				onClose={() => setResetOpen(false)}
 				footer={
 					<>
-						<Button onClick={() => setResetOpen(false)}>انصراف</Button>
+						<Button onClick={() => setResetOpen(false)}>
+							{t("settings.common.cancel")}
+						</Button>
 						<Button
 							variant="danger"
 							onClick={async () => {
@@ -4989,17 +5169,16 @@ function DangerSection({ replaceAll }) {
 								await resetTasks();
 								await resetSchedules();
 								setResetOpen(false);
-								toast("DevTab به حالت اولیه بازگشت");
+								toast(t("settings.danger.done"));
 							}}
 						>
-							بله، همه چیز پاک شود
+							{t("settings.danger.confirm")}
 						</Button>
 					</>
 				}
 			>
 				<p className="text-xs text-fgBody leading-relaxed">
-					این کار بازگشت‌پذیر نیست. اگر هنوز خروجی رمزنگاری‌شده نگرفته‌اید، ابتدا
-					یک پشتیبان تهیه کنید.
+					{t("settings.danger.warning")}
 				</p>
 			</Modal>
 		</>
@@ -5011,30 +5190,30 @@ function DangerSection({ replaceAll }) {
 const SECTIONS = [
 	{
 		id: "appearance",
-		label: "ظاهر",
-		hint: "تم رنگی، نام نمایشی و رفتار کارت‌ها",
+		labelKey: "settings.sections.appearance.label",
+		hintKey: "settings.sections.appearance.hint",
 		icon: Icons.grid,
 		Panel: AppearanceSection,
 	},
 	{
 		id: "dashboard",
-		label: "داشبورد",
-		hint: "کارت اصلی، گرادیانت‌ها و کارت‌های کناری",
-		// The rail shows icons only, so this cannot repeat `grid` («ظاهر»).
+		labelKey: "settings.sections.dashboard.label",
+		hintKey: "settings.sections.dashboard.hint",
+		// The rail shows icons only, so this cannot repeat `grid` (Appearance).
 		icon: Icons.home,
 		Panel: DashboardSection,
 	},
 	{
 		id: "font",
-		label: "فونت",
-		hint: "فونت برنامه از میان فونت‌های نصب‌شده",
+		labelKey: "settings.sections.font.label",
+		hintKey: "settings.sections.font.hint",
 		icon: Icons.pencil,
 		Panel: FontSection,
 	},
 	{
 		id: "lock",
-		label: "صفحهٔ قفل",
-		hint: "پس‌زمینه، شیشه و آب‌وهوا",
+		labelKey: "settings.sections.lock.label",
+		hintKey: "settings.sections.lock.hint",
 		icon: Icons.lock,
 		Panel: ({ s, setSettings }) => (
 			<LockScreenSettings
@@ -5046,58 +5225,58 @@ const SECTIONS = [
 	},
 	{
 		id: "widgets",
-		label: "ویجت‌ها",
-		hint: "ویجت‌های صفحهٔ قفل و جای آن‌ها",
-		// The rail shows icons only, so this cannot repeat `grid` («ظاهر»).
+		labelKey: "settings.sections.widgets.label",
+		hintKey: "settings.sections.widgets.hint",
+		// The rail shows icons only, so this cannot repeat `grid` (Appearance).
 		icon: Icons.bookmark,
 		Panel: WidgetsSection,
 	},
 	{
 		id: "pomodoro",
-		label: "پومودورو",
-		hint: "مدت جلسات و آمار تمرکز",
+		labelKey: "settings.sections.pomodoro.label",
+		hintKey: "settings.sections.pomodoro.hint",
 		icon: Icons.timer,
 		Panel: PomodoroSection,
 	},
 	{
 		id: "schedules",
-		label: "سررسید",
-		hint: "واحد پول و هشدار پیش‌فرض اقساط",
+		labelKey: "settings.sections.schedules.label",
+		hintKey: "settings.sections.schedules.hint",
 		icon: Icons.calendar,
 		Panel: SchedulesSection,
 	},
 	{
 		id: "permissions",
-		label: "دسترسی‌ها",
-		hint: "دسترسی‌های اختیاری مرورگر",
+		labelKey: "settings.sections.permissions.label",
+		hintKey: "settings.sections.permissions.hint",
 		icon: Icons.shield,
 		Panel: PermissionsCard,
 	},
 	{
 		id: "backup",
-		label: "ذخیره‌سازی",
-		hint: "پشتیبان محلی و فضای مشترک گوگل",
+		labelKey: "settings.sections.backup.label",
+		hintKey: "settings.sections.backup.hint",
 		icon: Icons.disk,
 		Panel: StorageSection,
 	},
 	{
 		id: "hotkeys",
-		label: "میانبرها",
-		hint: "کلیدهای جابه‌جایی بین تب‌ها",
+		labelKey: "settings.sections.hotkeys.label",
+		hintKey: "settings.sections.hotkeys.hint",
 		icon: Icons.bolt,
 		Panel: HotkeysSection,
 	},
 	{
 		id: "about",
-		label: "درباره ما",
-		hint: "معرفی، تماس و راه‌های ارتباطی",
+		labelKey: "settings.sections.about.label",
+		hintKey: "settings.sections.about.hint",
 		icon: Icons.info,
 		Panel: AboutSection,
 	},
 	{
 		id: "danger",
-		label: "بازنشانی",
-		hint: "پاک‌کردن کامل داده‌ها",
+		labelKey: "settings.sections.danger.label",
+		hintKey: "settings.sections.danger.hint",
 		icon: Icons.trash,
 		Panel: DangerSection,
 		danger: true,
@@ -5109,9 +5288,10 @@ const SECTION_IDS = SECTIONS.map((item) => item.id);
 /* ------------------------------------------------------------------ tab -- */
 
 export default function Settings() {
+	const t = useT();
 	const { state, setSettings, replaceAll } = useStore();
 	const s = state.settings;
-	// The chosen category is persisted, so reopening «تنظیمات» or refreshing
+	// The chosen category is persisted, so reopening Settings or refreshing
 	// comes back to it rather than to the top of the rail.
 	const [section, setSection] = useStickyState(
 		"settings:section",
@@ -5128,8 +5308,8 @@ export default function Settings() {
 		// overlapped the panel at every width where the centred page is wider
 		// than the free side space (everything under ~1920px).
 		<div className="lg:flex lg:flex-row lg:items-start lg:gap-4">
-			{/* The rail: the same pill nav as the header, stood on end. In RTL the
-			    row's first item is the rightmost, so the rail lands on the right.
+			{/* The rail: the same pill nav as the header, stood on end. The
+			    row's first item is at the inline start, so the rail lands there.
 			    `rounded-3xl` rather than `rounded-full`: with the labels in, the
 			    rail is tall and wide enough that a pill radius would curve into the
 			    first and last rows' text. Below `lg` it stays in flow above the
@@ -5144,7 +5324,7 @@ export default function Settings() {
 			    which is harmless for a sticky element (unlike a fixed child, whose
 			    containing block it would become). */}
 			<nav
-				aria-label="دسته‌بندی تنظیمات"
+				aria-label={t("settings.sections.navLabel")}
 				className="fade-in shrink-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:self-start lg:w-14 2xl:w-52 flex lg:flex-col min-w-0 bg-surface border border-borderDark rounded-3xl p-1  shadow-inner gap-1 text-xs sm:text-sm font-medium overflow-x-auto"
 			>
 				{SECTIONS.map((item) => {
@@ -5156,8 +5336,8 @@ export default function Settings() {
 							type="button"
 							onClick={() => setSection(item.id)}
 							aria-current={on ? "true" : undefined}
-							title={`${item.label} — ${item.hint}`}
-							aria-label={item.label}
+							title={`${t(item.labelKey)} — ${t(item.hintKey)}`}
+							aria-label={t(item.labelKey)}
 							className={`flex items-center h-11 gap-2 px-3 sm:px-4 lg:px-0 lg:justify-center 2xl:px-4 2xl:justify-start py-1.5 rounded-2xl transition whitespace-nowrap ${
 								on
 									? item.danger
@@ -5168,7 +5348,7 @@ export default function Settings() {
 						>
 							<Icon className="w-4 h-4 shrink-0" />
 							{/* Hidden exactly where the rail is icons only. */}
-							<span className="lg:hidden 2xl:inline">{item.label}</span>
+							<span className="lg:hidden 2xl:inline">{t(item.labelKey)}</span>
 						</button>
 					);
 				})}
@@ -5180,8 +5360,10 @@ export default function Settings() {
 				<Card className="min-w-0 w-full p-5 sm:p-6 2xl:p-8 space-y-6">
 					<CardHead
 						icon={<Icons.gear className="w-4 h-4" />}
-						title={`تنظیمات — ${current.label}`}
-						subtitle={current.hint}
+						title={t("settings.sections.header", {
+							section: t(current.labelKey),
+						})}
+						subtitle={t(current.hintKey)}
 					/>
 					{/* `key` remounts on a category change, so a panel's own local state
 					    (an open modal, a font search) does not leak into the next one. */}

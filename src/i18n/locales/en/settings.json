@@ -1,0 +1,528 @@
+{
+	"language": {
+		"label": "Language",
+		"hint": "Changes the interface language and text direction."
+	},
+	"permissions": {
+		"tabs": {
+			"label": "Open browser tabs",
+			"hint": "Show, activate and close tabs"
+		},
+		"bookmarks": {
+			"label": "Chrome bookmarks",
+			"hint": "Read recent bookmarks"
+		},
+		"topSites": {
+			"label": "Top sites",
+			"hint": "List of the most visited sites"
+		},
+		"notifications": {
+			"label": "System notifications",
+			"hint": "Pomodoro end alerts and task reminders"
+		},
+		"alarms": {
+			"label": "Task reminder scheduling",
+			"hint": "Schedule task due-date alerts"
+		},
+		"localhost": {
+			"label": "Monitor local ports",
+			"hint": "localhost and 127.0.0.1"
+		},
+		"denied": "Permission was not granted",
+		"revokeFailed": "Failed to revoke permission",
+		"title": "Optional permissions",
+		"intro": "DevTab installs with the fewest permissions possible. Each feature is enabled only when you allow it, and you can revoke it at any time.",
+		"extensionOnly": "This section only works when the extension is installed in Chrome."
+	},
+	"backup": {
+		"secure": {
+			"label": "Secure mode (password encryption)",
+			"hintOn": "Every backup and every restore asks for a password. The file is encrypted with AES-256-GCM, and whoever hosts it cannot read its contents.",
+			"hintOff": "The backup file is saved as readable JSON — its host (Google, GitHub or the folder sync service) can read your notes and settings."
+		},
+		"password": {
+			"sealTitle": "Backup password",
+			"openTitle": "This backup is encrypted",
+			"encrypting": "Encrypting…",
+			"decrypting": "Decrypting…",
+			"encryptSave": "Encrypt and save",
+			"decryptRestore": "Decrypt and restore",
+			"sealWarning": "This password is not stored anywhere. If you forget it, this backup cannot be restored — not even by us.",
+			"openInfo": "This backup was created in secure mode. Enter the password you chose when you made the backup.",
+			"label": "Password",
+			"minHint": "At least 4 characters — preferably a long, unique phrase.",
+			"confirmLabel": "Confirm password",
+			"mismatch": "The password and its confirmation do not match"
+		},
+		"local": {
+			"exported": "Backup file created — {notes}",
+			"exportedPlain": "Encrypted backup file created",
+			"readFailed": "Failed to read the file",
+			"restored": "Restore complete — {notes}",
+			"restoredPlain": "Data restored successfully",
+			"title": "Local, encrypted storage",
+			"subtitle": "One file on this device, protected by your own password — only you can open it.",
+			"cipherNote": "The output is encrypted with AES-256-GCM using a key derived from your password (PBKDF2-SHA256, 310,000 iterations). Without the password the file cannot be opened — not even by us.",
+			"contents": "File contents: all settings, theme and font, local services, notes, tasks and schedules, the lock screen with all its widgets (clock and links) and its chosen photo, and the clipboard history. AI conversations stay on this device.",
+			"tasksIdb": "Tasks in IndexedDB",
+			"tasksCount_other": "{n} tasks",
+			"schedulesIdb": "Schedules in IndexedDB",
+			"plansCount_other": "{n} plans",
+			"exportBtn": "Encrypted export",
+			"importBtn": "Restore from file",
+			"exportTitle": "Backup file password",
+			"createFile": "Create file",
+			"exportWarning": "This password is not stored anywhere. If you forget it, the file cannot be restored.",
+			"importTitle": "Open backup file",
+			"importWarning": "Restoring replaces all current data (tasks, bookmarks, services and settings).",
+			"filePassword": "File password"
+		},
+		"sizeLabel": "Size of settings and bookmarks"
+	},
+	"common": {
+		"cancel": "Cancel",
+		"kb": "KB",
+		"listSep": ", ",
+		"restoreReplace": "Restore and replace",
+		"restoredSuffix": " (restored)",
+		"notDone": "Not done yet",
+		"saving": "Saving…",
+		"restoring": "Restoring…",
+		"restore": "Restore",
+		"close": "Close",
+		"confirm": "Confirm",
+		"add": "Add",
+		"save": "Save",
+		"percent": "%"
+	},
+	"cloud": {
+		"saved": "Saved — {kb} KB in {chunks} chunks",
+		"nothingSaved": "Nothing has been saved to the shared space yet",
+		"restored": "Shared-space data restored",
+		"alarmDenied": "Scheduling permission was not granted",
+		"autoEnabled": "Saves automatically every hour",
+		"title": "Save to Google shared space",
+		"subtitle": "On your Google account — available in every Chrome signed in with the same account.",
+		"intro": "Settings, bookmarks, tasks and schedules are stored in your Google account's sync space. To fit Google's {kb} KB quota, the data is compressed and split into chunks. That same quota keeps the clipboard history and the lock-screen photo off this path — a single image is larger than the whole quota; they only travel in the file backup and the cloud backups below.",
+		"googleKeyWarning": "Google holds the key to this space, not you, so AI conversations and encrypted data are deliberately not sent. For a safe, encrypted copy, take the backup file instead.",
+		"usedLabel": "Space used in the shared storage",
+		"usage": "{used} of {total} KB ({percent}%)",
+		"lastSave": "Last save",
+		"autoLabel": "Automatic save every hour",
+		"autoHint": "In the background, without a tab open — needs the “Scheduling” permission",
+		"saveBtn": "Save to shared space",
+		"restoreBtn": "Restore from shared space",
+		"restoreWarning": "This browser's data will be replaced with the version saved in your Google account. If this device has newer changes, press “Save to shared space” first."
+	},
+	"drive": {
+		"savedNotes": "Saved to Google Drive ({size}) — {notes}",
+		"saved": "Saved to Google Drive — {size}",
+		"nothingSaved": "No backup has been saved to Google Drive yet",
+		"restoredNotes": "Restored from Google Drive — {notes}",
+		"restored": "Data restored from Google Drive",
+		"connectedFound": "Connected to Google Drive — an existing backup was found",
+		"connectedEmpty": "Connected to Google Drive — no backup saved yet",
+		"disconnected": "This browser was disconnected from Google Drive",
+		"deleted": "Backup file deleted from Google Drive",
+		"nothingToDelete": "There was no file to delete",
+		"title": "Backup to Google Drive",
+		"subtitle": "A backup file in the extension's private space on your Drive — without the 100 KB limit.",
+		"intro": "All settings, bookmarks, tasks and schedules are saved in one JSON file inside the appDataFolder of your Google account. This folder is not visible in the normal Google Drive interface, and only this extension can access it.",
+		"plainWarning": "In normal mode the file is not encrypted and Google holds the key, so AI conversations and encrypted data are not included.",
+		"connectionStatus": "Connection status",
+		"connected": "Connected to Google account",
+		"notConnected": "Not connected",
+		"remoteLabel": "Backup on Drive",
+		"notFound": "Not found",
+		"lastAction": "Last action on this device",
+		"connecting": "Connecting…",
+		"connectBtn": "Connect to Google account",
+		"backupBtn": "Back up",
+		"disconnectBtn": "Disconnect",
+		"deleteBtn": "Delete backup",
+		"restoreTitle": "Restore from Google Drive",
+		"restoreWarning": "This browser's data will be replaced with the Google Drive backup file. If this device has newer changes, press “Back up” first."
+	},
+	"gist": {
+		"tokenRequired": "Enter the token",
+		"originDenied": "Access to api.github.com was not granted",
+		"connected": "Connected to GitHub — {login}",
+		"savedNotes": "Saved to Gist ({size}) — {notes}",
+		"saved": "Saved to Gist — {size}",
+		"nothingSaved": "No backup has been saved to a Gist yet",
+		"restoredNotes": "Restored from Gist — {notes}",
+		"restored": "Data restored from Gist",
+		"disconnected": "Token removed from this browser — the Gist on GitHub was left untouched",
+		"deleted": "Backup Gist deleted",
+		"nothingToDelete": "There was no Gist to delete",
+		"title": "Sync with GitHub Gist",
+		"subtitle": "A secret Gist on your GitHub account — no size cap and no cost.",
+		"intro": "Create a personal token with the gist scope and enter it here. The extension creates a secret Gist named {file} and keeps updating that one from then on. On a second machine, just enter the same token so the backup can be found.",
+		"secretWarning": "“Secret” means unlisted, not private: anyone who knows the Gist's address can read it. Give the token only the gist scope and nothing else — that scope has no access to your repositories.",
+		"tokenLabel": "GitHub personal token",
+		"tokenHelpLead": "How to create a token:",
+		"checking": "Checking…",
+		"saveConnect": "Save and connect",
+		"accountLabel": "GitHub account",
+		"unchecked": "Not verified",
+		"remoteLabel": "Backup Gist",
+		"clearToken": "Clear token",
+		"deleteBtn": "Delete Gist",
+		"restoreTitle": "Restore from Gist",
+		"restoreWarning": "This browser's data will be replaced with the contents of the Gist. If this device has newer changes, press “Back up” first.",
+		"enableSecure": "Turn on secure mode for this route.",
+		"tokenHelpTail": ". Tick only gist."
+	},
+	"folder": {
+		"picked": "Folder selected",
+		"savedNotes": "Saved to folder ({size}) — {notes}",
+		"saved": "Saved to folder — {size}",
+		"noBackup": "There is no backup file in this folder",
+		"restoredNotes": "Restored from folder — {notes}",
+		"restored": "Data restored from folder",
+		"forgotten": "Folder forgotten — the file on disk was left untouched",
+		"title": "Backup to a synced folder",
+		"subtitle": "A backup file in a folder you choose — no account or token needed.",
+		"intro": "The extension only writes the file {file} into the chosen folder; carrying it to a second machine is the job of the sync tool you already have — Google Drive, Dropbox, OneDrive, Nextcloud or Syncthing. On the second machine choose the same folder and press “Restore”.",
+		"unsupported": "This browser does not support choosing a folder.",
+		"selectedLabel": "Selected folder",
+		"none": "Not selected",
+		"fileLabel": "Backup file in folder",
+		"permissionWarning": "Chrome does not keep folder permission after the browser is closed. Press “Grant access” once — the folder has not been forgotten.",
+		"change": "Change folder",
+		"choose": "Choose folder",
+		"grant": "Grant access",
+		"forget": "Forget folder",
+		"restoreTitle": "Restore from folder",
+		"restoreWarning": "This browser's data will be replaced with the file in the folder. If this device has newer changes, press “Back up” first."
+	},
+	"storage": {
+		"tiles": {
+			"gist": {
+				"title": "GitHub Gist",
+				"subtitle": "A secret Gist on your GitHub account — no size cap."
+			},
+			"folder": {
+				"title": "Synced folder",
+				"subtitle": "A backup file in a folder on this machine — no account or token."
+			},
+			"local": {
+				"title": "Encrypted local file",
+				"subtitle": "Create and restore a backup file in this browser."
+			},
+			"cloud": {
+				"title": "Google shared space",
+				"subtitle": "Chrome account sync storage — a small, limited quota."
+			},
+			"drive": {
+				"title": "Google Drive",
+				"subtitle": "A manual backup in the app data folder on Drive."
+			}
+		},
+		"synced": "Synced"
+	},
+	"lock": {
+		"wallpaperLoadFailed": "Could not load the lock-screen image",
+		"folderPickFailed": "Choosing the folder failed",
+		"myLocationToast": "Your location: {name}",
+		"locationFailed": "Could not access your location",
+		"imageTooLarge": "The image must be smaller than 8 MB",
+		"wallpaperSaved": "Lock-screen background saved",
+		"wallpaperApplyFailed": "Applying the background failed",
+		"controls": {
+			"wallpaperOpacity": "Image opacity",
+			"wallpaperBlur": "Image blur",
+			"glassOpacity": "Glass opacity",
+			"glassBlur": "Glass blur"
+		},
+		"title": "Lock screen",
+		"intro": "The lock state is shared between DevTab tabs; a new tab also shows the lock screen until it is unlocked.",
+		"changeBackground": "Change background",
+		"pickerTitle": "Lock-screen background",
+		"chooseImage": "Choose image",
+		"confirmFolderAccess": "Confirm folder access",
+		"pickerHint": "Pick one of the ready-made backgrounds, or bring an image with “Choose image” and a folder of images with “Choose folder” from your own computer. Your choice is applied after you press “Confirm”.",
+		"pickedImage": "Image picked from your computer",
+		"folderBlocked": "Confirm access to show this folder's images.",
+		"folderLoading": "Reading folder…",
+		"folderEmpty": "No images were found in this folder.",
+		"folderIdle": "Choose an image folder to show only that folder's photos here.",
+		"lockOnOpen": {
+			"label": "Lock on every new tab",
+			"hint": "Every new tab opens the lock screen",
+			"note": "When off, a new tab opens the way you left the last one: locked if you had locked it, open if it was open. When on — the default — every new tab is locked, and unlocking applies only to that tab."
+		},
+		"weather": {
+			"label": "Show weather",
+			"note": "To fetch the weather, the coordinates of your chosen city are sent to the Open-Meteo service. This is the only part of the app that connects to the internet; turning this option off sends no requests. The “My location” button replaces the city's coordinates with your device's exact coordinates.",
+			"city": "City",
+			"myLocation": "My location"
+		},
+		"imageStorageNote": "The image is kept in this browser's IndexedDB and is not included in the settings backup file.",
+		"widgets": {
+			"noRoom": "There is no room left for a new widget",
+			"overlap": "This size overlaps another widget",
+			"spotTaken": "This spot is taken",
+			"title": "Lock-screen widgets",
+			"intro": "Click a widget in the preview to select it and open its settings; drag the corners of the selected widget to resize it cell by cell on the {cols}×{rows} grid, and drag the widget itself to move it. The lock screen itself is display-only: only the links, the search bar and the unlock button are clickable there.",
+			"dragTitle": "{label} — click to select, drag to move",
+			"emptyHint": "No widget has been added yet. Add one with the buttons below.",
+			"selectHint": "Click a widget in the preview above to open its settings and show its corners for resizing.",
+			"add": "Add widget",
+			"remove": "Remove widget"
+		},
+		"parts": {
+			"time": {
+				"label": "Time",
+				"hint": "The clock digits"
+			},
+			"seconds": {
+				"label": "Seconds",
+				"hint": "Like 12:30:45 instead of 12:30"
+			},
+			"date": {
+				"label": "Date",
+				"hint": "Weekday and Jalali date — shorter at small sizes"
+			},
+			"weather": {
+				"label": "Weather",
+				"hint": "Temperature and conditions for the chosen city"
+			},
+			"gregorian": {
+				"label": "Gregorian date",
+				"hint": "At small and large sizes, below the Jalali date"
+			},
+			"needTime": "Turn on the time first",
+			"keepOne": "At least one of time, date or weather must stay on",
+			"colorCalendar": "Current day colour",
+			"colorClock": "Clock digits colour",
+			"whatToShow": "What to show",
+			"weatherCaveat": "If weather is turned off in the “Background and glass” section, nothing shows here either."
+		},
+		"search": {
+			"engines": "Search engines",
+			"keepOne": "At least one engine must stay on",
+			"default": "Default engine",
+			"note": "Results open in this tab. With more than one engine, click the icon at the start of the bar on the lock screen to switch between them."
+		},
+		"links": {
+			"sources": {
+				"tabs": {
+					"label": "Open tabs",
+					"locked": "Permission is needed to read the browser's open tabs.",
+					"empty": "No tabs are open.",
+					"search": "Search open tabs…"
+				},
+				"bookmarks": {
+					"label": "Bookmarks",
+					"locked": "Permission is needed to read the browser's bookmarks.",
+					"empty": "No bookmarks found.",
+					"search": "Search bookmarks…"
+				},
+				"topSites": {
+					"label": "Top sites",
+					"locked": "Permission is needed to read the top sites.",
+					"empty": "Nothing found.",
+					"search": "Search top sites…"
+				}
+			},
+			"pickEditTitle": "Pick an address from the browser",
+			"pickAddTitle": "Add links from the browser",
+			"pickedCount_other": "{n} links selected",
+			"canPick": "You can select up to {n} links",
+			"browserOnly": "These lists are only read when the extension is installed in the browser. For now, enter the address by hand.",
+			"checking": "Checking permission…",
+			"grant": "Allow",
+			"reload": "Reload",
+			"limit": "You have reached the limit of {n} links; to select more, deselect one.",
+			"reading": "Reading…",
+			"noMatch": "Nothing matched this search.",
+			"already": "Added",
+			"badUrl": "The address must start with http or https",
+			"maxToast": "Maximum {n} links",
+			"duplicate": "This address is already in the list",
+			"addedCount_other": "{n} links added",
+			"dragHint": "To reorder, drag and drop each link.",
+			"empty": "No links have been added yet.",
+			"nameLabel": "Name",
+			"urlLabel": "Address",
+			"pickFromBrowser": "Pick from browser",
+			"edit": "Edit link",
+			"remove": "Remove link",
+			"namePlaceholder": "GitHub",
+			"pickFromBrowserHint": "Pick from open tabs, bookmarks and top sites",
+			"full": "The list is full; remove one to add a new link.",
+			"faviconNote": "Each site's icon is fetched from Google's favicon service, which means each link's domain is sent to Google. If it can't be fetched, the first letter of the name is shown."
+		}
+	},
+	"appearance": {
+		"font": {
+			"accessDenied": "Access to the system fonts was not granted",
+			"label": "App font",
+			"hint": "Only fonts installed on this system; applies to all tabs and the lock screen.",
+			"persianOnly": "Persian fonts only",
+			"grantNote": "To see all installed fonts, grant access to the system font list. The list is only read in this browser and is never sent anywhere.",
+			"searchPlaceholder": "Search fonts…",
+			"unknown": "Not detected",
+			"sample": "Sample 123",
+			"none": "No fonts found."
+		},
+		"title": "Theme and appearance",
+		"colorTheme": "Colour theme",
+		"displayName": {
+			"label": "Display name",
+			"hint": "Used in the home greeting and the avatar."
+		},
+		"focusMode": {
+			"label": "Minimal focus mode",
+			"hint": "While the timer is running (focus or break) only the timer stays lit and the tasks card is dimmed"
+		},
+		"faDigits": {
+			"label": "Persian digits",
+			"hint": "Show counters with Persian digits"
+		},
+		"autoProbe": {
+			"label": "Automatic port monitoring",
+			"hint": "Check service health when the tab opens"
+		}
+	},
+	"sections": {
+		"appearance": {
+			"label": "Appearance",
+			"hint": "Colour theme, display name and card behaviour"
+		},
+		"dashboard": {
+			"label": "Dashboard",
+			"hint": "Main card, gradients and side cards"
+		},
+		"font": {
+			"label": "Font",
+			"hint": "App font from the installed fonts"
+		},
+		"lock": {
+			"hint": "Background, glass and weather",
+			"label": "Lock screen"
+		},
+		"widgets": {
+			"label": "Widgets",
+			"hint": "Lock-screen widgets and their placement"
+		},
+		"pomodoro": {
+			"label": "Pomodoro",
+			"hint": "Session lengths and focus stats"
+		},
+		"schedules": {
+			"label": "Schedules",
+			"hint": "Currency and default instalment alert"
+		},
+		"permissions": {
+			"label": "Permissions",
+			"hint": "Optional browser permissions"
+		},
+		"backup": {
+			"label": "Storage",
+			"hint": "Local backup and cloud storage"
+		},
+		"hotkeys": {
+			"label": "Shortcuts",
+			"hint": "Keys for switching between tabs"
+		},
+		"about": {
+			"label": "About us",
+			"hint": "Introduction, contact and ways to reach us"
+		},
+		"danger": {
+			"label": "Reset",
+			"hint": "Erase all data completely"
+		},
+		"navLabel": "Settings categories",
+		"header": "Settings — {section}"
+	},
+	"dashboard": {
+		"columns": {
+			"start": "Left column",
+			"end": "Right column"
+		},
+		"moveStart": "Move left",
+		"moveEnd": "Move right",
+		"toStartColumn": "Move to the left column",
+		"toEndColumn": "Move to the right column",
+		"hide": "Hide",
+		"emptyColumn": "Empty — this column's space goes to the main card.",
+		"heroStandIn": "Clock, greeting and weather",
+		"hiddenCards": "Hidden cards",
+		"addStart": "Left",
+		"addEnd": "Right",
+		"allShown": "All cards are on the dashboard.",
+		"title": "Dashboard layout"
+	},
+	"hero": {
+		"title": "Main card (centre)",
+		"gradients": "Background gradients",
+		"gradientColor": "Gradient colour {n}",
+		"removeGradient": "Remove gradient",
+		"addGradient": "Add ({n}/{max})",
+		"speed": "Duration of each loop",
+		"secondsSuffix": "s",
+		"blur": "Softness (blur)",
+		"intensity": "Colour intensity",
+		"speedNote": "A lower number means faster movement.",
+		"reset": "Reset to default"
+	},
+	"fontSection": {
+		"title": "Font"
+	},
+	"pomodoro": {
+		"title": "Pomodoro session lengths",
+		"focus": "Focus",
+		"short": "Short break",
+		"long": "Long break",
+		"totalLabel": "Total completed sessions",
+		"totals": "{sessions} sessions / {minutes} min",
+		"resetDone": "Focus stats reset",
+		"reset": "Reset focus stats"
+	},
+	"schedules": {
+		"title": "Schedules and instalments",
+		"currency": {
+			"label": "Currency",
+			"hint": "Only changes the label of amounts; the numbers are left untouched."
+		},
+		"defaultAlert": "Default alert (days)",
+		"hour": "Hour",
+		"minute": "Minute",
+		"note": "This value only applies to new plans. System alerts need the “Notifications” permission."
+	},
+	"hotkeys": {
+		"title": "Keyboard shortcuts",
+		"dashboard": "Dashboard",
+		"notes": "Notes",
+		"tools": "Quick tools",
+		"schedules": "Schedules",
+		"tabs": "Tab manager",
+		"settings": "Settings",
+		"close": "Close dialogs"
+	},
+	"about": {
+		"contacts": {
+			"telegram": "Telegram",
+			"phone": "Phone",
+			"email": "Email"
+		},
+		"title": "About us",
+		"logoAlt": "Hadi Esmaeili's logo",
+		"text": "DevTab is a personal dashboard for the browser's new tab: tasks, notes, schedules and a developer toolbox, all on one page. All processing and data stay on this device, and nothing leaves it without your say-so. To report an issue, make a suggestion or collaborate, get in touch through the options below.",
+		"copy": "Copy",
+		"copyLabel": "Copy {label}",
+		"copied": "{label} copied"
+	},
+	"danger": {
+		"title": "Full reset",
+		"text": "All tasks, schedules, bookmarks, services and settings return to their initial state.",
+		"button": "Reset DevTab",
+		"confirmTitle": "Full reset?",
+		"done": "DevTab was restored to its initial state",
+		"confirm": "Yes, erase everything",
+		"warning": "This cannot be undone. If you have not made an encrypted export yet, create a backup first."
+	}
+}
