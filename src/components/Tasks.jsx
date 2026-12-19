@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useT } from "../i18n/react";
 import { requestTaskReminderPermission } from "../lib/browser";
 import { downloadText } from "../lib/crypto";
 import { pad2, toFa } from "../lib/datetime";
@@ -138,6 +139,7 @@ const ColorPicker = ({ value, onChange }) => (
  * added here shows up in both views.
  */
 function TaskMeta({ task, labelMap, priorityMap, projectMap, fa }) {
+	const t = useT();
 	const bucket = dueBucket(task);
 	const priority = task.priorityId ? priorityMap.get(task.priorityId) : null;
 	const project = task.projectId ? projectMap.get(task.projectId) : null;
@@ -167,7 +169,9 @@ function TaskMeta({ task, labelMap, priorityMap, projectMap, fa }) {
 			{task.dueAt && (
 				<span
 					className={`text-[10px] px-2 py-0.5 rounded-full border ${accent(DUE_TONE[bucket] ?? "blue").pill}`}
-					title={bucket === "overdue" ? "سررسید گذشته" : "سررسید"}
+					title={
+						bucket === "overdue" ? t("tasks.meta.overdue") : t("tasks.meta.due")
+					}
 				>
 					{dueLabelFa(task, Date.now(), fa)}
 				</span>
@@ -184,24 +188,31 @@ function TaskMeta({ task, labelMap, priorityMap, projectMap, fa }) {
 
 			{task.recurrence && (
 				<span className="text-[10px] px-2 py-0.5 rounded-full bg-surface border border-borderDark text-fgMuted">
-					تکرارشونده
+					{t("tasks.meta.recurring")}
 				</span>
 			)}
 
 			{task.reminderAt && (
 				<span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-warnSoft">
-					یادآوری
+					{t("tasks.meta.reminder")}
 				</span>
 			)}
 
 			{task.focusSessions > 0 && (
 				<span
 					className="text-[10px] text-fgMuted flex items-center gap-1"
-					title="جلسه‌های تمرکز"
+					title={t("tasks.meta.focusSessions")}
 				>
 					<Icons.timer className="w-3 h-3" />
-					{num(task.focusSessions, fa)} جلسه · {num(task.focusMinutes, fa)}{" "}
-					دقیقه
+					{t("tasks.meta.sessions", {
+						count: task.focusSessions,
+						n: num(task.focusSessions, fa),
+					})}{" "}
+					·{" "}
+					{t("tasks.meta.minutes", {
+						count: task.focusMinutes,
+						n: num(task.focusMinutes, fa),
+					})}
 				</span>
 			)}
 		</>
@@ -223,6 +234,7 @@ function TaskRow({
 	onDragEnter,
 	onDragEnd,
 }) {
+	const t = useT();
 	const { toggleTask, toggleSubtask, removeTask } = useTasks();
 	const [open, setOpen] = useState(false);
 
@@ -249,7 +261,7 @@ function TaskRow({
 				{draggable && (
 					<span
 						className="mt-0.5 shrink-0 cursor-grab text-fgSubtle opacity-0 group-hover:opacity-100 transition"
-						title="برای جابه‌جایی بکشید"
+						title={t("tasks.row.dragToMove")}
 						aria-hidden="true"
 					>
 						<Icons.grip className="w-3.5 h-3.5" />
@@ -259,7 +271,7 @@ function TaskRow({
 					type="checkbox"
 					checked={done}
 					onChange={() => toggleTask(task.id)}
-					aria-label={done ? "بازگشت به انجام‌نشده" : "انجام شد"}
+					aria-label={done ? t("tasks.row.markOpen") : t("tasks.row.markDone")}
 					className="mt-0.5 w-4 h-4 rounded text-brand bg-surface border-borderDark focus:ring-0 cursor-pointer shrink-0"
 				/>
 
@@ -268,8 +280,8 @@ function TaskRow({
 						<button
 							type="button"
 							onClick={() => onEdit(task)}
-							className="text-right min-w-0 flex-1"
-							title="ویرایش تسک"
+							className="text-start min-w-0 flex-1"
+							title={t("tasks.row.editTask")}
 						>
 							<span
 								className={`block text-xs break-words ${
@@ -285,7 +297,7 @@ function TaskRow({
 								type="button"
 								onClick={() => onEdit(task)}
 								className="text-fgSubtle hover:text-brand transition p-1"
-								title="ویرایش"
+								title={t("tasks.row.edit")}
 							>
 								<Icons.pencil className="w-3.5 h-3.5" />
 							</button>
@@ -293,7 +305,7 @@ function TaskRow({
 								type="button"
 								onClick={() => removeTask(task.id)}
 								className="text-fgSubtle hover:text-danger transition p-1"
-								title="حذف"
+								title={t("tasks.row.delete")}
 							>
 								<Icons.trash className="w-3.5 h-3.5" />
 							</button>
@@ -321,7 +333,11 @@ function TaskRow({
 										{num(stats.done, fa)}/{num(stats.total, fa)}
 									</span>
 								)}
-								<span>{stats.total > 0 ? "ساب‌تسک" : "یادداشت"}</span>
+								<span>
+									{stats.total > 0
+										? t("tasks.row.subtasks")
+										: t("tasks.row.notes")}
+								</span>
 								<Icons.chevron
 									className={`w-3 h-3 transition ${open ? "rotate-180" : ""}`}
 								/>
@@ -388,6 +404,7 @@ function TaskBoardCard({
 	onDragEnter,
 	onDragEnd,
 }) {
+	const t = useT();
 	const { toggleTask, toggleSubtask, removeTask } = useTasks();
 	const [open, setOpen] = useState(false);
 	const done = task.status === "done";
@@ -397,7 +414,7 @@ function TaskBoardCard({
 	return (
 		// Every card on the board is draggable, in every sort mode: a drag across
 		// columns changes the task's stage rather than its position, so it is not
-		// the hand-made order the «دستی» sort owns. Reordering inside a column
+		// the hand-made order the manual sort owns. Reordering inside a column
 		// still is, which is why `onDragEnter` is only wired there.
 		// biome-ignore lint/a11y/noStaticElementInteractions: drag handlers on a card that already contains its own buttons
 		<div
@@ -415,14 +432,14 @@ function TaskBoardCard({
 					type="checkbox"
 					checked={done}
 					onChange={() => toggleTask(task.id)}
-					aria-label={done ? "بازگشت به انجام‌نشده" : "انجام شد"}
+					aria-label={done ? t("tasks.row.markOpen") : t("tasks.row.markDone")}
 					className="mt-0.5 w-3.5 h-3.5 rounded text-brand bg-surface border-borderDark focus:ring-0 cursor-pointer shrink-0"
 				/>
 				<button
 					type="button"
 					onClick={() => onEdit(task)}
-					className="text-right min-w-0 flex-1"
-					title="ویرایش تسک"
+					className="text-start min-w-0 flex-1"
+					title={t("tasks.row.editTask")}
 				>
 					<span
 						className={`block text-[11px] leading-relaxed break-words ${
@@ -436,7 +453,7 @@ function TaskBoardCard({
 					type="button"
 					onClick={() => removeTask(task.id)}
 					className="text-fgSubtle hover:text-danger transition p-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-					title="حذف"
+					title={t("tasks.row.delete")}
 				>
 					<Icons.trash className="w-3 h-3" />
 				</button>
@@ -478,7 +495,9 @@ function TaskBoardCard({
 							{num(stats.done, fa)}/{num(stats.total, fa)}
 						</span>
 					)}
-					<span>{stats.total > 0 ? "ساب‌تسک" : "یادداشت"}</span>
+					<span>
+						{stats.total > 0 ? t("tasks.row.subtasks") : t("tasks.row.notes")}
+					</span>
 					<Icons.chevron
 						className={`w-3 h-3 transition ${open ? "rotate-180" : ""}`}
 					/>
@@ -528,7 +547,7 @@ function TaskBoardCard({
 
 /**
  * Three columns over the same filtered list the linear view shows. A drop sets
- * the task's stage — and «انجام‌شده» is `status`, so dropping there is exactly
+ * the task's stage — and "Done" is `status`, so dropping there is exactly
  * what the checkbox does, recurrence included.
  */
 function KanbanBoard({
@@ -541,6 +560,7 @@ function KanbanBoard({
 	onEdit,
 	onQuickAdd,
 }) {
+	const t = useT();
 	const { setTaskStage, reorderTasks } = useTasks();
 	const dragId = useRef(null);
 	const [draggingId, setDraggingId] = useState(null);
@@ -583,7 +603,7 @@ function KanbanBoard({
 	};
 
 	// Live reorder while the pointer passes over a sibling, the same gesture the
-	// linear list uses — but only within one column and only under «دستی».
+	// linear list uses — but only within one column and only under the manual sort.
 	const hover = (task) => {
 		const from = dragId.current;
 		if (!manual || !from || from === task.id) return;
@@ -651,7 +671,7 @@ function KanbanBoard({
 										setAdding(stage.key);
 									}}
 									className="text-fgSubtle hover:text-brand transition p-0.5 shrink-0"
-									title={`افزودن تسک به «${stage.label}»`}
+									title={t("tasks.board.addTo", { stage: stage.label })}
 								>
 									<Icons.plus className="w-3.5 h-3.5" />
 								</button>
@@ -669,7 +689,7 @@ function KanbanBoard({
 										if (e.key === "Enter") submit(stage.key);
 										if (e.key === "Escape") setAdding(null);
 									}}
-									placeholder="عنوان تسک…"
+									placeholder={t("tasks.board.taskTitle")}
 									className="text-[11px]"
 								/>
 							)}
@@ -697,7 +717,9 @@ function KanbanBoard({
 							))}
 							{column.length === 0 && adding !== stage.key && (
 								<p className="text-[10px] text-fgSubtle text-center py-6">
-									{draggingId ? "رهایش کن…" : "خالی"}
+									{draggingId
+										? t("tasks.board.dropHere")
+										: t("tasks.board.empty")}
 								</p>
 							)}
 						</div>
@@ -711,6 +733,7 @@ function KanbanBoard({
 /* --------------------------------------------------------------- editor -- */
 
 function TaskEditor({ task, onClose }) {
+	const t = useT();
 	const { labels, priorities, projects, saveTask, removeTask, saveLabel } =
 		useTasks();
 	const toast = useToast();
@@ -780,15 +803,13 @@ function TaskEditor({ task, onClose }) {
 		});
 
 	const save = async () => {
-		if (!draft.title.trim()) return toast("عنوان تسک الزامی است", "error");
+		if (!draft.title.trim())
+			return toast(t("tasks.editor.titleRequired"), "error");
 		if (draft.reminderAt && draft.reminderAt <= Date.now()) {
-			return toast("زمان یادآوری باید در آینده باشد", "error");
+			return toast(t("tasks.editor.reminderFuture"), "error");
 		}
 		if (draft.reminderAt && !(await requestTaskReminderPermission())) {
-			return toast(
-				"برای یادآوری، دسترسی زمان‌بندی و اعلان را فعال کنید",
-				"error",
-			);
+			return toast(t("tasks.editor.reminderPermission"), "error");
 		}
 		// Empty rows are the normal residue of the add-subtask button.
 		try {
@@ -796,16 +817,16 @@ function TaskEditor({ task, onClose }) {
 				...draft,
 				subtasks: draft.subtasks.filter((s) => s.title.trim()),
 			});
-			toast("تسک ذخیره شد");
+			toast(t("tasks.editor.saved"));
 			onClose();
 		} catch (error) {
-			toast(error.message || "ذخیرهٔ تسک ناموفق بود", "error");
+			toast(error.message || t("tasks.editor.saveFailed"), "error");
 		}
 	};
 
 	const destroy = async () => {
 		await removeTask(draft.id);
-		toast("تسک حذف شد");
+		toast(t("tasks.editor.deleted"));
 		onClose();
 	};
 
@@ -813,35 +834,37 @@ function TaskEditor({ task, onClose }) {
 		<Modal
 			open={Boolean(task)}
 			size="lg"
-			title={task?.isNew ? "تسک جدید" : "ویرایش تسک"}
+			title={
+				task?.isNew ? t("tasks.editor.newTitle") : t("tasks.editor.editTitle")
+			}
 			onClose={onClose}
 			footer={
 				<>
 					{!task?.isNew && (
 						<Button variant="danger" className="me-auto" onClick={destroy}>
 							<Icons.trash className="w-3.5 h-3.5" />
-							حذف
+							{t("tasks.editor.delete")}
 						</Button>
 					)}
-					<Button onClick={onClose}>انصراف</Button>
+					<Button onClick={onClose}>{t("tasks.editor.cancel")}</Button>
 					<Button variant="primary" onClick={save}>
-						ذخیره
+						{t("tasks.editor.save")}
 					</Button>
 				</>
 			}
 		>
-			<Field label="عنوان">
+			<Field label={t("tasks.editor.fieldTitle")}>
 				<Input
 					autoFocus
 					value={draft.title}
 					onChange={(e) => patch({ title: e.target.value })}
 					onKeyDown={(e) => e.key === "Enter" && save()}
-					placeholder="مثلاً: رفع باگ اسکرول در سایدبار"
+					placeholder={t("tasks.editor.titlePlaceholder")}
 				/>
 			</Field>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-				<Field label="تاریخ سررسید">
+				<Field label={t("tasks.editor.dueDate")}>
 					<Input
 						type="date"
 						dir="ltr"
@@ -849,7 +872,7 @@ function TaskEditor({ task, onClose }) {
 						onChange={(e) => setDue(e.target.value, timeValue)}
 					/>
 				</Field>
-				<Field label="ساعت" hint="خالی بگذارید تا تسک بدون ساعت بماند.">
+				<Field label={t("tasks.editor.time")} hint={t("tasks.editor.timeHint")}>
 					<Input
 						type="time"
 						dir="ltr"
@@ -860,12 +883,12 @@ function TaskEditor({ task, onClose }) {
 				</Field>
 			</div>
 
-			<Field label="پروژه / هدف">
+			<Field label={t("tasks.editor.project")}>
 				<Select
 					value={draft.projectId ?? ""}
 					onChange={(e) => patch({ projectId: e.target.value || null })}
 				>
-					<option value="">بدون پروژه</option>
+					<option value="">{t("tasks.editor.noProject")}</option>
 					{projects.map((project) => (
 						<option key={project.id} value={project.id}>
 							{project.name}
@@ -875,8 +898,8 @@ function TaskEditor({ task, onClose }) {
 			</Field>
 
 			<Field
-				label="یادآوری"
-				hint="در افزونه، حتی پس از بستن تب هم با اعلان کروم یادآوری می‌شود؛ برای اولین یادآوری، دسترسی لازم درخواست خواهد شد."
+				label={t("tasks.editor.reminder")}
+				hint={t("tasks.editor.reminderHint")}
 			>
 				<Input
 					type="datetime-local"
@@ -888,26 +911,29 @@ function TaskEditor({ task, onClose }) {
 
 			<div className="flex items-center flex-wrap gap-1.5">
 				<Chip onClick={() => setDue(dateInputValue(dueInDays(0)), timeValue)}>
-					امروز
+					{t("tasks.editor.today")}
 				</Chip>
 				<Chip onClick={() => setDue(dateInputValue(dueInDays(1)), timeValue)}>
-					فردا
+					{t("tasks.editor.tomorrow")}
 				</Chip>
 				<Chip onClick={() => setDue(dateInputValue(dueInDays(7)), timeValue)}>
-					یک هفته بعد
+					{t("tasks.editor.nextWeek")}
 				</Chip>
-				<Chip onClick={() => setDue("", "")} title="حذف تاریخ">
-					بدون تاریخ
+				<Chip
+					onClick={() => setDue("", "")}
+					title={t("tasks.editor.clearDate")}
+				>
+					{t("tasks.editor.noDate")}
 				</Chip>
 			</div>
 
-			<Field label="اولویت">
+			<Field label={t("tasks.editor.priority")}>
 				<div className="flex items-center flex-wrap gap-1.5">
 					<Chip
 						on={!draft.priorityId}
 						onClick={() => patch({ priorityId: null })}
 					>
-						بدون اولویت
+						{t("tasks.editor.noPriority")}
 					</Chip>
 					{priorities.map((p) => (
 						<Chip
@@ -925,7 +951,7 @@ function TaskEditor({ task, onClose }) {
 				</div>
 			</Field>
 
-			<Field label="تکرار">
+			<Field label={t("tasks.editor.repeat")}>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 					<Select
 						value={draft.recurrence?.frequency ?? ""}
@@ -940,14 +966,14 @@ function TaskEditor({ task, onClose }) {
 							})
 						}
 					>
-						<option value="">بدون تکرار</option>
-						<option value="daily">روزانه</option>
-						<option value="weekly">هفتگی</option>
-						<option value="monthly">ماهانه</option>
+						<option value="">{t("tasks.editor.noRepeat")}</option>
+						<option value="daily">{t("tasks.editor.daily")}</option>
+						<option value="weekly">{t("tasks.editor.weekly")}</option>
+						<option value="monthly">{t("tasks.editor.monthly")}</option>
 					</Select>
 					{draft.recurrence && (
 						<label className="flex items-center gap-2 text-xs text-fgMuted">
-							هر
+							{t("tasks.editor.every")}
 							<Input
 								type="number"
 								min="1"
@@ -965,20 +991,18 @@ function TaskEditor({ task, onClose }) {
 									})
 								}
 							/>
-							{draft.recurrence.frequency === "daily"
-								? "روز"
-								: draft.recurrence.frequency === "weekly"
-									? "هفته"
-									: "ماه"}
+							{t(`tasks.editor.unit.${draft.recurrence.frequency}`, {
+								count: draft.recurrence.interval,
+							})}
 						</label>
 					)}
 				</div>
 				<span className="block text-[11px] text-fgSubtle mt-1">
-					پس از تکمیل، نوبت بعدی با موعد جدید ساخته می‌شود.
+					{t("tasks.editor.repeatHint")}
 				</span>
 			</Field>
 
-			<Field label="لیبل‌ها">
+			<Field label={t("tasks.editor.labels")}>
 				<div className="flex items-center flex-wrap gap-1.5">
 					{labels.map((l) => (
 						<Chip
@@ -992,7 +1016,7 @@ function TaskEditor({ task, onClose }) {
 					))}
 					{labels.length === 0 && (
 						<span className="text-[11px] text-fgSubtle">
-							هنوز لیبلی تعریف نشده است.
+							{t("tasks.editor.noLabels")}
 						</span>
 					)}
 				</div>
@@ -1006,19 +1030,19 @@ function TaskEditor({ task, onClose }) {
 								addLabel();
 							}
 						}}
-						placeholder="ساخت لیبل تازه و افزودن به همین تسک…"
+						placeholder={t("tasks.editor.newLabelPlaceholder")}
 					/>
 					<Button
 						className="p-2.5 shrink-0"
 						onClick={addLabel}
-						title="افزودن لیبل"
+						title={t("tasks.editor.addLabel")}
 					>
 						<Icons.plus className="w-4 h-4" />
 					</Button>
 				</div>
 			</Field>
 
-			<Field label="ساب‌تسک‌ها">
+			<Field label={t("tasks.editor.subtasks")}>
 				<div className="space-y-2">
 					{draft.subtasks.map((s) => (
 						<div key={s.id} className="flex items-center gap-2">
@@ -1031,7 +1055,7 @@ function TaskEditor({ task, onClose }) {
 							<Input
 								value={s.title}
 								onChange={(e) => setSubtask(s.id, { title: e.target.value })}
-								placeholder="عنوان ساب‌تسک"
+								placeholder={t("tasks.editor.subtaskTitle")}
 							/>
 							<button
 								type="button"
@@ -1041,7 +1065,7 @@ function TaskEditor({ task, onClose }) {
 									})
 								}
 								className="text-fgSubtle hover:text-danger transition p-1 shrink-0"
-								title="حذف ساب‌تسک"
+								title={t("tasks.editor.removeSubtask")}
 							>
 								<Icons.close className="w-3.5 h-3.5" />
 							</button>
@@ -1054,17 +1078,17 @@ function TaskEditor({ task, onClose }) {
 						}
 					>
 						<Icons.plus className="w-3.5 h-3.5" />
-						افزودن ساب‌تسک
+						{t("tasks.editor.addSubtask")}
 					</Button>
 				</div>
 			</Field>
 
-			<Field label="یادداشت">
+			<Field label={t("tasks.editor.notes")}>
 				<Textarea
 					rows={3}
 					value={draft.notes}
 					onChange={(e) => patch({ notes: e.target.value })}
-					placeholder="جزئیات، لینک یا هر چیزی که بعداً لازم می‌شود…"
+					placeholder={t("tasks.editor.notesPlaceholder")}
 				/>
 			</Field>
 		</Modal>
@@ -1075,6 +1099,7 @@ function TaskEditor({ task, onClose }) {
 
 /** One editable row: name saves on blur or Enter, colour saves immediately. */
 function TaxonomyRow({ item, onSave, onRemove, onMove }) {
+	const t = useT();
 	const [name, setName] = useState(item.name);
 	useEffect(() => setName(item.name), [item.name]);
 
@@ -1103,7 +1128,7 @@ function TaxonomyRow({ item, onSave, onRemove, onMove }) {
 						type="button"
 						onClick={() => onMove(item.id, -1)}
 						className="text-fgSubtle hover:text-brand transition p-1"
-						title="مهم‌تر"
+						title={t("tasks.taxonomy.moreImportant")}
 					>
 						<Icons.chevron className="w-3.5 h-3.5 rotate-180" />
 					</button>
@@ -1111,7 +1136,7 @@ function TaxonomyRow({ item, onSave, onRemove, onMove }) {
 						type="button"
 						onClick={() => onMove(item.id, 1)}
 						className="text-fgSubtle hover:text-brand transition p-1"
-						title="کم‌اهمیت‌تر"
+						title={t("tasks.taxonomy.lessImportant")}
 					>
 						<Icons.chevron className="w-3.5 h-3.5" />
 					</button>
@@ -1121,7 +1146,7 @@ function TaxonomyRow({ item, onSave, onRemove, onMove }) {
 				type="button"
 				onClick={() => onRemove(item.id)}
 				className="text-fgSubtle hover:text-danger transition p-1 shrink-0"
-				title="حذف"
+				title={t("tasks.row.delete")}
 			>
 				<Icons.trash className="w-3.5 h-3.5" />
 			</button>
@@ -1130,6 +1155,7 @@ function TaxonomyRow({ item, onSave, onRemove, onMove }) {
 }
 
 function TaxonomyModal({ open, onClose }) {
+	const t = useT();
 	const {
 		labels,
 		priorities,
@@ -1150,7 +1176,7 @@ function TaxonomyModal({ open, onClose }) {
 			emptyLabel({ name, color: COLORS[labels.length % COLORS.length] }),
 		);
 		setLabelDraft("");
-		toast("لیبل اضافه شد");
+		toast(t("tasks.taxonomy.labelAdded"));
 	};
 
 	const addPriority = async () => {
@@ -1160,32 +1186,30 @@ function TaxonomyModal({ open, onClose }) {
 			emptyPriority({ name, color: COLORS[priorities.length % COLORS.length] }),
 		);
 		setPriorityDraft("");
-		toast("سطح اولویت اضافه شد");
+		toast(t("tasks.taxonomy.priorityAdded"));
 	};
 
 	return (
 		<Modal
 			open={open}
 			size="lg"
-			title="لیبل‌ها و اولویت‌ها"
+			title={t("tasks.taxonomy.title")}
 			onClose={onClose}
 			footer={
 				<Button variant="primary" onClick={onClose}>
-					تمام شد
+					{t("tasks.taxonomy.done")}
 				</Button>
 			}
 		>
 			<p className="text-[11px] text-fgMuted leading-relaxed">
-				هر دو فهرست را خودتان می‌سازید. حذف یک لیبل یا سطح اولویت، تسک‌ها را پاک
-				نمی‌کند؛ فقط آن نشانه را از رویشان برمی‌دارد. ترتیب اولویت‌ها همان ترتیبی
-				است که فهرست تسک‌ها با آن مرتب می‌شود.
+				{t("tasks.taxonomy.intro")}
 			</p>
 
 			<div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-1">
 				<div className="space-y-2.5">
 					<h4 className="text-xs font-bold text-fg flex items-center gap-2">
 						<Icons.tag className="w-4 h-4 text-brand" />
-						لیبل‌ها
+						{t("tasks.taxonomy.labels")}
 					</h4>
 					{labels.map((l) => (
 						<TaxonomyRow
@@ -1194,24 +1218,26 @@ function TaxonomyModal({ open, onClose }) {
 							onSave={saveLabel}
 							onRemove={async (id) => {
 								await removeLabel(id);
-								toast("لیبل حذف شد");
+								toast(t("tasks.taxonomy.labelRemoved"));
 							}}
 						/>
 					))}
 					{labels.length === 0 && (
-						<p className="text-[11px] text-fgSubtle">فهرست خالی است.</p>
+						<p className="text-[11px] text-fgSubtle">
+							{t("tasks.taxonomy.listEmpty")}
+						</p>
 					)}
 					<div className="flex items-center gap-2 pt-1">
 						<Input
 							value={labelDraft}
 							onChange={(e) => setLabelDraft(e.target.value)}
 							onKeyDown={(e) => e.key === "Enter" && addLabel()}
-							placeholder="لیبل جدید…"
+							placeholder={t("tasks.taxonomy.newLabel")}
 						/>
 						<Button
 							className="p-2.5 shrink-0"
 							onClick={addLabel}
-							title="افزودن"
+							title={t("tasks.taxonomy.add")}
 						>
 							<Icons.plus className="w-4 h-4" />
 						</Button>
@@ -1221,7 +1247,7 @@ function TaxonomyModal({ open, onClose }) {
 				<div className="space-y-2.5">
 					<h4 className="text-xs font-bold text-fg flex items-center gap-2">
 						<Icons.filter className="w-4 h-4 text-warn" />
-						سطوح اولویت
+						{t("tasks.taxonomy.priorities")}
 					</h4>
 					{priorities.map((p) => (
 						<TaxonomyRow
@@ -1231,24 +1257,26 @@ function TaxonomyModal({ open, onClose }) {
 							onMove={reorderPriority}
 							onRemove={async (id) => {
 								await removePriority(id);
-								toast("سطح اولویت حذف شد");
+								toast(t("tasks.taxonomy.priorityRemoved"));
 							}}
 						/>
 					))}
 					{priorities.length === 0 && (
-						<p className="text-[11px] text-fgSubtle">فهرست خالی است.</p>
+						<p className="text-[11px] text-fgSubtle">
+							{t("tasks.taxonomy.listEmpty")}
+						</p>
 					)}
 					<div className="flex items-center gap-2 pt-1">
 						<Input
 							value={priorityDraft}
 							onChange={(e) => setPriorityDraft(e.target.value)}
 							onKeyDown={(e) => e.key === "Enter" && addPriority()}
-							placeholder="سطح جدید…"
+							placeholder={t("tasks.taxonomy.newPriority")}
 						/>
 						<Button
 							className="p-2.5 shrink-0"
 							onClick={addPriority}
-							title="افزودن"
+							title={t("tasks.taxonomy.add")}
 						>
 							<Icons.plus className="w-4 h-4" />
 						</Button>
@@ -1260,6 +1288,7 @@ function TaxonomyModal({ open, onClose }) {
 }
 
 function ProjectsModal({ open, onClose }) {
+	const t = useT();
 	const { projects, tasks, saveProject, removeProject } = useTasks();
 	const toast = useToast();
 	const [draft, setDraft] = useState(null);
@@ -1269,7 +1298,8 @@ function ProjectsModal({ open, onClose }) {
 	}, [open]);
 
 	const save = async () => {
-		if (!draft?.name.trim()) return toast("نام پروژه الزامی است", "error");
+		if (!draft?.name.trim())
+			return toast(t("tasks.projects.nameRequired"), "error");
 		const normalized = {
 			...draft,
 			targetAt: draft.targetDate ? joinDueAt(draft.targetDate, "").dueAt : null,
@@ -1278,9 +1308,9 @@ function ProjectsModal({ open, onClose }) {
 		try {
 			await saveProject(normalized);
 			setDraft(null);
-			toast("پروژه ذخیره شد");
+			toast(t("tasks.projects.saved"));
 		} catch (error) {
-			toast(error.message || "ذخیرهٔ پروژه ناموفق بود", "error");
+			toast(error.message || t("tasks.projects.saveFailed"), "error");
 		}
 	};
 
@@ -1288,9 +1318,9 @@ function ProjectsModal({ open, onClose }) {
 		<Modal
 			open={open}
 			size="lg"
-			title="پروژه‌ها و هدف‌ها"
+			title={t("tasks.projects.title")}
 			onClose={onClose}
-			footer={<Button onClick={onClose}>بستن</Button>}
+			footer={<Button onClick={onClose}>{t("tasks.close")}</Button>}
 		>
 			<div className="space-y-2">
 				{projects.map((project) => {
@@ -1310,7 +1340,7 @@ function ProjectsModal({ open, onClose }) {
 								/>
 								<button
 									type="button"
-									className="text-xs font-bold text-fgBody flex-1 text-right"
+									className="text-xs font-bold text-fgBody flex-1 text-start"
 									onClick={() =>
 										setDraft({
 											...project,
@@ -1323,20 +1353,26 @@ function ProjectsModal({ open, onClose }) {
 									{project.name}
 								</button>
 								<span className="text-[10px] text-fgMuted">
-									{num(done, true)}/{num(linked.length, true)} تسک
+									{t("tasks.projects.taskCount", {
+										done: num(done, true),
+										total: num(linked.length, true),
+									})}
 								</span>
 								<button
 									type="button"
 									onClick={async () => {
 										try {
 											await removeProject(project.id);
-											toast("پروژه حذف شد؛ تسک‌ها حفظ شدند");
+											toast(t("tasks.projects.removed"));
 										} catch (error) {
-											toast(error.message || "حذف پروژه ناموفق بود", "error");
+											toast(
+												error.message || t("tasks.projects.removeFailed"),
+												"error",
+											);
 										}
 									}}
 									className="text-fgSubtle hover:text-danger p-1"
-									title="حذف پروژه"
+									title={t("tasks.projects.remove")}
 								>
 									<Icons.trash className="w-3.5 h-3.5" />
 								</button>
@@ -1349,7 +1385,9 @@ function ProjectsModal({ open, onClose }) {
 							</div>
 							{project.targetAt && (
 								<p className="text-[10px] text-fgSubtle mt-1">
-									مهلت: {dateInputValue(project.targetAt)}
+									{t("tasks.projects.deadline", {
+										date: dateInputValue(project.targetAt),
+									})}
 								</p>
 							)}
 							{project.description && (
@@ -1361,15 +1399,19 @@ function ProjectsModal({ open, onClose }) {
 					);
 				})}
 				{projects.length === 0 && (
-					<p className="text-[11px] text-fgSubtle">هنوز پروژه‌ای ندارید.</p>
+					<p className="text-[11px] text-fgSubtle">
+						{t("tasks.projects.none")}
+					</p>
 				)}
 			</div>
 
 			<div className="pt-2 border-t border-borderDark/60 space-y-3">
 				<h4 className="text-xs font-bold text-fg">
-					{draft ? "ویرایش پروژه" : "پروژهٔ جدید"}
+					{draft
+						? t("tasks.projects.editHeading")
+						: t("tasks.projects.newHeading")}
 				</h4>
-				<Field label="نام پروژه یا هدف">
+				<Field label={t("tasks.projects.name")}>
 					<Input
 						value={draft?.name ?? ""}
 						onChange={(e) =>
@@ -1378,10 +1420,10 @@ function ProjectsModal({ open, onClose }) {
 								name: e.target.value,
 							}))
 						}
-						placeholder="مثلاً: انتشار نسخهٔ جدید"
+						placeholder={t("tasks.projects.namePlaceholder")}
 					/>
 				</Field>
-				<Field label="مهلت هدف">
+				<Field label={t("tasks.projects.target")}>
 					<Input
 						type="date"
 						dir="ltr"
@@ -1394,7 +1436,7 @@ function ProjectsModal({ open, onClose }) {
 						}
 					/>
 				</Field>
-				<Field label="توضیحات">
+				<Field label={t("tasks.projects.description")}>
 					<Textarea
 						rows={2}
 						value={draft?.description ?? ""}
@@ -1404,7 +1446,7 @@ function ProjectsModal({ open, onClose }) {
 								description: e.target.value,
 							}))
 						}
-						placeholder="شرح کوتاه هدف…"
+						placeholder={t("tasks.projects.descriptionPlaceholder")}
 					/>
 				</Field>
 				<div className="flex items-center justify-between">
@@ -1416,13 +1458,15 @@ function ProjectsModal({ open, onClose }) {
 					/>
 					<div className="flex gap-2">
 						{draft && (
-							<Button onClick={() => setDraft(null)}>لغو ویرایش</Button>
+							<Button onClick={() => setDraft(null)}>
+								{t("tasks.projects.cancelEdit")}
+							</Button>
 						)}
 						<Button variant="primary" onClick={save}>
 							<Icons.plus className="w-3.5 h-3.5" />
 							{draft && projects.some((project) => project.id === draft.id)
-								? "ذخیرهٔ تغییرات"
-								: "افزودن پروژه"}
+								? t("tasks.projects.saveChanges")
+								: t("tasks.projects.add")}
 						</Button>
 					</div>
 				</div>
@@ -1434,6 +1478,7 @@ function ProjectsModal({ open, onClose }) {
 /* --------------------------------------------------------------- export -- */
 
 function ExportModal({ open, onClose }) {
+	const t = useT();
 	const { snapshot, importJson } = useTasks();
 	const toast = useToast();
 	const fileRef = useRef(null);
@@ -1447,7 +1492,7 @@ function ExportModal({ open, onClose }) {
 		else if (kind === "csv")
 			downloadText(`tasks-${stamp}.csv`, toCsvExport(data));
 		else downloadText(`tasks-${stamp}.md`, toMarkdownExport(data));
-		toast("فایل خروجی ساخته شد");
+		toast(t("tasks.export.created"));
 	};
 
 	const pick = (e) => {
@@ -1459,7 +1504,12 @@ function ExportModal({ open, onClose }) {
 			setBusy(true);
 			try {
 				const counts = await importJson(String(reader.result));
-				toast(`${toFa(counts.tasks)} تسک از فایل خوانده شد`);
+				toast(
+					t("tasks.export.imported", {
+						count: counts.tasks,
+						n: toFa(counts.tasks),
+					}),
+				);
 				onClose();
 			} catch (err) {
 				toast(err.message, "error");
@@ -1467,7 +1517,7 @@ function ExportModal({ open, onClose }) {
 				setBusy(false);
 			}
 		};
-		reader.onerror = () => toast("خواندن فایل ناموفق بود", "error");
+		reader.onerror = () => toast(t("tasks.export.readFailed"), "error");
 		reader.readAsText(file);
 	};
 
@@ -1475,26 +1525,26 @@ function ExportModal({ open, onClose }) {
 		{
 			kind: "json",
 			title: "JSON",
-			hint: "کامل و قابل بازگرداندن — شامل ساب‌تسک‌ها، پروژه‌ها، تکرار و یادآوری.",
+			hint: t("tasks.export.jsonHint"),
 		},
 		{
 			kind: "csv",
 			title: "CSV",
-			hint: "برای اکسل و گوگل‌شیت؛ هر تسک یک ردیف.",
+			hint: t("tasks.export.csvHint"),
 		},
 		{
 			kind: "md",
 			title: "Markdown",
-			hint: "چک‌لیست خوانا با گروه‌بندی سررسید، برای اشتراک‌گذاری.",
+			hint: t("tasks.export.mdHint"),
 		},
 	];
 
 	return (
 		<Modal
 			open={open}
-			title="خروجی و ورود تسک‌ها"
+			title={t("tasks.export.title")}
 			onClose={onClose}
-			footer={<Button onClick={onClose}>بستن</Button>}
+			footer={<Button onClick={onClose}>{t("tasks.close")}</Button>}
 		>
 			<div className="space-y-2">
 				{ROWS.map((r) => (
@@ -1508,7 +1558,7 @@ function ExportModal({ open, onClose }) {
 						</div>
 						<Button className="shrink-0" onClick={() => save(r.kind)}>
 							<Icons.download className="w-3.5 h-3.5" />
-							دریافت
+							{t("tasks.export.download")}
 						</Button>
 					</div>
 				))}
@@ -1521,7 +1571,7 @@ function ExportModal({ open, onClose }) {
 					onClick={() => fileRef.current?.click()}
 				>
 					<Icons.upload className="w-3.5 h-3.5" />
-					{busy ? "در حال خواندن…" : "ورود از فایل JSON"}
+					{busy ? t("tasks.export.reading") : t("tasks.export.importJson")}
 				</Button>
 				<input
 					ref={fileRef}
@@ -1531,9 +1581,7 @@ function ExportModal({ open, onClose }) {
 					onChange={pick}
 				/>
 				<p className="text-[11px] text-fgSubtle leading-relaxed">
-					ورود، تسک‌های هم‌شناسه را به‌روز می‌کند و بقیه را اضافه — پس خواندن دو بار
-					یک فایل، فهرست را تکراری نمی‌کند. برای پشتیبان کامل و رمزنگاری‌شدهٔ همهٔ
-					داده‌ها، بخش «تنظیمات» را ببینید.
+					{t("tasks.export.importNote")}
 				</p>
 			</div>
 		</Modal>
@@ -1543,6 +1591,7 @@ function ExportModal({ open, onClose }) {
 /* ------------------------------------------------------------------ card -- */
 
 export default function TasksCard({ className = "" }) {
+	const t = useT();
 	const { state, setSettings } = useStore();
 	const {
 		tasks,
@@ -1557,7 +1606,7 @@ export default function TasksCard({ className = "" }) {
 	} = useTasks();
 	const toast = useToast();
 	const fa = state.settings.faDigits;
-	// The view lives in settings, not in local state: «تمرکز» reads it too, to
+	// The view lives in settings, not in local state: the Focus tab reads it too, to
 	// decide whether the Pomodoro card keeps its own column or docks itself.
 	const view = isView(state.settings.tasksView)
 		? state.settings.tasksView
@@ -1592,7 +1641,7 @@ export default function TasksCard({ className = "" }) {
 
 	/* Drag-to-reorder writes through to the manual order, so a drag under a
 	   derived sort would snap straight back; the handlers are wired only in
-	   «دستی». Done tasks always sink to the bottom, so they stay out of it. */
+	   the manual sort. Done tasks always sink to the bottom, so they stay out of it. */
 	const dragId = useRef(null);
 	const [draggingId, setDraggingId] = useState(null);
 	const manual = sort === "manual";
@@ -1630,7 +1679,7 @@ export default function TasksCard({ className = "" }) {
 		if (!title) return;
 		await createTask(title);
 		setQuick("");
-		toast("تسک جدید اضافه شد");
+		toast(t("tasks.card.added"));
 	};
 
 	return (
@@ -1638,28 +1687,28 @@ export default function TasksCard({ className = "" }) {
 			<CardHead
 				icon="✓"
 				className="shrink-0"
-				title="تسک‌ها و اهداف"
-				subtitle="پروژه، تکرار، یادآوری و پومودوروی هر تسک — در IndexedDB"
+				title={t("tasks.card.title")}
+				subtitle={t("tasks.card.subtitle")}
 				aside={
 					<div className="flex items-center gap-2 shrink-0">
 						<Button
 							className="px-2.5 py-1.5"
 							onClick={() => setProjectsOpen(true)}
-							title="مدیریت پروژه‌ها و هدف‌ها"
+							title={t("tasks.card.manageProjects")}
 						>
 							<Icons.grid className="w-3.5 h-3.5" />
 						</Button>
 						<Button
 							className="px-2.5 py-1.5"
 							onClick={() => setTaxonomyOpen(true)}
-							title="مدیریت لیبل‌ها و اولویت‌ها"
+							title={t("tasks.card.manageTaxonomy")}
 						>
 							<Icons.tag className="w-3.5 h-3.5" />
 						</Button>
 						<Button
 							className="px-2.5 py-1.5"
 							onClick={() => setExportOpen(true)}
-							title="خروجی و ورود"
+							title={t("tasks.card.exportImport")}
 						>
 							<Icons.download className="w-3.5 h-3.5" />
 						</Button>
@@ -1667,7 +1716,7 @@ export default function TasksCard({ className = "" }) {
 							variant="primary"
 							className="px-2.5 py-1.5"
 							onClick={() => setEditing({ ...emptyTask(), isNew: true })}
-							title="تسک جدید"
+							title={t("tasks.card.newTask")}
 						>
 							<Icons.plus className="w-3.5 h-3.5" />
 						</Button>
@@ -1678,44 +1727,44 @@ export default function TasksCard({ className = "" }) {
 			{/* Counts first: what is late, what is due today, how much is left. */}
 			<div className="flex items-center flex-wrap gap-1.5 shrink-0">
 				<span className="text-[10px] px-2 py-0.5 rounded-full border bg-canvas border-borderDark text-fgMuted ">
-					{num(stats.open, fa)} باز
+					{t("tasks.card.statOpen", { n: num(stats.open, fa) })}
 				</span>
 				{stats.overdue > 0 && (
 					<span
 						className={`text-[10px] px-2 py-0.5 rounded-full border  ${accent("rose").pill}`}
 					>
-						{num(stats.overdue, fa)} عقب‌افتاده
+						{t("tasks.card.statOverdue", { n: num(stats.overdue, fa) })}
 					</span>
 				)}
 				{stats.today > 0 && (
 					<span
 						className={`text-[10px] px-2 py-0.5 rounded-full border  ${accent("amber").pill}`}
 					>
-						{num(stats.today, fa)} امروز
+						{t("tasks.card.statToday", { n: num(stats.today, fa) })}
 					</span>
 				)}
 				<span
 					className={`text-[10px] px-2 py-0.5 rounded-full border  ${accent("emerald").pill}`}
 				>
-					{num(stats.done, fa)} انجام‌شده
+					{t("tasks.card.statDone", { n: num(stats.done, fa) })}
 				</span>
 				{stats.done > 0 && (
 					<button
 						type="button"
 						onClick={async () => {
 							const n = await clearDone();
-							toast(`${num(n, fa)} تسک انجام‌شده پاک شد`);
+							toast(t("tasks.card.cleared", { count: n, n: num(n, fa) }));
 						}}
 						className="text-[10px] text-fgSubtle hover:text-danger transition"
 					>
-						پاک‌سازی انجام‌شده‌ها
+						{t("tasks.card.clearDone")}
 					</button>
 				)}
 			</div>
 
 			<div className="w-full bg-canvas rounded-full h-1.5 overflow-hidden shrink-0">
 				<div
-					className="bg-gradient-to-l from-emerald-400 to-cyan-400 h-1.5 rounded-full transition-all duration-300"
+					className="bg-gradient-to-r rtl:bg-gradient-to-l from-emerald-400 to-cyan-400 h-1.5 rounded-full transition-all duration-300"
 					style={{ width: `${stats.pct}%` }}
 				/>
 			</div>
@@ -1731,7 +1780,7 @@ export default function TasksCard({ className = "" }) {
 					<Input
 						value={filters.text}
 						onChange={(e) => patchFilters({ text: e.target.value })}
-						placeholder="جست‌وجو در عنوان، یادداشت و ساب‌تسک‌ها…"
+						placeholder={t("tasks.card.search")}
 					/>
 				</div>
 				<Segmented
@@ -1743,7 +1792,7 @@ export default function TasksCard({ className = "" }) {
 				<Button
 					className="px-2.5 py-2 shrink-0"
 					onClick={() => setShowFilters((v) => !v)}
-					title="فیلترها"
+					title={t("tasks.card.filters")}
 				>
 					<Icons.filter className="w-3.5 h-3.5" />
 					{activeCount > 0 && (
@@ -1771,14 +1820,16 @@ export default function TasksCard({ className = "" }) {
 								onClick={() => setFilters(emptyFilters())}
 								className="text-[11px] text-fgSubtle hover:text-danger transition"
 							>
-								پاک‌کردن فیلترها
+								{t("tasks.card.clearFilters")}
 							</button>
 						)}
 					</div>
 
 					{priorities.length > 0 && (
 						<div className="flex items-center flex-wrap gap-1.5">
-							<span className="text-[10px] text-fgSubtle me-1">اولویت:</span>
+							<span className="text-[10px] text-fgSubtle me-1">
+								{t("tasks.card.filterPriority")}
+							</span>
 							{priorities.map((p) => (
 								<Chip
 									key={p.id}
@@ -1798,7 +1849,9 @@ export default function TasksCard({ className = "" }) {
 
 					{labels.length > 0 && (
 						<div className="flex items-center flex-wrap gap-1.5">
-							<span className="text-[10px] text-fgSubtle me-1">لیبل:</span>
+							<span className="text-[10px] text-fgSubtle me-1">
+								{t("tasks.card.filterLabel")}
+							</span>
 							{labels.map((l) => (
 								<Chip
 									key={l.id}
@@ -1816,7 +1869,9 @@ export default function TasksCard({ className = "" }) {
 
 					{projects.length > 0 && (
 						<div className="flex items-center flex-wrap gap-1.5">
-							<span className="text-[10px] text-fgSubtle me-1">پروژه:</span>
+							<span className="text-[10px] text-fgSubtle me-1">
+								{t("tasks.card.filterProject")}
+							</span>
 							{projects.map((project) => (
 								<Chip
 									key={project.id}
@@ -1850,11 +1905,11 @@ export default function TasksCard({ className = "" }) {
 					onEdit={setEditing}
 					onQuickAdd={async (title, stage) => {
 						await createTask({ title, stage });
-						toast("تسک جدید اضافه شد");
+						toast(t("tasks.card.added"));
 					}}
 				/>
 			) : (
-				<div className="space-y-2.5 flex-1 min-h-0 max-h-[32rem] lg:max-h-none overflow-y-auto pl-1">
+				<div className="space-y-2.5 flex-1 min-h-0 max-h-[32rem] lg:max-h-none overflow-y-auto ps-1">
 					{visible.map((task) => (
 						<TaskRow
 							key={task.id}
@@ -1870,13 +1925,13 @@ export default function TasksCard({ className = "" }) {
 					{ready && visible.length === 0 && (
 						<p className="text-xs text-fgSubtle text-center py-8">
 							{tasks.length === 0
-								? "هنوز تسکی ندارید. اولینش را پایین اضافه کنید."
-								: "هیچ تسکی با این فیلترها پیدا نشد."}
+								? t("tasks.card.emptyNone")
+								: t("tasks.card.emptyFiltered")}
 						</p>
 					)}
 					{!ready && (
 						<p className="text-xs text-fgSubtle text-center py-8">
-							در حال خواندن از IndexedDB…
+							{t("tasks.card.loading")}
 						</p>
 					)}
 				</div>
@@ -1887,13 +1942,13 @@ export default function TasksCard({ className = "" }) {
 					value={quick}
 					onChange={(e) => setQuick(e.target.value)}
 					onKeyDown={(e) => e.key === "Enter" && addQuick()}
-					placeholder="افزودن سریع تسک… (برای جزئیات، دکمهٔ + بالا)"
+					placeholder={t("tasks.card.quickAdd")}
 				/>
 				<Button
 					variant="primary"
 					className="p-2.5 shrink-0"
 					onClick={addQuick}
-					title="افزودن"
+					title={t("tasks.taxonomy.add")}
 				>
 					<Icons.plus className="w-4 h-4" />
 				</Button>

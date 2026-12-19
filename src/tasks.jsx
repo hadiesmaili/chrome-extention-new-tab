@@ -7,6 +7,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { t } from "./i18n/index.js";
 import {
 	removeTaskReminder,
 	syncTaskReminder,
@@ -41,7 +42,7 @@ import { useStore } from "./store";
  * Owns the task list, its labels and its priorities.
  *
  * Mounted above the tab switch for the same reason `ChatProvider` is: the
- * dashboard counts tasks that the «تمرکز» page edits, and neither should pay
+ * dashboard counts tasks that the Focus page edits, and neither should pay
  * for an IndexedDB read every time the user changes tab.
  *
  * Every mutation computes the next list from a ref mirror rather than from a
@@ -66,27 +67,27 @@ function seedTasks(labels, priorities) {
 		priorities.find((p) => p.name === name)?.id ?? null;
 	return [
 		emptyTask({
-			title: "راه‌اندازی محیط توسعه",
-			notes: "یک نمونه است؛ آزادانه ویرایش یا حذفش کنید.",
-			priorityId: priority("بالا"),
-			labelIds: [label("توسعه")].filter(Boolean),
+			title: t("tasks.seed.tasks.setup.title"),
+			notes: t("tasks.seed.tasks.setup.notes"),
+			priorityId: priority(t("tasks.seed.priorities.high")),
+			labelIds: [label(t("tasks.seed.labels.dev"))].filter(Boolean),
 			dueAt: dueInDays(0),
 			subtasks: [
-				{ id: "seed-s1", title: "نصب وابستگی‌ها", done: true },
-				{ id: "seed-s2", title: "اجرای سرور لوکال", done: false },
-				{ id: "seed-s3", title: "بررسی پورت‌ها در داشبورد", done: false },
+				{ id: "seed-s1", title: t("tasks.seed.tasks.setup.sub1"), done: true },
+				{ id: "seed-s2", title: t("tasks.seed.tasks.setup.sub2"), done: false },
+				{ id: "seed-s3", title: t("tasks.seed.tasks.setup.sub3"), done: false },
 			],
 		}),
 		emptyTask({
-			title: "رفع باگ لایه‌بندی در فایرفاکس",
-			priorityId: priority("فوری"),
-			labelIds: [label("باگ")].filter(Boolean),
+			title: t("tasks.seed.tasks.firefox"),
+			priorityId: priority(t("tasks.seed.priorities.urgent")),
+			labelIds: [label(t("tasks.seed.labels.bug"))].filter(Boolean),
 			dueAt: dueInDays(2),
 		}),
 		emptyTask({
-			title: "مطالعهٔ مستندات IndexedDB",
-			priorityId: priority("پایین"),
-			labelIds: [label("یادگیری")].filter(Boolean),
+			title: t("tasks.seed.tasks.indexeddb"),
+			priorityId: priority(t("tasks.seed.priorities.low")),
+			labelIds: [label(t("tasks.seed.labels.learning"))].filter(Boolean),
 		}),
 	];
 }
@@ -299,7 +300,7 @@ export function TasksProvider({ children }) {
 	);
 
 	/**
-	 * Drop onto a kanban column. Landing in «انجام‌شده» has to do everything
+	 * Drop onto a kanban column. Landing in the Done column has to do everything
 	 * `toggleTask` does — including spawning the next occurrence of a recurring
 	 * task — because it is the same state change arrived at by dragging.
 	 */

@@ -12,7 +12,7 @@
 //
 // Deliberately unencrypted, unlike the chat vault: these records are indexed,
 // queried and exported, and a locked vault would mean a dashboard that cannot
-// count its own tasks. The encrypted backup in «تنظیمات» still covers them.
+// count its own tasks. The encrypted backup in Settings still covers them.
 
 const DB_NAME = "devtab-tasks";
 const DB_VERSION = 2;
@@ -189,7 +189,7 @@ export const tasksDb = {
 		await this.markSeeded();
 	},
 
-	/** Full wipe, including the seed marker, so «بازنشانی» starts fresh. */
+	/** Full wipe, including the seed marker, so a reset starts fresh. */
 	async clear() {
 		await tx([...ALL_DATA, S_META], "readwrite", (pick) => {
 			for (const store of [...ALL_DATA, S_META]) pick(store).clear();

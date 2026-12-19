@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setLocale } from "../src/i18n/index.js";
 import {
 	csvCell,
 	dayDiff,
@@ -30,6 +31,9 @@ import {
 	toJsonExport,
 	toMarkdownExport,
 } from "../src/lib/tasks.js";
+
+// The fixtures and assertions below are Persian.
+setLocale("fa");
 
 const LABELS = [
 	{ id: "l-dev", name: "توسعه", color: "emerald" },

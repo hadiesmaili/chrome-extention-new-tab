@@ -7,6 +7,7 @@
 
 // Extensions spelled out: unlike Vite, the `node --test` loader behind
 // tests/tasks.test.mjs does not resolve extensionless relative imports.
+import { getIntlLocale, getLocale, t as tr } from "../i18n/index.js";
 import { pad2, persianDayMonth, toFa } from "./datetime.js";
 import { nanoId } from "./tools.js";
 
@@ -74,7 +75,7 @@ export function normalizeProject(raw) {
 	const updatedAt = Number(raw?.updatedAt);
 	return {
 		id: String(raw?.id || base.id),
-		name: clampName(raw?.name, "بدون نام"),
+		name: clampName(raw?.name, tr("tasks.fallback.unnamed")),
 		description: String(raw?.description ?? "").slice(0, 4000),
 		color: clampColor(raw?.color),
 		targetAt: Number.isFinite(targetAt) && targetAt > 0 ? targetAt : null,
@@ -86,24 +87,44 @@ export function normalizeProject(raw) {
 }
 
 export const seedLabels = () => [
-	{ id: nanoId(), name: "توسعه", color: "emerald" },
-	{ id: nanoId(), name: "باگ", color: "rose" },
-	{ id: nanoId(), name: "یادگیری", color: "purple" },
+	{ id: nanoId(), name: tr("tasks.seed.labels.dev"), color: "emerald" },
+	{ id: nanoId(), name: tr("tasks.seed.labels.bug"), color: "rose" },
+	{ id: nanoId(), name: tr("tasks.seed.labels.learning"), color: "purple" },
 ];
 
 // Both taxonomies are user-editable; these are only what a fresh install
 // starts with. `rank` is the sort weight — 1 is the most urgent.
 export const seedPriorities = () => [
-	{ id: nanoId(), name: "فوری", color: "rose", rank: 1 },
-	{ id: nanoId(), name: "بالا", color: "amber", rank: 2 },
-	{ id: nanoId(), name: "متوسط", color: "cyan", rank: 3 },
-	{ id: nanoId(), name: "پایین", color: "emerald", rank: 4 },
+	{
+		id: nanoId(),
+		name: tr("tasks.seed.priorities.urgent"),
+		color: "rose",
+		rank: 1,
+	},
+	{
+		id: nanoId(),
+		name: tr("tasks.seed.priorities.high"),
+		color: "amber",
+		rank: 2,
+	},
+	{
+		id: nanoId(),
+		name: tr("tasks.seed.priorities.medium"),
+		color: "cyan",
+		rank: 3,
+	},
+	{
+		id: nanoId(),
+		name: tr("tasks.seed.priorities.low"),
+		color: "emerald",
+		rank: 4,
+	},
 ];
 
 export function normalizeLabel(raw) {
 	return {
 		id: String(raw?.id || nanoId()),
-		name: clampName(raw?.name, "بدون نام"),
+		name: clampName(raw?.name, tr("tasks.fallback.unnamed")),
 		color: clampColor(raw?.color),
 	};
 }
@@ -112,7 +133,7 @@ export function normalizePriority(raw, index = 0) {
 	const rank = Number(raw?.rank);
 	return {
 		id: String(raw?.id || nanoId()),
-		name: clampName(raw?.name, "بدون نام"),
+		name: clampName(raw?.name, tr("tasks.fallback.unnamed")),
 		color: clampColor(raw?.color),
 		rank: Number.isFinite(rank)
 			? Math.min(999, Math.max(1, Math.round(rank)))
@@ -154,7 +175,7 @@ export const emptyTask = (patch = {}) => {
 		title: "",
 		notes: "",
 		status: "open",
-		// Which kanban column the task sits in while it is open. «انجام‌شده» is
+		// Which kanban column the task sits in while it is open. "Done" is
 		// not a value here — see `taskStage`.
 		stage: "todo",
 		priorityId: null,
@@ -169,7 +190,7 @@ export const emptyTask = (patch = {}) => {
 		subtasks: [],
 		focusSessions: 0,
 		focusMinutes: 0,
-		// Where the task sits in the hand-made order the «دستی» sort shows. New
+		// Where the task sits in the hand-made order the manual sort shows. New
 		// tasks share order 0 and fall back to createdAt, so they land on top
 		// until the first drag gives the list explicit positions.
 		order: 0,
@@ -192,7 +213,7 @@ export function normalizeTask(raw) {
 	return {
 		id: String(raw?.id || base.id),
 		// `text` is the field name the first version of the checklist used.
-		title: clampTitle(raw?.title ?? raw?.text, "بدون عنوان"),
+		title: clampTitle(raw?.title ?? raw?.text, tr("tasks.fallback.untitled")),
 		notes: String(raw?.notes ?? "").slice(0, 4000),
 		status: done ? "done" : "open",
 		stage: clampStage(raw?.stage),
@@ -233,7 +254,7 @@ export function normalizeTask(raw) {
 		subtasks: Array.isArray(raw?.subtasks)
 			? raw.subtasks.map((s) => ({
 					id: String(s?.id || nanoId()),
-					title: clampTitle(s?.title, "بدون عنوان"),
+					title: clampTitle(s?.title, tr("tasks.fallback.untitled")),
 					done: Boolean(s?.done),
 				}))
 			: [],
@@ -352,14 +373,35 @@ export function subtaskStats(task) {
 
 /* --------------------------------------------------------------- stages -- */
 
-// The kanban columns. «انجام‌شده» is deliberately not a stored stage — it is
+// The kanban columns. "Done" is deliberately not a stored stage — it is
 // `status`, the same field the checkbox in the linear view writes — so the two
 // views can never disagree about what is finished. A task keeps the working
 // stage it was in while it was open, which is where un-ticking it puts it back.
+//
+// Every `label` below is a getter, so it is translated when read (at render
+// time) and never frozen to the language active at module load.
 export const STAGES = [
-	{ key: "todo", label: "در نوبت", tone: "cyan" },
-	{ key: "doing", label: "در حال انجام", tone: "amber" },
-	{ key: "done", label: "انجام‌شده", tone: "emerald" },
+	{
+		key: "todo",
+		get label() {
+			return tr("tasks.stages.todo");
+		},
+		tone: "cyan",
+	},
+	{
+		key: "doing",
+		get label() {
+			return tr("tasks.stages.doing");
+		},
+		tone: "amber",
+	},
+	{
+		key: "done",
+		get label() {
+			return tr("tasks.stages.done");
+		},
+		tone: "emerald",
+	},
 ];
 
 export const WORK_STAGES = ["todo", "doing"];
@@ -382,7 +424,7 @@ export function groupByStage(tasks) {
 
 /**
  * The task as it should look after being dropped in `stage`, or `null` if it is
- * already there. Dropping on «انجام‌شده» is the same act as ticking the
+ * already there. Dropping on the Done column is the same act as ticking the
  * checkbox, so it goes through `toggleStatus` — which is also what lets the
  * caller spawn the next occurrence of a recurring task from the result.
  */
@@ -441,10 +483,17 @@ export function dueLabelFa(task, now = Date.now(), fa = true) {
 	const clock = task.hasTime
 		? ` ${fa ? toFa(`${pad2(date.getHours())}:${pad2(date.getMinutes())}`) : `${pad2(date.getHours())}:${pad2(date.getMinutes())}`}`
 		: "";
-	if (diff === 0) return `امروز${clock}`;
-	if (diff === 1) return `فردا${clock}`;
-	if (diff === -1) return `دیروز${clock}`;
-	return `${persianDayMonth(date, fa)}${clock}`;
+	if (diff === 0) return `${tr("tasks.due.today")}${clock}`;
+	if (diff === 1) return `${tr("tasks.due.tomorrow")}${clock}`;
+	if (diff === -1) return `${tr("tasks.due.yesterday")}${clock}`;
+	const day =
+		getLocale() === "fa"
+			? persianDayMonth(date, fa)
+			: new Intl.DateTimeFormat(getIntlLocale(), {
+					day: "numeric",
+					month: "short",
+				}).format(date);
+	return `${day}${clock}`;
 }
 
 /** Local `YYYY-MM-DD` / `HH:mm` — the shape `<input type="date|time">` wants. */
@@ -469,7 +518,7 @@ export function joinDueAt(dateValue, timeValue) {
 	return { dueAt: date.getTime(), hasTime };
 }
 
-/** Midnight `offsetDays` from now — behind the «امروز/فردا» quick picks. */
+/** Midnight `offsetDays` from now — behind the Today/Tomorrow quick picks. */
 export function dueInDays(offsetDays, now = Date.now()) {
 	const d = new Date(startOfDay(now));
 	d.setDate(d.getDate() + offsetDays);
@@ -478,35 +527,44 @@ export function dueInDays(offsetDays, now = Date.now()) {
 
 /* ------------------------------------------------------ filter and sort -- */
 
+// Option labels are getters so they translate at render time, not at import.
+const option = (key, labelKey, extra) => ({
+	key,
+	get label() {
+		return tr(labelKey);
+	},
+	...extra,
+});
+
 export const STATUS_FILTERS = [
-	{ key: "all", label: "همه" },
-	{ key: "open", label: "باز" },
-	{ key: "done", label: "انجام‌شده" },
+	option("all", "tasks.filters.status.all"),
+	option("open", "tasks.filters.status.open"),
+	option("done", "tasks.filters.status.done"),
 ];
 
 export const DUE_FILTERS = [
-	{ key: "all", label: "همه" },
-	{ key: "overdue", label: "عقب‌افتاده" },
-	{ key: "today", label: "امروز" },
-	{ key: "week", label: "این هفته" },
-	{ key: "none", label: "بی‌تاریخ" },
+	option("all", "tasks.filters.due.all"),
+	option("overdue", "tasks.filters.due.overdue"),
+	option("today", "tasks.filters.due.today"),
+	option("week", "tasks.filters.due.week"),
+	option("none", "tasks.filters.due.none"),
 ];
 
-// How the «تسک‌ها و اهداف» card lays itself out. The linear list and the board
+// How the tasks card lays itself out. The linear list and the board
 // read the same tasks through the same filters; only the grouping differs.
 export const VIEWS = [
-	{ key: "list", label: "خطی" },
-	{ key: "board", label: "کانبان" },
+	option("list", "tasks.views.list"),
+	option("board", "tasks.views.board"),
 ];
 
 export const isView = (key) => VIEWS.some((v) => v.key === key);
 
 export const SORTS = [
-	{ key: "manual", label: "دستی" },
-	{ key: "priority", label: "اولویت" },
-	{ key: "due", label: "سررسید" },
-	{ key: "created", label: "تازه‌ترین" },
-	{ key: "alpha", label: "الفبا" },
+	option("manual", "tasks.sorts.manual"),
+	option("priority", "tasks.sorts.priority"),
+	option("due", "tasks.sorts.due"),
+	option("created", "tasks.sorts.created"),
+	option("alpha", "tasks.sorts.alpha"),
 ];
 
 export const emptyFilters = () => ({
@@ -705,23 +763,25 @@ export function toCsvExport({
 	const priorityName = new Map(priorities.map((p) => [p.id, p.name]));
 	const projectName = new Map(projects.map((p) => [p.id, p.name]));
 	const header = [
-		"عنوان",
-		"وضعیت",
-		"مرحله",
-		"اولویت",
-		"پروژه",
-		"لیبل‌ها",
-		"سررسید",
-		"ساب‌تسک انجام‌شده",
-		"ساب‌تسک کل",
-		"یادداشت",
-		"ساخته‌شده",
-	];
+		"title",
+		"status",
+		"stage",
+		"priority",
+		"project",
+		"labels",
+		"due",
+		"subtasksDone",
+		"subtasksTotal",
+		"notes",
+		"created",
+	].map((k) => tr(`tasks.export.csv.${k}`));
 	const rows = tasks.map((t) => {
 		const s = subtaskStats(t);
 		return [
 			t.title,
-			t.status === "done" ? "انجام‌شده" : "باز",
+			t.status === "done"
+				? tr("tasks.export.statusDone")
+				: tr("tasks.export.statusOpen"),
 			stageLabel(taskStage(t)),
 			(t.priorityId && priorityName.get(t.priorityId)) || "",
 			(t.projectId && projectName.get(t.projectId)) || "",
@@ -736,7 +796,7 @@ export function toCsvExport({
 			localStamp(t.createdAt, true),
 		].map(csvCell);
 	});
-	// The BOM is what makes Excel read the Persian headers as UTF-8.
+	// The BOM is what makes Excel read non-Latin headers as UTF-8.
 	return `﻿${[header.map(csvCell), ...rows].map((r) => r.join(",")).join("\r\n")}\r\n`;
 }
 
@@ -749,37 +809,49 @@ export function toMarkdownExport(
 	const projectName = new Map(projects.map((p) => [p.id, p.name]));
 	const groups = [
 		[
-			"عقب‌افتاده",
+			tr("tasks.export.md.overdue"),
 			(t) => t.status === "open" && dueBucket(t, now) === "overdue",
 		],
-		["امروز", (t) => t.status === "open" && dueBucket(t, now) === "today"],
 		[
-			"پیش رو",
+			tr("tasks.export.md.today"),
+			(t) => t.status === "open" && dueBucket(t, now) === "today",
+		],
+		[
+			tr("tasks.export.md.upcoming"),
 			(t) =>
 				t.status === "open" &&
 				["tomorrow", "week", "later"].includes(dueBucket(t, now)),
 		],
-		["بی‌تاریخ", (t) => t.status === "open" && !t.dueAt],
-		["انجام‌شده", (t) => t.status === "done"],
+		[tr("tasks.export.md.noDate"), (t) => t.status === "open" && !t.dueAt],
+		[tr("tasks.export.md.done"), (t) => t.status === "done"],
 	];
 
-	const lines = [`# تسک‌های DevTab`, "", `_خروجی ${localStamp(now, true)}_`, ""];
+	const lines = [
+		`# ${tr("tasks.export.md.title")}`,
+		"",
+		`_${tr("tasks.export.md.exported", { at: localStamp(now, true) })}_`,
+		"",
+	];
 	for (const [title, match] of groups) {
 		const group = tasks.filter(match);
 		if (!group.length) continue;
 		lines.push(`## ${title}`, "");
 		for (const t of group) {
 			const meta = [
-				// Only «در حال انجام» is worth a word: «در نوبت» is what every open
-				// task is by default, and the checkbox already says «انجام‌شده».
-				taskStage(t) === "doing" ? `مرحله: ${stageLabel("doing")}` : "",
+				// Only "In progress" is worth a word: "To do" is what every open
+				// task is by default, and the checkbox already says "Done".
+				taskStage(t) === "doing"
+					? `${tr("tasks.export.md.stage")}: ${stageLabel("doing")}`
+					: "",
 				t.priorityId && priorityName.get(t.priorityId)
-					? `اولویت: ${priorityName.get(t.priorityId)}`
+					? `${tr("tasks.export.md.priority")}: ${priorityName.get(t.priorityId)}`
 					: "",
 				t.projectId && projectName.get(t.projectId)
-					? `پروژه: ${projectName.get(t.projectId)}`
+					? `${tr("tasks.export.md.project")}: ${projectName.get(t.projectId)}`
 					: "",
-				t.dueAt ? `سررسید: ${localStamp(t.dueAt, t.hasTime)}` : "",
+				t.dueAt
+					? `${tr("tasks.export.md.due")}: ${localStamp(t.dueAt, t.hasTime)}`
+					: "",
 				t.labelIds.length
 					? t.labelIds
 							.map((id) => labelName.get(id))
@@ -810,13 +882,13 @@ export function parseJsonImport(text) {
 	try {
 		payload = JSON.parse(text);
 	} catch {
-		throw new Error("فایل JSON معتبر نیست.");
+		throw new Error(tr("tasks.errors.invalidJson"));
 	}
 	const looksRight =
 		payload?.kind === EXPORT_KIND ||
 		(Array.isArray(payload?.tasks) && payload?.app === "DevTab");
 	if (!looksRight || !Array.isArray(payload.tasks)) {
-		throw new Error("این فایل خروجی تسک‌های DevTab نیست.");
+		throw new Error(tr("tasks.errors.notTasksExport"));
 	}
 	const labels = (Array.isArray(payload.labels) ? payload.labels : []).map(
 		normalizeLabel,

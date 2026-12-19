@@ -1,0 +1,258 @@
+{
+	"fallback": {
+		"unnamed": "Untitled",
+		"untitled": "Untitled"
+	},
+	"seed": {
+		"labels": {
+			"dev": "Development",
+			"bug": "Bug",
+			"learning": "Learning"
+		},
+		"priorities": {
+			"urgent": "Urgent",
+			"high": "High",
+			"medium": "Medium",
+			"low": "Low"
+		},
+		"tasks": {
+			"setup": {
+				"title": "Set up the dev environment",
+				"notes": "This is a sample; edit or delete it freely.",
+				"sub1": "Install dependencies",
+				"sub2": "Run the local server",
+				"sub3": "Check ports in the dashboard"
+			},
+			"firefox": "Fix the layout bug in Firefox",
+			"indexeddb": "Read the IndexedDB docs"
+		}
+	},
+	"stages": {
+		"todo": "To do",
+		"doing": "In progress",
+		"done": "Done"
+	},
+	"due": {
+		"today": "Today",
+		"tomorrow": "Tomorrow",
+		"yesterday": "Yesterday"
+	},
+	"filters": {
+		"status": {
+			"all": "All",
+			"open": "Open",
+			"done": "Done"
+		},
+		"due": {
+			"all": "All",
+			"overdue": "Overdue",
+			"today": "Today",
+			"week": "This week",
+			"none": "No date"
+		}
+	},
+	"views": {
+		"list": "List",
+		"board": "Kanban"
+	},
+	"sorts": {
+		"manual": "Manual",
+		"priority": "Priority",
+		"due": "Due date",
+		"created": "Newest",
+		"alpha": "A–Z"
+	},
+	"export": {
+		"csv": {
+			"title": "Title",
+			"status": "Status",
+			"stage": "Stage",
+			"priority": "Priority",
+			"project": "Project",
+			"labels": "Labels",
+			"due": "Due",
+			"subtasksDone": "Subtasks done",
+			"subtasksTotal": "Subtasks total",
+			"notes": "Notes",
+			"created": "Created"
+		},
+		"statusDone": "Done",
+		"statusOpen": "Open",
+		"md": {
+			"overdue": "Overdue",
+			"today": "Today",
+			"upcoming": "Upcoming",
+			"noDate": "No date",
+			"done": "Done",
+			"title": "DevTab tasks",
+			"exported": "Exported {at}",
+			"stage": "Stage",
+			"priority": "Priority",
+			"project": "Project",
+			"due": "Due"
+		},
+		"created": "Export file created",
+		"readFailed": "Could not read the file",
+		"jsonHint": "Complete and restorable — includes subtasks, projects, recurrence and reminders.",
+		"csvHint": "For Excel and Google Sheets; one row per task.",
+		"mdHint": "A readable checklist grouped by due date, for sharing.",
+		"title": "Export and import tasks",
+		"download": "Download",
+		"reading": "Reading…",
+		"importJson": "Import from JSON file",
+		"importNote": "Importing updates tasks that share an id and adds the rest, so importing the same file twice does not duplicate the list. For a full encrypted backup of all data, see Settings.",
+		"imported_one": "{n} task imported from the file",
+		"imported_other": "{n} tasks imported from the file"
+	},
+	"errors": {
+		"invalidJson": "The JSON file is not valid.",
+		"notTasksExport": "This file is not a DevTab tasks export."
+	},
+	"close": "Close",
+	"meta": {
+		"overdue": "Overdue",
+		"due": "Due",
+		"recurring": "Recurring",
+		"reminder": "Reminder",
+		"focusSessions": "Focus sessions",
+		"sessions_one": "{n} session",
+		"sessions_other": "{n} sessions",
+		"minutes_one": "{n} minute",
+		"minutes_other": "{n} minutes"
+	},
+	"row": {
+		"dragToMove": "Drag to reorder",
+		"markOpen": "Mark as not done",
+		"markDone": "Mark as done",
+		"editTask": "Edit task",
+		"edit": "Edit",
+		"delete": "Delete",
+		"subtasks": "Subtasks",
+		"notes": "Notes"
+	},
+	"board": {
+		"addTo": "Add a task to \"{stage}\"",
+		"taskTitle": "Task title…",
+		"dropHere": "Drop here…",
+		"empty": "Empty"
+	},
+	"editor": {
+		"titleRequired": "Task title is required",
+		"reminderFuture": "The reminder time must be in the future",
+		"reminderPermission": "Enable the alarms and notifications permissions to use reminders",
+		"saved": "Task saved",
+		"saveFailed": "Could not save the task",
+		"deleted": "Task deleted",
+		"newTitle": "New task",
+		"editTitle": "Edit task",
+		"delete": "Delete",
+		"cancel": "Cancel",
+		"save": "Save",
+		"fieldTitle": "Title",
+		"titlePlaceholder": "e.g. Fix the sidebar scroll bug",
+		"dueDate": "Due date",
+		"time": "Time",
+		"timeHint": "Leave empty to keep the task without a time.",
+		"project": "Project / goal",
+		"noProject": "No project",
+		"reminder": "Reminder",
+		"reminderHint": "In the extension you get a Chrome notification even after the tab is closed; the first reminder asks for the required permission.",
+		"today": "Today",
+		"tomorrow": "Tomorrow",
+		"nextWeek": "In a week",
+		"clearDate": "Clear date",
+		"noDate": "No date",
+		"priority": "Priority",
+		"noPriority": "No priority",
+		"repeat": "Repeat",
+		"noRepeat": "Does not repeat",
+		"daily": "Daily",
+		"weekly": "Weekly",
+		"monthly": "Monthly",
+		"every": "Every",
+		"repeatHint": "Once completed, the next occurrence is created with a new due date.",
+		"labels": "Labels",
+		"noLabels": "No labels defined yet.",
+		"newLabelPlaceholder": "Create a new label and add it to this task…",
+		"addLabel": "Add label",
+		"subtasks": "Subtasks",
+		"subtaskTitle": "Subtask title",
+		"removeSubtask": "Remove subtask",
+		"addSubtask": "Add subtask",
+		"notes": "Notes",
+		"notesPlaceholder": "Details, links, or anything you will need later…",
+		"unit": {
+			"daily_one": "day",
+			"daily_other": "days",
+			"weekly_one": "week",
+			"weekly_other": "weeks",
+			"monthly_one": "month",
+			"monthly_other": "months"
+		}
+	},
+	"taxonomy": {
+		"moreImportant": "More important",
+		"lessImportant": "Less important",
+		"labelAdded": "Label added",
+		"priorityAdded": "Priority level added",
+		"title": "Labels and priorities",
+		"done": "Done",
+		"intro": "You build both lists yourself. Deleting a label or priority level does not delete tasks; it only removes that tag from them. The order of priorities is the order the task list is sorted by.",
+		"labels": "Labels",
+		"labelRemoved": "Label removed",
+		"listEmpty": "The list is empty.",
+		"newLabel": "New label…",
+		"add": "Add",
+		"priorities": "Priority levels",
+		"priorityRemoved": "Priority level removed",
+		"newPriority": "New level…"
+	},
+	"projects": {
+		"nameRequired": "Project name is required",
+		"saved": "Project saved",
+		"saveFailed": "Could not save the project",
+		"title": "Projects and goals",
+		"taskCount": "{done}/{total} tasks",
+		"removed": "Project deleted; tasks were kept",
+		"removeFailed": "Could not delete the project",
+		"remove": "Delete project",
+		"deadline": "Deadline: {date}",
+		"none": "You have no projects yet.",
+		"editHeading": "Edit project",
+		"newHeading": "New project",
+		"name": "Project or goal name",
+		"namePlaceholder": "e.g. Ship the new release",
+		"target": "Target date",
+		"description": "Description",
+		"descriptionPlaceholder": "A short description of the goal…",
+		"cancelEdit": "Cancel editing",
+		"saveChanges": "Save changes",
+		"add": "Add project"
+	},
+	"card": {
+		"added": "New task added",
+		"title": "Tasks and goals",
+		"subtitle": "Projects, recurrence, reminders and Pomodoro per task — stored in IndexedDB",
+		"manageProjects": "Manage projects and goals",
+		"manageTaxonomy": "Manage labels and priorities",
+		"exportImport": "Export and import",
+		"newTask": "New task",
+		"statOpen": "{n} open",
+		"statOverdue": "{n} overdue",
+		"statToday": "{n} today",
+		"statDone": "{n} done",
+		"clearDone": "Clear completed",
+		"search": "Search titles, notes and subtasks…",
+		"filters": "Filters",
+		"clearFilters": "Clear filters",
+		"filterPriority": "Priority:",
+		"filterLabel": "Label:",
+		"filterProject": "Project:",
+		"emptyNone": "You have no tasks yet. Add the first one below.",
+		"emptyFiltered": "No tasks match these filters.",
+		"loading": "Reading from IndexedDB…",
+		"quickAdd": "Quick add a task… (use the + button above for details)",
+		"cleared_one": "{n} completed task cleared",
+		"cleared_other": "{n} completed tasks cleared"
+	}
+}

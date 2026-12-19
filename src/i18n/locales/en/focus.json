@@ -1,0 +1,31 @@
+{
+	"modes": {
+		"focus": "Focus",
+		"short": "Short break",
+		"long": "Long break"
+	},
+	"errors": {
+		"recordFailed": "Could not record the task time"
+	},
+	"notify": {
+		"focusDone": "Focus session finished! Time for a break ☕",
+		"breakDone": "Break is over, back to code 💻"
+	},
+	"timerTitle": "Pomodoro timer — {mode}",
+	"sessionTask": "Task for this session",
+	"noTask": "Not linked to a task",
+	"minutesShort": "{n} min",
+	"pause": "Pause",
+	"start": "Start focus",
+	"resume": "Resume",
+	"reset": "Reset",
+	"dock": "Collapse to the page corner",
+	"undock": "Back to the column beside the list",
+	"close": "Close",
+	"openControls": "{mode} — click for full controls",
+	"startShort": "Start",
+	"sessionsDone_one": "{n} session completed",
+	"sessionsDone_other": "{n} sessions completed",
+	"focusMinutes_one": "{n} minute of focus",
+	"focusMinutes_other": "{n} minutes of focus"
+}

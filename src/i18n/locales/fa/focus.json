@@ -1,0 +1,31 @@
+{
+	"modes": {
+		"focus": "تمرکز",
+		"short": "استراحت کوتاه",
+		"long": "استراحت طولانی"
+	},
+	"errors": {
+		"recordFailed": "ثبت زمان تسک ناموفق بود"
+	},
+	"notify": {
+		"focusDone": "جلسه تمرکز تمام شد! زمان استراحت است ☕",
+		"breakDone": "استراحت تمام شد، برگرد به کد 💻"
+	},
+	"timerTitle": "تایمر پومودورو — {mode}",
+	"sessionTask": "تسک این جلسه",
+	"noTask": "بدون اتصال به تسک",
+	"minutesShort": "{n} د",
+	"pause": "توقف موقت",
+	"start": "شروع تمرکز",
+	"resume": "ادامه",
+	"reset": "بازنشانی",
+	"dock": "جمع‌کردن در گوشهٔ صفحه",
+	"undock": "بازگشت به ستون کنار فهرست",
+	"close": "بستن",
+	"openControls": "{mode} — برای کنترل کامل کلیک کنید",
+	"startShort": "شروع",
+	"sessionsDone_one": "{n} جلسه کامل‌شده",
+	"sessionsDone_other": "{n} جلسه کامل‌شده",
+	"focusMinutes_one": "{n} دقیقه تمرکز",
+	"focusMinutes_other": "{n} دقیقه تمرکز"
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useT } from "../i18n/react";
 import { notify } from "../lib/browser";
 import { mmss, toFa } from "../lib/datetime";
 import { isView } from "../lib/tasks";
@@ -13,9 +14,9 @@ const num = (v, fa) => (fa ? toFa(v) : String(v));
 /* -------------------------------------------------------------- pomodoro -- */
 
 const MODES = [
-	{ key: "focus", label: "تمرکز", badge: "Deep Work" },
-	{ key: "short", label: "استراحت کوتاه", badge: "Short Break" },
-	{ key: "long", label: "استراحت طولانی", badge: "Long Break" },
+	{ key: "focus", labelKey: "focus.modes.focus" },
+	{ key: "short", labelKey: "focus.modes.short" },
+	{ key: "long", labelKey: "focus.modes.long" },
 ];
 
 /**
@@ -30,6 +31,7 @@ const MODES = [
  * count every session twice.
  */
 function Pomodoro({ docked, onDock, onUndock }) {
+	const t = useT();
 	const { state, update } = useStore();
 	const { tasks, recordFocusSession } = useTasks();
 	const toast = useToast();
@@ -114,13 +116,13 @@ function Pomodoro({ docked, onDock, onUndock }) {
 			}));
 			if (activeTask) {
 				recordFocusSession(activeTask.id, durations.focus).catch((error) => {
-					toast(error.message || "ثبت زمان تسک ناموفق بود", "error");
+					toast(error.message || t("focus.errors.recordFailed"), "error");
 				});
 			}
 		}
 		const msg = isFocus
-			? "جلسه تمرکز تمام شد! زمان استراحت است ☕"
-			: "استراحت تمام شد، برگرد به کد 💻";
+			? t("focus.notify.focusDone")
+			: t("focus.notify.breakDone");
 		toast(msg);
 		notify("DevTab", msg);
 	}, [
@@ -131,6 +133,7 @@ function Pomodoro({ docked, onDock, onUndock }) {
 		toast,
 		activeTask,
 		recordFocusSession,
+		t,
 	]);
 
 	// Tick off a wall-clock deadline so a throttled background tab stays accurate.
@@ -167,6 +170,7 @@ function Pomodoro({ docked, onDock, onUndock }) {
 
 	const progress = total > 0 ? ((total - left) / total) * 100 : 0;
 	const current = MODES.find((m) => m.key === mode);
+	const currentLabel = t(current.labelKey);
 
 	// Focus mode dims the rest of the page while the timer runs — in any mode,
 	// so a break is as undisturbed as a focus session.
@@ -196,7 +200,7 @@ function Pomodoro({ docked, onDock, onUndock }) {
 							className={`w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0 ${running ? "animate-pulse" : ""}`}
 						/>
 						<span className="text-xs font-bold text-fgBody truncate">
-							تایمر پومودورو — {current.label}
+							{t("focus.timerTitle", { mode: currentLabel })}
 						</span>
 					</div>
 					{actions}
@@ -207,19 +211,28 @@ function Pomodoro({ docked, onDock, onUndock }) {
 						{mmss(left)}
 					</div>
 					<span className="text-xs text-fgMuted mt-1 block">
-						{num(state.stats.pomodoroSessions, fa)} جلسه کامل‌شده •{" "}
-						{num(state.stats.focusMinutes, fa)} دقیقه تمرکز
+						{t("focus.sessionsDone", {
+							count: state.stats.pomodoroSessions,
+							n: num(state.stats.pomodoroSessions, fa),
+						})}{" "}
+						•{" "}
+						{t("focus.focusMinutes", {
+							count: state.stats.focusMinutes,
+							n: num(state.stats.focusMinutes, fa),
+						})}
 					</span>
 				</div>
 
 				<label className="block space-y-1.5">
-					<span className="block text-[11px] text-fgMuted">تسک این جلسه</span>
+					<span className="block text-[11px] text-fgMuted">
+						{t("focus.sessionTask")}
+					</span>
 					<Select
 						value={activeTask?.id ?? ""}
 						disabled={running}
 						onChange={(e) => chooseTask(e.target.value)}
 					>
-						<option value="">بدون اتصال به تسک</option>
+						<option value="">{t("focus.noTask")}</option>
 						{tasks
 							.filter((task) => task.status === "open")
 							.map((task) => (
@@ -232,7 +245,7 @@ function Pomodoro({ docked, onDock, onUndock }) {
 
 				<div className="w-full bg-canvas rounded-full h-1.5 overflow-hidden">
 					<div
-						className="bg-gradient-to-l from-amber-400 to-emerald-400 h-1.5 rounded-full transition-all duration-300"
+						className="bg-gradient-to-r rtl:bg-gradient-to-l from-amber-400 to-emerald-400 h-1.5 rounded-full transition-all duration-300"
 						style={{ width: `${progress}%` }}
 					/>
 				</div>
@@ -249,7 +262,7 @@ function Pomodoro({ docked, onDock, onUndock }) {
 									: "bg-surface border-borderDark text-fgBody hover:bg-elevated"
 							}`}
 						>
-							{num(durations[m.key], fa)} د
+							{t("focus.minutesShort", { n: num(durations[m.key], fa) })}
 						</button>
 					))}
 				</div>
@@ -263,11 +276,15 @@ function Pomodoro({ docked, onDock, onUndock }) {
 						<Icons.play className="w-3.5 h-3.5" />
 					)}
 					<span>
-						{running ? "توقف موقت" : left === total ? "شروع تمرکز" : "ادامه"}
+						{running
+							? t("focus.pause")
+							: left === total
+								? t("focus.start")
+								: t("focus.resume")}
 					</span>
 				</Button>
 				<Button className="px-4 py-2.5" onClick={reset}>
-					بازنشانی
+					{t("focus.reset")}
 				</Button>
 			</div>
 		</>
@@ -283,7 +300,7 @@ function Pomodoro({ docked, onDock, onUndock }) {
 							type="button"
 							onClick={onDock}
 							className="text-fgSubtle hover:text-brand transition p-1 shrink-0"
-							title="جمع‌کردن در گوشهٔ صفحه"
+							title={t("focus.dock")}
 						>
 							<Icons.collapse className="w-3.5 h-3.5" />
 						</button>
@@ -300,13 +317,13 @@ function Pomodoro({ docked, onDock, onUndock }) {
 	// tab also keeps it clear of `.focus-dim`.
 	return createPortal(
 		// One fixed stack in the bottom corner: the pill in flow, the panel
-		// absolutely placed above it. The panel is pinned to the physical left
-		// edge rather than laid out by a flex column, whose cross-axis start is
-		// the right-hand side under RTL. Below the toast (z-60) and the modals
+		// absolutely placed above it. The panel is pinned to the inline start
+		// edge rather than laid out by a flex column, whose cross-axis start
+		// flips with the writing direction. Below the toast (z-60) and the modals
 		// (z-70), above the page.
-		<div className="fixed bottom-4 left-4 z-[55] print:hidden">
+		<div className="fixed bottom-4 start-4 z-[55] print:hidden">
 			{open && (
-				<div className="dock-pop absolute bottom-full left-0 mb-2 w-[19rem] max-w-[calc(100vw-2rem)] glass-card rounded-3xl shadow-bento p-4 flex flex-col">
+				<div className="dock-pop absolute bottom-full start-0 mb-2 w-[19rem] max-w-[calc(100vw-2rem)] glass-card rounded-3xl shadow-bento p-4 flex flex-col">
 					{controls(
 						<div className="flex items-center shrink-0">
 							{onUndock && (
@@ -314,7 +331,7 @@ function Pomodoro({ docked, onDock, onUndock }) {
 									type="button"
 									onClick={onUndock}
 									className="text-fgSubtle hover:text-brand transition p-1"
-									title="بازگشت به ستون کنار فهرست"
+									title={t("focus.undock")}
 								>
 									<Icons.expand className="w-3.5 h-3.5" />
 								</button>
@@ -323,7 +340,7 @@ function Pomodoro({ docked, onDock, onUndock }) {
 								type="button"
 								onClick={() => setOpen(false)}
 								className="text-fgSubtle hover:text-fg transition p-1"
-								title="بستن"
+								title={t("focus.close")}
 							>
 								<Icons.close className="w-3.5 h-3.5" />
 							</button>
@@ -338,7 +355,7 @@ function Pomodoro({ docked, onDock, onUndock }) {
 					onClick={() => setOpen((v) => !v)}
 					aria-expanded={open}
 					className="flex items-center gap-2 pe-1"
-					title={`${current.label} — برای کنترل کامل کلیک کنید`}
+					title={t("focus.openControls", { mode: currentLabel })}
 				>
 					<span
 						className={`w-2 h-2 rounded-full bg-amber-400 shrink-0 ${running ? "animate-pulse" : ""}`}
@@ -351,7 +368,7 @@ function Pomodoro({ docked, onDock, onUndock }) {
 					type="button"
 					onClick={toggle}
 					className="w-7 h-7 rounded-full bg-primary hover:bg-primaryHover text-onPrimary flex items-center justify-center transition shrink-0"
-					title={running ? "توقف موقت" : "شروع"}
+					title={running ? t("focus.pause") : t("focus.startShort")}
 				>
 					{running ? (
 						<Icons.pause className="w-3 h-3" />
@@ -384,9 +401,9 @@ export default function Focus() {
 		// stacks grow naturally.
 		//
 		// The scratchpad that used to sit under the timer now has its own
-		// «یادداشت‌ها» tab, so the timer is alone in the side column.
+		// Notes tab, so the timer is alone in the side column.
 		<div className="grid grid-cols-1 lg:grid-cols-12 gap-6 fade-in lg:h-[calc(100vh-9rem)] lg:min-h-[34rem]">
-			{/* Minimal mode (تنظیمات) dims the task list; only the timer stays lit. */}
+			{/* Minimal mode (Settings) dims the task list; only the timer stays lit. */}
 			<TasksCard
 				className={`focus-dim min-h-0 ${docked ? "lg:col-span-12" : "lg:col-span-7"}`}
 			/>
