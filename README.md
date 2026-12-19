@@ -1,325 +1,215 @@
-# DevTab — تب جدید بنتو برای توسعه‌دهندگان
+# DevTab — New Tab Dashboard
 
-اکستنشن کروم (Manifest V3) که صفحهٔ «تب جدید» را با یک داشبورد بنتو جایگزین می‌کند.
-ساخته‌شده با React + Vite + Tailwind، کاملاً آفلاین و بدون هیچ درخواست شبکه‌ای.
+A Chrome / Firefox (Manifest V3) extension that replaces the New Tab page with a
+fast, offline-first productivity dashboard for developers: focus timer, tasks,
+sticky notes, developer tools, payment schedules, tab manager, and a
+customizable lock screen.
 
-## ساخت و نصب دستی در کروم
+Built with React + Vite + Tailwind. **Bilingual: English (default) and Persian
+(فارسی)**, with full right-to-left layout support.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Lock screen](docs/screenshots/lock-screen.png) <br> **Lock screen** with widgets and wallpapers | ![Focus](docs/screenshots/focus.png) <br> **Focus**: Pomodoro timer and tasks |
+| ![Notes](docs/screenshots/notes.png) <br> **Notes**: sticky-note board with rich text | ![Tools](docs/screenshots/tools.png) <br> **Instant tools**: JSON, Base64, JWT, hashes, colors, images |
+| ![Schedules](docs/screenshots/schedules.png) <br> **Schedules**: due dates and installments | ![Settings](docs/screenshots/settings.png) <br> **Settings**: themes, language, backup and sync |
+
+The whole interface is also available in **Persian (فارسی)** with a full right-to-left layout. Switch to it in **Settings → Appearance → Language**.
+
+## Features
+
+- **Dashboard**: live clock and date, a configurable hero card, a "today" overview (focus sessions, open and overdue tasks), and real HTTP health checks for your local dev ports.
+- **Focus**: a Pomodoro timer with three configurable modes. It counts from wall-clock time, so it stays accurate in background tabs, and supports system notifications. Includes an optional minimal focus mode and a full task manager with a list or kanban view.
+- **Tasks**: projects, user-defined labels and priorities, due dates, reminders, recurrence, subtasks, and per-task focus stats. Export to JSON, CSV or Markdown.
+- **Notes**: a sticky-note wall with a sanitized rich-text editor.
+- **Instant tools**: JSON formatter/validator, Base64, URL, SHA hashes, JWT decoder, UUID and password generators, epoch timestamps, Lorem ipsum, a color studio, an image toolkit, image → PDF, and a clipboard manager.
+- **Schedules**: recurring payments and due dates, with alerts.
+- **Tab manager**: open tabs, recent bookmarks, top sites, and custom bookmark columns.
+- **Lock screen**: wallpapers, glass effects, and draggable widgets (clock, calendar, weather, links).
+- **Local AI (Ollama)**: streaming chat with a model running on your own machine. The transcript is encrypted.
+- **Backup & sync**: encrypted `.he-tlg` file, Chrome sync storage, GitHub Gist, a synced folder, or Google Drive AppData.
+- **Six themes**, a choice of app fonts, and English/Persian UI.
+
+Everything runs locally. No analytics and no remote servers, apart from the optional ones you enable (weather, Gist, Drive).
+
+## Installation
+
+### From a release
+
+1. Download the latest release from the [Releases](../../releases) page:
+   - `devtab-<version>-chrome.zip` (Chrome, Edge or Brave in developer mode)
+   - `devtab-<version>-firefox.xpi` (Firefox)
+   - `devtab-<version>-chrome.crx` (a signed package; most browsers only accept it through enterprise policy)
+2. **Chrome / Edge / Brave**: unzip it, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the unzipped folder.
+3. **Firefox**: open `about:addons` → ⚙ → **Install Add-on From File…** and select the `.xpi`.
+4. Open a new tab. Chrome may ask you to **Keep changes**; confirm it.
+
+### From source
+
+Requires Node.js 20+ and pnpm (or npm).
 
 ```bash
-npm install
-npm run build        # خروجی در پوشه dist/
+pnpm install
+pnpm build          # Chrome build in dist/, Firefox build in dist-firefox/, packages in release/
 ```
 
-۱. در کروم به `chrome://extensions` بروید.
-۲. **Developer mode** را روشن کنید.
-۳. روی **Load unpacked** بزنید و پوشهٔ `dist` را انتخاب کنید.
-۴. یک تب جدید باز کنید — DevTab بالا می‌آید. (بار اول کروم می‌پرسد که
-   «Keep changes» را تأیید کنید.)
+Then load `dist/` with **Load unpacked** as described above.
 
-برای توسعه: `npm run dev` صفحه را در یک تب معمولی اجرا می‌کند؛ در این حالت
-داده‌ها در `localStorage` ذخیره می‌شوند و APIهای کروم در دسترس نیستند.
+`pnpm build:vite` builds only `dist/`. Packing a `.crx` (`pnpm crx`) needs the private signing key `devtab-key.pem` in the project root. The key is git-ignored and keeps the extension ID stable.
 
-## امکانات
+### Development
 
-تب فعال ذخیره می‌شود؛ تب جدید بعدی روی همان صفحه‌ای باز می‌شود که آخر بار
-در آن بودید.
-
-**داشبورد**
-- ساعت زنده و تاریخ شمسی (`Intl` — بدون کتابخانه)
-- کارت «نمای امروز»: جلسه‌های تمرکز، دقایق تمرکز، تسک‌های باز (با شمار
-  عقب‌افتاده و سررسید امروز) و تعداد سرویس‌های ثبت‌شده — فقط نمایشی؛
-  کنترل‌هایش در صفحهٔ «تمرکز» است
-- پایش **واقعی** پورت‌های لوکال با درخواست HTTP و اندازه‌گیری تأخیر؛ سرویس‌ها
-  قابل افزودن/ویرایش/حذف هستند
-
-**تمرکز**
-- پومودورو با سه حالت قابل تنظیم، شمارش بر اساس ساعت دیواری (در تب پس‌زمینه
-  هم دقیق می‌ماند)، اعلان سیستمی و آمار جلسات
-- حالت مینیمال فوکوس: تا وقتی تایمر در حال اجراست — در هر سه حالت تمرکز و
-  استراحت — فقط تایمر روشن می‌ماند و کارت‌های تسک و یادداشت کم‌رنگ و غیرفعال
-  می‌شوند (کلیدش در «تنظیمات ← پوسته و ظاهر» است)
-- یادداشت ریچ‌تکست زیر تایمر (پایین را ببینید)
-- مدیریت کامل تسک‌ها (پایین را ببینید)
-
-**ابزارهای فوری**
-- فرمتور/فشرده‌ساز/اعتبارسنج JSON با گزارش تعداد کلید و عمق
-- مبدل Base64، URL، هش SHA-256 و بازگشایی JWT
-- تولید UUID v4 و رمز عبور تصادفی با `crypto.getRandomValues`
-- تایم‌استمپ زندهٔ Epoch
-- لورم ایپسوم فارسی/لاتین با طول و تعداد پاراگراف دلخواه
-
-**مدیریت تب‌ها**
-- تب‌های باز مرورگر: رفتن به تب، بستن تب، ذخیره به‌عنوان نشانک
-- نشانک‌های اخیر کروم و پربازدیدترین سایت‌ها
-- ستون‌های دلخواه با نشانک‌های شخصی (افزودن/حذف/رنگ)
-
-**هوش لوکال (Ollama)**
-- چت استریمی با سرور Ollama روی دستگاه خودتان — هیچ درخواستی به اینترنت نمی‌رود
-- فهرست خودکار مدل‌های نصب‌شده از `/api/tags` و انتخاب مدل
-- نمایش جداگانهٔ «تفکر» مدل (فیلد `thinking`) از پاسخ نهایی
-- رندر قطعه‌کدها در بلوک جدا با دکمهٔ کپی
-- توقف تولید پاسخ در میانهٔ کار (`AbortController`)
-- تنظیم دستور سیستمی، دمای پاسخ و نشانی سرور (پشتیبانی از سرور LAN با
-  درخواست دسترسی در لحظه)
-- گزارش رویدادها برای عیب‌یابی اتصال
-- تاریخچهٔ گفت‌وگو رمزنگاری‌شده در IndexedDB ذخیره می‌شود (پایین را ببینید)
-- **پاسخ با عوض‌کردن تب قطع نمی‌شود**: موتور چت در `ChatProvider` بالای سوییچ
-  تب‌ها سوار است، پس خروج از این تب فقط نما را از بین می‌برد نه استریم را
-
-> لایهٔ ارتباط با Ollama از پروژهٔ `ollama-chrome-agent` اقتباس شده
-> ([src/lib/ollama.js](src/lib/ollama.js)) و همان مجموعه تست اصلی روی آن اجرا
-> می‌شود: `npm test`.
->
-> اگر Ollama درخواست را با خطای CORS رد کرد، سرور را با
-> `OLLAMA_ORIGINS=chrome-extension://*` اجرا کنید.
-
-**تنظیمات**
-- شش تم — چهار تیره: Obsidian، Obsidian Dark، Nordic، OLED؛ و دو روشن:
-  Obsidian Light (خنثی و سرد) و Sandstone (طیف گرم). هر تم فقط مجموعه‌ای از
-  توکن‌های CSS در [src/index.css](src/index.css) است؛ افزودن تم تازه یعنی یک
-  بلوک `:root[data-theme='…']` جدید، بدون دست‌زدن به کامپوننت‌ها.
-- نام نمایشی، ارقام فارسی، مدت جلسات پومودورو
-- مدیریت دسترسی‌های اختیاری (اعطا و لغو)
-- پشتیبان‌گیری رمزنگاری‌شده و بازنشانی کامل
-
-## یادداشت ریچ‌تکست
-
-زیر تایمر پومودورو یک دفترچهٔ ریچ‌تکست است که خودکار ذخیره می‌شود (در
-`chrome.storage` همراه بقیهٔ تنظیمات، پس در پشتیبان رمزنگاری‌شده هم می‌آید).
-
-| دسته | ابزارها |
-| --- | --- |
-| فونت سند | وزیرمتن، جت‌برینز مونو، سن‌سریف و سریف سیستم؛ چهار اندازه؛ جهت راست‌به‌چپ/چپ‌به‌راست |
-| استایل متن | درشت، کج، زیرخط، خط روی متن (`Ctrl+B/I/U` بومی کار می‌کنند) |
-| ساختار | فهرست نقطه‌ای و شماره‌دار، راست‌چین/وسط‌چین/چپ‌چین |
-| رنگ | شش هایلایت + حذف هایلایت و پاک‌کردن کل قالب‌بندی |
-
-دو تصمیم که ارزش گفتن دارند:
-
-- **هایلایت، نه رنگ متن.** رنگ پس‌زمینه متن را با رنگ پیش‌زمینهٔ تم خودش رها
-  می‌کند، پس یادداشت بعد از عوض‌کردن تم بین روشن و تیره هم خوانا می‌ماند؛ رنگ
-  متنِ ثابت این خاصیت را ندارد.
-- **`contenteditable` + `execCommand`.** این API رسماً deprecated است، اما
-  تنها راه قالب‌بندی روی انتخاب متن بدون افزودن کتابخانهٔ ادیتور است و پروژه
-  هیچ وابستگی‌ای جز React ندارد. هدف هم کرومیوم است که همهٔ دستورهای
-  استفاده‌شده را دارد. اگر روزی برداشته شود، جایگزینی‌اش پیاده‌سازی
-  Selection/Range پشت همان تابع `exec` است، نه بازنویسی کارت.
-
-HTML یادداشت هم در لحظهٔ **چسباندن** و هم در لحظهٔ **خواندن از حافظه** پاک‌سازی
-می‌شود ([src/lib/richtext.js](src/lib/richtext.js)): پارس با پارسر خود مرورگر در
-یک سند بی‌اثر (`createHTMLDocument`) انجام می‌شود و سیاستِ تصمیم‌ها تابع خالص و
-تست‌شده است. تگ‌های اجراشدنی (`script`، `iframe`، `svg`، …) با محتوایشان حذف
-می‌شوند، همهٔ `on*`ها و `class`/`id` برداشته می‌شوند، `style` فقط به چند خصوصیت
-قالب‌بندی محدود است (بدون `url()` و `!important`) و لینکِ `javascript:` یا
-`data:` متنش می‌ماند ولی `href` ندارد. **تصاویر حذف می‌شوند** — چون `<img>` با
-آدرس اینترنتی تنها درخواست شبکهٔ این اکستنشن می‌شد و نسخهٔ `data:` چند مگابایت
-base64 در حافظهٔ محلی جا می‌گذاشت.
-
-## تسک‌ها
-
-تسک‌ها در یک دیتابیس IndexedDB جدا (`devtab-tasks`) با چهار آبجکت‌استور نگه
-داشته می‌شوند: `tasks`، `labels`، `priorities` و `projects`
-([src/lib/tasksdb.js](src/lib/tasksdb.js)). منطق خالصِ مدل — فیلتر، مرتب‌سازی،
-سررسید و سریالایزرهای خروجی — در [src/lib/tasks.js](src/lib/tasks.js) است و با
-`npm test` تست می‌شود؛ وضعیت در حافظه و نوشتن در دیتابیس را
-[src/tasks.jsx](src/tasks.jsx) اداره می‌کند که بالای سوییچ تب‌ها سوار است تا
-داشبورد و صفحهٔ تمرکز یک منبع داده داشته باشند.
-
-ساختار هر تسک:
-
-| فیلد | توضیح |
-| --- | --- |
-| `title` / `notes` | عنوان و یادداشت چندخطی |
-| `status` | `open` یا `done` (+ `completedAt`) |
-| `priorityId` | ارجاع به یکی از سطوح اولویت — یا خالی |
-| `projectId` | ارجاع به یک پروژه/هدف مستقل |
-| `labelIds` | چند لیبل برای هر تسک |
-| `dueAt` + `hasTime` | سررسید به‌صورت epoch؛ `hasTime` می‌گوید ساعت معنادار است یا نه |
-| `reminderAt` | زمان اعلان یادآوری (نیازمند مجوزهای اختیاری `alarms` و `notifications`) |
-| `recurrence` | قاعدهٔ تکرار روزانه، هفتگی یا ماهانه؛ تکمیل، نوبت بعدی را می‌سازد |
-| `subtasks[]` | ساب‌تسک‌ها با تیک مستقل و نوار پیشرفت |
-| `focusSessions` / `focusMinutes` | تعداد جلسه‌ها و زمان پومودوروی ثبت‌شده برای تسک |
-
-پروژه‌ها مهلت، توضیح، رنگ و پیشرفت مشتق‌شده از تسک‌های متصل دارند. حذف پروژه
-تسک‌هایش را حذف نمی‌کند و فقط اتصال را برمی‌دارد. پومودورو را می‌توان پیش از
-شروع به یک تسک باز وصل کرد؛ جلسهٔ تمرکز کامل‌شده به شمارنده‌های همان تسک افزوده
-می‌شود.
-
-**لیبل‌ها و اولویت‌ها هر دو کاربرتعریف‌اند**: از دکمهٔ 🏷 در کارت تسک‌ها
-می‌توانید بسازید، نام و رنگ‌شان را عوض کنید، ترتیب اولویت‌ها را جابه‌جا کنید
-(همان ترتیبی که فهرست با آن مرتب می‌شود) و حذف کنید — حذف، تسک را پاک نمی‌کند
-و فقط آن نشانه را از رویش برمی‌دارد. یک لیبل تازه را می‌توان وسط ویرایش یک
-تسک هم ساخت.
-
-تفاوت `hasTime` مهم است: تسک بدون ساعت تا پایان همان روز «عقب‌افتاده» نمی‌شود،
-ولی تسک با ساعت دقیقاً از همان دقیقه عقب‌افتاده است.
-
-**خروجی و ورود** (دکمهٔ ⬇ در کارت تسک‌ها):
-
-| قالب | کاربرد |
-| --- | --- |
-| JSON | کامل و قابل بازگرداندن؛ شامل ساب‌تسک‌ها، لیبل‌ها، اولویت‌ها، پروژه‌ها، تکرار، یادآوری و آمار تمرکز |
-| CSV | برای اکسل و گوگل‌شیت (با BOM، پس فارسی درست خوانده می‌شود) |
-| Markdown | چک‌لیست خوانا با گروه‌بندی عقب‌افتاده/امروز/پیش رو |
-
-ورود فقط JSON خودِ DevTab را می‌پذیرد و **upsert بر اساس شناسه** است؛ خواندن
-دوبارهٔ یک فایل فهرست را تکراری نمی‌کند. پشتیبان رمزنگاری‌شدهٔ بخش «تنظیمات»
-هم تسک‌ها را از همین دیتابیس برمی‌دارد و در بازیابی به آن برمی‌گرداند — پس
-خروجی `.he-tlg` همچنان همهٔ داده‌ها را دارد. نسخه‌های قبلی که چک‌لیست ساده را
-در `chrome.storage` نگه می‌داشتند، بار اول خودکار به این مدل منتقل می‌شوند.
-
-> این دیتابیس برخلاف تاریخچهٔ چت رمزنگاری **نشده** است: رکوردها فیلتر، مرتب و
-> خروجی گرفته می‌شوند و یک ولت قفل‌شده یعنی داشبوردی که نمی‌تواند تسک‌های
-> خودش را بشمارد. اگر محرمانگی تسک‌ها برایتان مهم است، پشتیبان رمزنگاری‌شده
-> بگیرید و پروفایل مرورگر را رمز نگه دارید.
-
-## پشتیبان‌گیری رمزنگاری‌شده (`.he-tlg`)
-
-خروجی در فایلی با نام `export-YYYY-MM-DD_HH-mm-ss.he-tlg` ذخیره می‌شود:
-
-| مرحله | الگوریتم |
-| --- | --- |
-| مشتق کلید | PBKDF2-SHA256، ۳۱۰٬۰۰۰ تکرار، نمک تصادفی ۱۶ بایتی |
-| رمزنگاری | AES-256-GCM با IV تصادفی ۱۲ بایتی |
-| صحت داده | تگ احراز اصالت GCM |
-
-فایل یک پاکت JSON خودتوصیف است (نسخه، پارامترهای KDF، نمک، IV و دادهٔ رمزشده
-در Base64). رمز عبور هیچ‌جا ذخیره نمی‌شود؛ با رمز اشتباه یا فایل دستکاری‌شده،
-بازگشایی با خطا رد می‌شود و داده‌ای برنمی‌گردد.
-
-## همگام‌سازی بین چند سیستم
-
-پنج مسیر، همه با یک پاکت مشترک
-([src/lib/backupenvelope.js](src/lib/backupenvelope.js)) و یک نام فایل
-(`devtab-backup.json`). یعنی پشتیبانی که با یک روش نوشته شده با هر روش دیگری
-هم بازیابی می‌شود.
-
-| روش | کاربر چه باید بکند | سقف حجم | هزینه |
-| --- | --- | --- | --- |
-| فایل `.he-tlg` | انتقال دستی فایل | ندارد | — |
-| فضای مشترک کروم | هیچ‌چیز | ۱۰۰ کیلوبایت | — |
-| گیست گیت‌هاب | یک توکن بسازد | ندارد | — |
-| پوشهٔ همگام‌شده | یک پوشه انتخاب کند | ندارد | — |
-| گوگل درایو AppData | هیچ‌چیز | ندارد | پروژهٔ Google Cloud از طرف شما |
-
-### گیست گیت‌هاب ([src/lib/gistsync.js](src/lib/gistsync.js))
-
-تنها مسیری که از طرف منتشرکنندهٔ افزونه هیچ ثبت‌نام، تأیید یا هزینه‌ای لازم
-ندارد. کاربر یک Personal Access Token از نوع classic فقط با دامنهٔ `gist`
-می‌سازد و در تنظیمات وارد می‌کند؛ افزونه یک گیست محرمانه با توضیح ثابت
-`DevTab backup — do not rename this gist` می‌سازد و از آن پس همان را به‌روز
-می‌کند. روی سیستم دوم همان توکن کافی است: گیست از روی همین توضیح پیدا می‌شود.
-
-توکن با یک کلید AES-GCM و `extractable: false` در IndexedDB رمز می‌شود، یعنی
-همان حالت «دستگاه» که [src/lib/vault.js](src/lib/vault.js) برای تاریخچهٔ چت
-به‌کار می‌برد. دسترسی به `api.github.com` اختیاری است و فقط هنگام اتصال
-درخواست می‌شود.
-
-> «محرمانه» در گیت‌هاب یعنی فهرست‌نشده، نه خصوصی. هرکس نشانی گیست را بداند
-> می‌تواند آن را بخواند. به همین دلیل تاریخچهٔ چت و دادهٔ رمزنگاری‌شده — مثل
-> هر مسیر ابری دیگر — داخل پاکت نمی‌روند.
-
-### پوشهٔ همگام‌شده ([src/lib/foldersync.js](src/lib/foldersync.js))
-
-افزونه فقط فایل را در پوشه‌ای که کاربر با `showDirectoryPicker` انتخاب کرده
-می‌نویسد؛ رساندنش به سیستم دوم کار همان Google Drive Desktop یا Dropbox یا
-Syncthing است که کاربر از قبل دارد. بدون حساب، بدون توکن، بدون کد شبکه.
-
-handle پوشه در IndexedDB می‌ماند (تنها جایی که آن را می‌پذیرد)، ولی *اجازهٔ*
-آن بعد از بستن مرورگر از بین می‌رود، پس کارت یک دکمهٔ «اجازهٔ دسترسی» دارد —
-همان الگوی پوشهٔ تصاویر در [src/lib/lockscreen.js](src/lib/lockscreen.js).
-
-### گوگل درایو ([src/lib/drivebackup.js](src/lib/drivebackup.js))
-
-داده‌ها در پوشهٔ `appDataFolder` حساب گوگل کاربر نوشته می‌شوند؛ این پوشه در
-رابط عادی درایو دیده نمی‌شود و دامنهٔ `drive.appdata` هیچ دسترسی‌ای بیرون از
-آن نمی‌دهد.
-
-> این مسیر تا وقتی یک Client ID در مانیفست نگذارید کار نمی‌کند، و برای توزیع
-> عمومی دو مانع دارد: در حالت Testing هر کاربر باید دستی به Test users اضافه
-> شود (سقف ۱۰۰ نفر)، و خروج از آن حالت نیازمند فرایند تأیید گوگل است. برای
-> توزیع بین چند نفر، «گیست گیت‌هاب» یا «پوشهٔ همگام‌شده» گزینهٔ عملی‌تری است.
-
-### شناسهٔ ثابت اکستنشن
-
-فیلد `key` در [public/manifest.json](public/manifest.json) کلید عمومی ثابتی است
-که شناسهٔ اکستنشن را روی همهٔ سیستم‌ها یکسان نگه می‌دارد:
-
-```
-igfgcdnfkfdlgakikhiomcakjjlnlced
+```bash
+pnpm dev
 ```
 
-بدون این فیلد، کرومِ نصب دستی شناسه را از مسیر پوشه می‌سازد، پس روی هر سیستم
-متفاوت می‌شود — و چون هم `chrome.storage.sync` و هم OAuth به شناسه گره خورده‌اند،
-هیچ‌کدام بین دو سیستم کار نمی‌کند. کلید خصوصی متناظر در `devtab-key.pem` کنار
-پروژه است و به‌خاطر `*.pem` در `.gitignore` کامیت نمی‌شود؛ فقط برای ساخت `.crx`
-لازم است، نه برای نصب دستی.
+This runs the page in a normal browser tab. In this mode, data is stored in
+`localStorage` and Chrome extension APIs are not available.
 
-### تنظیم Google Cloud
+```bash
+pnpm test           # unit tests (node:test)
+pnpm check          # Biome lint + format check
+```
 
-۱. در [Google Cloud Console](https://console.cloud.google.com/) یک Project بسازید.
-۲. از «APIs & Services ← Library» سرویس **Google Drive API** را فعال کنید.
-۳. در «OAuth consent screen» نوع **External** را انتخاب کنید، نام و ایمیل
-   پشتیبانی را پر کنید، و در بخش «Test users» حساب گوگل خودتان را اضافه کنید.
-   تا وقتی اپلیکیشن در حالت Testing است فقط همین حساب‌ها می‌توانند وصل شوند.
-۴. در «Credentials ← Create credentials ← OAuth client ID» نوع
-   **Chrome Extension** را انتخاب کنید و شناسهٔ بالا را به‌عنوان Item ID وارد کنید.
-۵. Client ID ساخته‌شده را در `public/manifest.json` جایگزین مقدار
-   `REPLACE_WITH_YOUR_GOOGLE_OAUTH_CLIENT_ID...` کنید.
-۶. `npm run build` بزنید و پوشهٔ `dist/` را دوباره در کروم بارگذاری کنید.
+## Updating
 
-همین مراحل را روی سیستم دوم لازم نیست تکرار کنید؛ فقط همان `dist/` با همان
-Client ID را نصب کنید و با همان حساب گوگل وصل شوید.
+Your data lives in the browser profile (`chrome.storage` and IndexedDB), so updating never erases it. Taking a backup first is still a good habit: **Settings → Backup**.
 
-## رمزنگاری تاریخچهٔ چت
+- **Unpacked install from a release**: download the new zip and unzip it **over the same folder**. Then click the ↻ reload button on the DevTab card in `chrome://extensions`. If you unzip to a new folder instead, Chrome will treat it as a different extension unless the manifest `key` is unchanged (it is in official releases).
+- **Built from source**:
 
-گفت‌وگوها در IndexedDB و با `AES-256-GCM` ذخیره می‌شوند. دو حالت کلید وجود دارد
-([src/lib/vault.js](src/lib/vault.js)):
+  ```bash
+  git pull
+  pnpm install
+  pnpm build
+  ```
 
-| حالت | کلید کجاست | در برابر چه محافظت می‌کند |
+  Then reload the extension in `chrome://extensions`.
+- **Firefox**: install the new `.xpi`. It replaces the old version in place.
+
+## Releasing
+
+Releases are built and published by GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)) whenever a `vX.Y.Z` tag is pushed.
+
+```bash
+pnpm release patch --push     # or minor / major / 2.10.0
+```
+
+`scripts/release.mjs` bumps the version in both `package.json` and `public/manifest.json`, commits the change, creates the tag and pushes it. The workflow then:
+
+1. Checks that the tag matches the manifest version.
+2. Runs the linter and the tests.
+3. Builds the extension.
+4. Publishes a GitHub Release with `devtab-<v>-chrome.zip`, `devtab-<v>-chrome.crx`, `devtab-<v>-firefox.xpi`, `SHA256SUMS.txt` and auto-generated release notes.
+
+Repository secrets (**Settings → Secrets and variables → Actions**):
+
+| Secret | Required | Purpose |
 | --- | --- | --- |
-| **دستگاه** (پیش‌فرض) | کلید تصادفی با `extractable: false` در IndexedDB | خواندن فایل‌های پروفایل یا بیرون‌کشیدن کلید با اسکریپت. کدی که داخل خود اکستنشن اجرا شود همچنان می‌تواند رمزگشایی کند. |
-| **رمز عبور** | هیچ‌جا روی دیسک؛ فقط `chrome.storage.session` تا بسته‌شدن مرورگر | همه چیز. بدون رمز شما هیچ‌کس — حتی خود DevTab — نمی‌تواند بخواند. هزینه‌اش یک بار بازکردن قفل در هر اجرای مرورگر است. |
+| `CRX_PRIVATE_KEY` | for `.crx` | Contents of `devtab-key.pem`. Without it, the `.crx` is skipped. The zip and xpi are still published. |
+| `AMO_JWT_ISSUER`, `AMO_JWT_SECRET` | optional | [addons.mozilla.org API keys](https://addons.mozilla.org/developers/addon/api/key/). When set, the `.xpi` is signed (unlisted channel), so it installs permanently in regular Firefox. |
 
-حالت رمز عبور از «تنظیمات Ollama ← حریم خصوصی گفت‌وگوها» فعال می‌شود؛ در این
-حالت کلید دستگاه حذف و کل تاریخچه با کلید تازه دوباره رمز می‌شود.
+```bash
+gh secret set CRX_PRIVATE_KEY < devtab-key.pem
+```
 
-> اگر فقط رمزنگاری بدون دردسر می‌خواهید، حالت دستگاه کافی است. اگر منظورتان
-> واقعاً «کسی نتواند بخواند» است، حالت رمز عبور را انتخاب کنید — چون کلیدی که
-> کنار داده ذخیره شود، محافظت واقعی نیست.
+To test a build without publishing, run the workflow manually (**Actions → Release → Run workflow**). The files appear as workflow artifacts.
 
-## دسترسی‌ها
+## Language
 
-به‌صورت پیش‌فرض فقط `storage` و `favicon` درخواست می‌شود. بقیه اختیاری‌اند و
-فقط با تأیید شما فعال می‌شوند و از بخش تنظیمات قابل لغو هستند:
+Open **Settings → Appearance → Language** and choose **English** or **فارسی**. The choice is saved with your settings and applies immediately, including the text direction. English is the default.
 
-| دسترسی | برای چه |
+The browser's own UI (the extension name in `chrome://extensions`) follows the browser language through `_locales/`.
+
+### How translations work
+
+| Location | Purpose |
 | --- | --- |
-| `tabs` | فهرست تب‌های باز |
-| `bookmarks` | نشانک‌های اخیر کروم |
-| `topSites` | سایت‌های پربازدید |
-| `notifications` | اعلان پایان پومودورو و یادآوری تسک‌ها |
-| `alarms` | زمان‌بندی یادآوری تسک‌ها حتی پس از بستن تب |
-| `http://localhost/*`, `http://127.0.0.1/*` | پایش سلامت پورت‌ها و اتصال به Ollama محلی |
-| `http://*/*`, `https://*/*` | فقط وقتی سرور Ollama را روی یک میزبان دیگر تنظیم کنید |
+| `src/i18n/index.js` | Framework-free core: `t(key, params)`, plural forms (`key_one` / `key_other` via `Intl.PluralRules`), `{name}` interpolation, English fallback, digit localization |
+| `src/i18n/react.jsx` | `I18nProvider`, `useT()`, `useI18n()`. Sets `<html lang dir>` |
+| `src/i18n/locales/<lang>/<namespace>.json` | Messages, one file per feature area (`settings`, `tasks`, `tools`, …) |
+| `public/_locales/<lang>/messages.json` | Chrome-native strings for the manifest (name, description) |
 
-## ساختار
+To add a language:
+
+1. Copy `src/i18n/locales/en/` to `src/i18n/locales/<code>/` and translate the values.
+2. Register it in `LOCALES` and `MESSAGES` in `src/i18n/index.js`.
+3. Optionally add `public/_locales/<code>/messages.json`.
+
+Missing keys fall back to English.
+
+## Backup & sync
+
+All five paths share one envelope format ([src/lib/backupenvelope.js](src/lib/backupenvelope.js)) and one file name (`devtab-backup.json`). A backup written by one method can be restored by any other.
+
+| Method | What you need to do | Size limit | Cost |
+| --- | --- | --- | --- |
+| `.he-tlg` file | Move the file yourself | none | — |
+| Chrome sync storage | Nothing | 100 KB | — |
+| GitHub Gist | Create a token with the `gist` scope | none | — |
+| Synced folder | Pick a folder (Dropbox, Drive Desktop, Syncthing…) | none | — |
+| Google Drive AppData | Nothing (after OAuth setup, below) | none | Your own Google Cloud project |
+
+**Encrypted file (`.he-tlg`)**: the key is derived with PBKDF2-SHA256 (310,000 iterations, random 16-byte salt), and data is encrypted with AES-256-GCM (random 12-byte IV). The password is never stored.
+
+**GitHub Gist**: DevTab creates a *secret* gist and keeps updating that same gist. The token is encrypted in IndexedDB with a non-extractable AES-GCM key. Note that a "secret" gist is unlisted, not private: anyone with its URL can read it. For that reason, chat history and other encrypted data are never included in cloud backups.
+
+**Google Drive** writes to the hidden `appDataFolder` and only requests the `drive.appdata` scope. It needs your own OAuth client:
+
+1. Create a project in [Google Cloud Console](https://console.cloud.google.com/) and enable **Google Drive API**.
+2. Configure the **OAuth consent screen** (External) and add your account under **Test users**.
+3. Go to **Credentials → OAuth client ID → Chrome Extension** and use the extension ID `igfgcdnfkfdlgakikhiomcakjjlnlced`.
+4. Replace `REPLACE_WITH_YOUR_GOOGLE_OAUTH_CLIENT_ID…` in `public/manifest.json`, rebuild, and reload.
+
+The fixed `key` in the manifest keeps that ID identical on every machine. Both `chrome.storage.sync` and OAuth depend on it.
+
+## Privacy & encryption
+
+- The **chat history** is stored in IndexedDB, encrypted with AES-256-GCM. It has two key modes ([src/lib/vault.js](src/lib/vault.js)):
+  - **Device** (default): a non-extractable random key.
+  - **Password**: the key never touches disk; you unlock it once per browser session.
+- **Note HTML** is sanitized both on paste and on load ([src/lib/richtext.js](src/lib/richtext.js)). Scripts, event handlers, remote images and `javascript:` links are removed.
+- **Tasks** are stored unencrypted in their own IndexedDB database, so they can be filtered, sorted and exported. Use an encrypted backup if you need them protected at rest.
+
+## Permissions
+
+Only `storage`, `favicon`, `geolocation`, `clipboardWrite` and `identity` are required. Everything else is optional: it is requested only when you use the feature that needs it, and you can revoke it in **Settings**.
+
+| Permission | Used for |
+| --- | --- |
+| `tabs` | Listing open tabs |
+| `bookmarks` | Recent bookmarks |
+| `topSites` | Most-visited sites |
+| `notifications`, `alarms` | Pomodoro and task/schedule reminders, even after the tab is closed |
+| `clipboardRead` | Clipboard manager |
+| `http://localhost/*`, `http://127.0.0.1/*` | Port health checks and a local Ollama server |
+| `https://api.github.com/*` | Gist sync |
+| `http://*/*`, `https://*/*` | Only if you point Ollama at another host |
+
+If Ollama rejects requests with a CORS error, start it with `OLLAMA_ORIGINS=chrome-extension://*`.
+
+## Project structure
 
 ```
-public/manifest.json     منیفست MV3 (newtab override)
-public/fonts/            وزیرمتن + JetBrains Mono (بدون CDN — CSP اجازه نمی‌دهد)
-src/lib/crypto.js        رمزنگاری فایل پشتیبان
-src/lib/ollama.js        ترنسپورت HTTP و استریم NDJSON برای Ollama
-src/lib/vault.js         تاریخچهٔ چت رمزنگاری‌شده در IndexedDB
-src/lib/richtext.js      پاک‌سازی HTML یادداشت و سیاست فونت — تست‌شده
-src/lib/tasks.js         مدل خالص تسک‌ها (فیلتر، مرتب‌سازی، خروجی) — تست‌شده
-src/lib/tasksdb.js       دیتابیس IndexedDB تسک‌ها، لیبل‌ها، اولویت‌ها و پروژه‌ها
-src/tasks.jsx            وضعیت تسک‌ها، بالای سوییچ تب‌ها
-public/background.js     اجرای اعلان‌های زمان‌بندی‌شده و بازیابی آن‌ها پس از راه‌اندازی مرورگر
-src/chat.jsx             موتور چت، بالای سوییچ تب‌ها تا استریم قطع نشود
-src/lib/browser.js       لایهٔ chrome.* (در حالت dev بی‌اثر)
-src/lib/storage.js       chrome.storage.local با fallback به localStorage
-src/lib/tools.js         ابزارهای خالص (UUID، Base64، JSON، لورم)
-src/store.jsx            وضعیت سراسری + ذخیرهٔ خودکار
-src/components/          کارت‌های هر تب
+public/manifest.json      MV3 manifest (new-tab override)
+public/_locales/          Chrome-native translations (name/description)
+public/background.js      Service worker: scheduled notifications and alarms
+public/fonts/             Vazirmatn + JetBrains Mono (bundled; CSP forbids CDNs)
+src/i18n/                 Translation core, React bindings and locale files
+src/store.jsx             Global settings state with auto-save
+src/tasks.jsx             Task state, mounted above the tab switch
+src/schedules.jsx         Schedule state
+src/chat.jsx              Ollama chat engine (survives tab switches)
+src/components/           One component per tab / card
+src/lib/                  Pure, tested logic (tasks, schedules, crypto, codecs, …)
+scripts/                  Firefox build and CRX packaging
+tests/                    node:test unit tests
 ```
+
+## License
+
+All rights reserved by the author unless a license file states otherwise.
