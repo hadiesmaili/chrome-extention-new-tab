@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-	HERO_BLOBS,
 	addHeroBlob,
 	defaultHero,
+	HERO_BLOBS,
 	normalizeHero,
 	removeHeroBlob,
 	setHeroBlob,

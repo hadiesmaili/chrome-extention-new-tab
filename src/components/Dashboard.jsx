@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useT } from "../i18n/react.jsx";
 import {
 	hasPermission,
 	LOCALHOST_ORIGINS,
@@ -26,7 +27,7 @@ import { sessionQuote } from "../lib/quotes";
 import { dueLabelFa, formatAmount } from "../lib/schedules";
 import { dueBucket, sortTasks, dueLabelFa as taskDueLabel } from "../lib/tasks";
 import { nanoId } from "../lib/tools";
-import { fetchWeather } from "../lib/weather";
+import { cityLabel, describeWeather, fetchWeather } from "../lib/weather";
 import { useSchedules } from "../schedules";
 import { useStore } from "../store";
 import { useTasks } from "../tasks";
@@ -61,15 +62,16 @@ const tempTone = (c) => {
 	return "blue";
 };
 
-/** «دیروز» / «امروز» for the two days that have their own name. */
-const dayLabel = (day) => {
-	if (day.isToday) return "امروز";
-	if (day.isPast) return "دیروز";
+/** "Yesterday" / "Today" for the two days that have their own name. */
+const dayLabel = (day, t) => {
+	if (day.isToday) return t("dashboard.weather.today");
+	if (day.isPast) return t("dashboard.weather.yesterday");
 	return weekdayFa(new Date(day.date));
 };
 
 /** One cell of the five-day strip. Today's is the selected one. */
 function WeatherDay({ day, fa }) {
+	const t = useT();
 	const max = accent(tempTone(day.max));
 	const min = accent(tempTone(day.min));
 	return (
@@ -83,14 +85,14 @@ function WeatherDay({ day, fa }) {
 					? "bg-emerald-500/15 border-emerald-500/40 ring-1 ring-emerald-500/30"
 					: `bg-surface/40 border-borderDark/80 ${day.isPast ? "opacity-60" : ""}`
 			}`}
-			title={day.label}
+			title={describeWeather(day.code).label}
 		>
 			<span
 				className={`text-[10px] truncate max-w-full ${
 					day.isToday ? "text-brand font-bold" : "text-fgMuted"
 				}`}
 			>
-				{dayLabel(day)}
+				{dayLabel(day, t)}
 			</span>
 			<WeatherGlyph
 				icon={day.icon}
@@ -111,7 +113,7 @@ function WeatherDay({ day, fa }) {
  * then yesterday, today and the next three days side by side with today
  * selected. Decoration only — a failed lookup renders nothing rather than
  * putting an error next to the clock. Whether it shows at all is the hero's own
- * switch («تنظیمات › داشبورد»), independent of the lock-screen chip.
+ * switch (Settings > Dashboard), independent of the lock-screen chip.
  */
 function HeroWeather({ showForecast = true }) {
 	const { state } = useStore();
@@ -159,9 +161,11 @@ function HeroWeather({ showForecast = true }) {
 						{num(weather.temperature, faDigits)}°
 					</span>
 				</span>
-				<span className="text-xs text-fgMuted">{weather.label}</span>
+				<span className="text-xs text-fgMuted">
+					{describeWeather(weather.code).label}
+				</span>
 				<span className="w-1 h-1 rounded-full bg-borderDark" />
-				<span className="text-xs text-fgMuted">{weather.city}</span>
+				<span className="text-xs text-fgMuted">{cityLabel(weather.city)}</span>
 			</div>
 
 			{days.length > 0 && (
@@ -180,7 +184,7 @@ function HeroWeather({ showForecast = true }) {
 /**
  * The hero's backdrop: one soft radial blob per configured colour, each
  * drifting on its own loop. Count, colours, speed, softness and strength all
- * come from «تنظیمات › داشبورد»; decorative, so it never takes pointer events.
+ * come from Settings > Dashboard; decorative, so it never takes pointer events.
  */
 function HeroAurora({ hero }) {
 	const n = hero.colors.length;
@@ -222,6 +226,7 @@ function HeroAurora({ hero }) {
 /* ------------------------------------------------------------- hero card -- */
 
 function HeroCard() {
+	const t = useT();
 	const { state } = useStore();
 	const [now, setNow] = useState(() => new Date());
 	// One line per page load, not per render: the clock ticks this component
@@ -248,7 +253,7 @@ function HeroCard() {
 				{(hero.showClock || hero.showGreeting) && (
 					<div className="flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-5 pt-1">
 						{/* `text-fg` is the strongest foreground token: white on the dark
-					    themes, near-black on «obsidian-light» / «sandstone», where a
+					    themes, near-black on the light themes (obsidian-light, sandstone), where a
 					    literal `text-white` clock would vanish into the card. */}
 						{hero.showClock && (
 							<span className="  text-5xl sm:text-6xl lg:text-7xl font-black text-fg tracking-tight tabular-nums leading-none">
@@ -257,7 +262,12 @@ function HeroCard() {
 						)}
 						{hero.showGreeting && (
 							<span className="text-fgBody text-base sm:text-xl font-medium">
-								{greetingFa(now)}، {state.settings.displayName || "برنامه‌نویس"}!
+								{t("dashboard.hero.greeting", {
+									greeting: greetingFa(now),
+									name:
+										state.settings.displayName ||
+										t("dashboard.hero.defaultName"),
+								})}
 							</span>
 						)}
 					</div>
@@ -287,7 +297,7 @@ function HeroCard() {
 /**
  * A single figure in the side cards. Laid out as a row — dot and label on one
  * side, the number on the other — because those columns are narrow: a stacked
- * label would truncate long ones like «جلسه‌های تمرکز» at readable sizes.
+ * label would truncate long ones like "Focus sessions" at readable sizes.
  */
 const Stat = ({ label, value, hint, tone = "emerald" }) => {
 	const a = accent(tone);
@@ -309,8 +319,9 @@ const Stat = ({ label, value, hint, tone = "emerald" }) => {
 	);
 };
 
-/** Read-only snapshot; the controls for everything it counts live on «تمرکز». */
+/** Read-only snapshot; the controls for everything it counts live on the Focus tab. */
 function TodayCard({ onGoFocus }) {
+	const t = useT();
 	const { state } = useStore();
 	const { stats } = useTasks();
 	const fa = state.settings.faDigits;
@@ -319,51 +330,69 @@ function TodayCard({ onGoFocus }) {
 	return (
 		<Card className="w-full h-full p-4 flex flex-col justify-between">
 			<div className="space-y-3">
-				<CardHead icon="📊" title="نمای امروز" subtitle="تمرکز و کارها" />
+				<CardHead
+					icon="📊"
+					title={t("dashboard.today.title")}
+					subtitle={t("dashboard.today.subtitle")}
+				/>
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
 					<Stat
 						tone="amber"
-						label="جلسه‌های تمرکز"
+						label={t("dashboard.today.sessions")}
 						value={num(pomodoroSessions, fa)}
-						hint={lastSessionAt ? relativeFa(lastSessionAt) : "بدون جلسه"}
+						hint={
+							lastSessionAt
+								? relativeFa(lastSessionAt)
+								: t("dashboard.today.noSessions")
+						}
 					/>
 					<Stat
 						tone="emerald"
-						label="دقیقه تمرکز"
+						label={t("dashboard.today.minutes")}
 						value={num(focusMinutes, fa)}
-						hint="مجموع جلسه‌های کامل‌شده"
+						hint={t("dashboard.today.minutesHint")}
 					/>
 					<Stat
 						tone={stats.overdue > 0 ? "rose" : "cyan"}
-						label="تسک‌های باز"
+						label={t("dashboard.today.openTasks")}
 						value={num(stats.open, fa)}
 						hint={
 							stats.overdue > 0
-								? `${num(stats.overdue, fa)} عقب‌افتاده • ${num(stats.today, fa)} امروز`
-								: `${num(stats.today, fa)} سررسید امروز`
+								? t("dashboard.today.overdueToday", {
+										overdue: num(stats.overdue, fa),
+										today: num(stats.today, fa),
+									})
+								: t("dashboard.today.dueToday", {
+										count: stats.today,
+										n: num(stats.today, fa),
+									})
 						}
 					/>
 					<Stat
 						tone="purple"
-						label="سرویس‌های لوکال"
+						label={t("dashboard.today.services")}
 						value={num(state.ports.length, fa)}
-						hint="ثبت‌شده برای پایش"
+						hint={t("dashboard.today.servicesHint")}
 					/>
 				</div>
 
 				<div className="space-y-1.5">
 					<div className="flex items-center justify-between text-[11px] text-fgMuted">
 						<span>
-							پیشرفت تسک‌ها — {num(stats.done, fa)} از {num(stats.total, fa)}
+							{t("dashboard.today.progress", {
+								done: num(stats.done, fa),
+								total: num(stats.total, fa),
+							})}
 						</span>
 						<span className="  text-brand font-bold">
-							{num(stats.pct, fa)}٪
+							{num(stats.pct, fa)}
+							{t("dashboard.today.percent")}
 						</span>
 					</div>
 					<div className="w-full bg-canvas rounded-full h-1.5 overflow-hidden">
 						<div
-							className="bg-gradient-to-l from-emerald-400 to-cyan-400 h-1.5 rounded-full transition-all duration-300"
+							className="bg-gradient-to-r rtl:bg-gradient-to-l from-emerald-400 to-cyan-400 h-1.5 rounded-full transition-all duration-300"
 							style={{ width: `${stats.pct}%` }}
 						/>
 					</div>
@@ -373,7 +402,7 @@ function TodayCard({ onGoFocus }) {
 			<div className="pt-3 border-t border-borderDark/50 mt-3">
 				<Button variant="primary" className="w-full py-2" onClick={onGoFocus}>
 					<Icons.timer className="w-4 h-4 shrink-0" />
-					<span className="truncate">شروع جلسه تمرکز</span>
+					<span className="truncate">{t("dashboard.today.start")}</span>
 				</Button>
 			</div>
 		</Card>
@@ -383,11 +412,12 @@ function TodayCard({ onGoFocus }) {
 /* ------------------------------------------------------------- schedules -- */
 
 /**
- * The «سررسید» summary: what is overdue, what is due next, and the month's
+ * The "due" summary: what is overdue, what is due next, and the month's
  * total. Deliberately read-only — paying an instalment is a deliberate act and
  * belongs on the tab itself, not one click from the dashboard.
  */
 function DueCard({ onGoSchedules }) {
+	const t = useT();
 	const { state } = useStore();
 	const { stats, plans } = useSchedules();
 	const fa = state.settings.faDigits;
@@ -401,39 +431,42 @@ function DueCard({ onGoSchedules }) {
 	return (
 		<Card className="w-full h-full p-4 flex flex-col gap-3">
 			{/*
-			 * No `aside` action here: in a column this narrow a "مدیریت" button next
+			 * No `aside` action here: in a column this narrow a "Manage" button next
 			 * to the heading left so little room that `CardHead`'s `truncate` ate the
 			 * title. The action sits in the footer instead.
 			 */}
 			<CardHead
 				icon={<Icons.calendar className="w-4 h-4" />}
-				title="سررسیدها"
+				title={t("dashboard.due.title")}
 				subtitle={
 					stats.planCount
-						? `${num(stats.planCount, fa)} طرح فعال`
-						: "طرحی ثبت نشده"
+						? t("dashboard.due.plans", {
+								count: stats.planCount,
+								n: num(stats.planCount, fa),
+							})
+						: t("dashboard.due.noPlans")
 				}
 			/>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
 				<Stat
 					tone={stats.overdueCount > 0 ? "rose" : "emerald"}
-					label="عقب‌افتاده"
+					label={t("dashboard.due.overdue")}
 					value={num(stats.overdueCount, fa)}
 					hint={
 						stats.overdueAmount
 							? formatAmount(stats.overdueAmount, { currency, fa })
-							: "بدون بدهی گذشته"
+							: t("dashboard.due.noOverdue")
 					}
 				/>
 				<Stat
 					tone="amber"
-					label="این ماه"
+					label={t("dashboard.due.thisMonth")}
 					value={num(stats.monthCount, fa)}
 					hint={
 						stats.monthAmount
 							? formatAmount(stats.monthAmount, { currency, fa })
-							: "پرداختی ندارد"
+							: t("dashboard.due.noPayments")
 					}
 				/>
 			</div>
@@ -475,7 +508,7 @@ function DueCard({ onGoSchedules }) {
 				</div>
 			) : (
 				<p className="text-xs text-fgMuted text-center py-3">
-					سررسید پرداخت‌نشده‌ای نیست.
+					{t("dashboard.due.empty")}
 				</p>
 			)}
 
@@ -485,9 +518,9 @@ function DueCard({ onGoSchedules }) {
 					className="w-full py-2"
 					onClick={onGoSchedules}
 				>
-					<span className="truncate">مدیریت سررسیدها</span>
-					{/* `arrow` points left, which is "forward" in an RTL layout. */}
-					<Icons.arrow className="w-3.5 h-3.5 shrink-0" />
+					<span className="truncate">{t("dashboard.due.manage")}</span>
+					{/* `arrow` points left, which is "forward" in RTL; flip it in LTR. */}
+					<Icons.arrow className="w-3.5 h-3.5 shrink-0 -scale-x-100 rtl:scale-x-100" />
 				</Button>
 			</div>
 		</Card>
@@ -500,10 +533,11 @@ const TASKS_SHOWN = 5;
 
 /**
  * The open tasks most worth seeing: the same priority-then-due order the
- * «تمرکز» tab defaults to. Read-only like the other side cards — ticking a task
+ * Focus tab defaults to. Read-only like the other side cards — ticking a task
  * off belongs on the tab that shows its subtasks and notes.
  */
 function TasksCard({ onGoTasks }) {
+	const t = useT();
 	const { state } = useStore();
 	const { tasks, priorities, stats } = useTasks();
 	const fa = state.settings.faDigits;
@@ -526,9 +560,14 @@ function TasksCard({ onGoTasks }) {
 		<Card className="w-full h-full p-4 flex flex-col gap-3">
 			<CardHead
 				icon={<Icons.check className="w-4 h-4" />}
-				title="تسک‌ها"
+				title={t("dashboard.tasks.title")}
 				subtitle={
-					stats.open ? `${num(stats.open, fa)} کار باز` : "کار بازی نیست"
+					stats.open
+						? t("dashboard.tasks.open", {
+								count: stats.open,
+								n: num(stats.open, fa),
+							})
+						: t("dashboard.tasks.noneOpen")
 				}
 			/>
 
@@ -574,14 +613,14 @@ function TasksCard({ onGoTasks }) {
 				</div>
 			) : (
 				<p className="text-xs text-fgMuted text-center py-3">
-					همه کارها انجام شده‌اند.
+					{t("dashboard.tasks.allDone")}
 				</p>
 			)}
 
 			<div className="mt-auto pt-3 border-t border-borderDark/50">
 				<Button variant="subtle" className="w-full py-2" onClick={onGoTasks}>
-					<span className="truncate">مدیریت تسک‌ها</span>
-					<Icons.arrow className="w-3.5 h-3.5 shrink-0" />
+					<span className="truncate">{t("dashboard.tasks.manage")}</span>
+					<Icons.arrow className="w-3.5 h-3.5 shrink-0 -scale-x-100 rtl:scale-x-100" />
 				</Button>
 			</div>
 		</Card>
@@ -594,6 +633,7 @@ const NOTES_SHOWN = 4;
 
 /** Pinned notes first, then the most recently edited — read-only previews. */
 function NotesCard({ onGoNotes }) {
+	const t = useT();
 	const { state } = useStore();
 	const fa = state.settings.faDigits;
 	const board = state.noteBoard;
@@ -616,9 +656,14 @@ function NotesCard({ onGoNotes }) {
 		<Card className="w-full h-full p-4 flex flex-col gap-3">
 			<CardHead
 				icon={<Icons.note className="w-4 h-4" />}
-				title="یادداشت‌ها"
+				title={t("dashboard.notes.title")}
 				subtitle={
-					live.length ? `${num(live.length, fa)} یادداشت` : "یادداشتی نیست"
+					live.length
+						? t("dashboard.notes.count", {
+								count: live.length,
+								n: num(live.length, fa),
+							})
+						: t("dashboard.notes.none")
 				}
 			/>
 
@@ -638,7 +683,7 @@ function NotesCard({ onGoNotes }) {
 										<Icons.pin className="w-3 h-3 shrink-0 text-brand" />
 									)}
 									<span className="block text-xs text-fg truncate" dir="auto">
-										{noteTitle(note) || "بدون عنوان"}
+										{noteTitle(note) || t("dashboard.notes.untitled")}
 									</span>
 								</span>
 								{preview && (
@@ -655,14 +700,14 @@ function NotesCard({ onGoNotes }) {
 				</div>
 			) : (
 				<p className="text-xs text-fgMuted text-center py-3">
-					هنوز یادداشتی نوشته نشده.
+					{t("dashboard.notes.empty")}
 				</p>
 			)}
 
 			<div className="mt-auto pt-3 border-t border-borderDark/50">
 				<Button variant="subtle" className="w-full py-2" onClick={onGoNotes}>
-					<span className="truncate">همه یادداشت‌ها</span>
-					<Icons.arrow className="w-3.5 h-3.5 shrink-0" />
+					<span className="truncate">{t("dashboard.notes.all")}</span>
+					<Icons.arrow className="w-3.5 h-3.5 shrink-0 -scale-x-100 rtl:scale-x-100" />
 				</Button>
 			</div>
 		</Card>
@@ -679,6 +724,7 @@ const emptyPort = () => ({
 });
 
 function PortsCard() {
+	const t = useT();
 	const { state, update } = useStore();
 	const toast = useToast();
 	const fa = state.settings.faDigits;
@@ -714,14 +760,14 @@ function PortsCard() {
 		const ok = await requestPermission({ origins: LOCALHOST_ORIGINS });
 		setGranted(ok);
 		if (ok) {
-			toast("دسترسی به localhost داده شد");
+			toast(t("dashboard.ports.granted"));
 			checkAll(state.ports);
-		} else toast("دسترسی داده نشد", "error");
+		} else toast(t("dashboard.ports.denied"), "error");
 	};
 
 	const savePort = (port) => {
 		if (!port.label.trim() || !port.url.trim())
-			return toast("نام و آدرس الزامی است", "error");
+			return toast(t("dashboard.ports.required"), "error");
 		update((prev) => ({
 			...prev,
 			ports: prev.ports.some((p) => p.id === port.id)
@@ -729,7 +775,7 @@ function PortsCard() {
 				: [...prev.ports, port],
 		}));
 		setEditing(null);
-		toast("سرویس ذخیره شد");
+		toast(t("dashboard.ports.saved"));
 	};
 
 	const removePort = (id) => {
@@ -737,7 +783,7 @@ function PortsCard() {
 			...prev,
 			ports: prev.ports.filter((p) => p.id !== id),
 		}));
-		toast("سرویس حذف شد");
+		toast(t("dashboard.ports.removed"));
 	};
 
 	const portOf = (url) => {
@@ -753,14 +799,14 @@ function PortsCard() {
 		<Card className="p-6 lg:p-7 space-y-4">
 			<CardHead
 				icon="⚡"
-				title="سرورهای لوکال فعال"
-				subtitle="پایش واقعی پورت‌ها با درخواست HTTP"
+				title={t("dashboard.ports.title")}
+				subtitle={t("dashboard.ports.subtitle")}
 				aside={
 					<div className="flex items-center gap-2 shrink-0">
 						<Button
 							className="px-2.5 py-1.5"
 							onClick={() => setEditing(emptyPort())}
-							title="افزودن سرویس"
+							title={t("dashboard.ports.add")}
 						>
 							<Icons.plus className="w-3.5 h-3.5" />
 						</Button>
@@ -773,7 +819,9 @@ function PortsCard() {
 								className={`w-3.5 h-3.5 ${checking ? "animate-spin" : ""}`}
 							/>
 							<span className="hidden sm:inline">
-								{granted ? "بررسی سلامت" : "فعال‌سازی پایش"}
+								{granted
+									? t("dashboard.ports.check")
+									: t("dashboard.ports.enable")}
 							</span>
 						</Button>
 					</div>
@@ -782,9 +830,9 @@ function PortsCard() {
 
 			{!granted && (
 				<p className="text-[11px] text-warnSoft/90 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
-					برای بررسی واقعی وضعیت پورت‌ها، DevTab به اجازه دسترسی به{" "}
-					<code className=" ">localhost</code> نیاز دارد. این اجازه اختیاری است
-					و هر زمان از بخش تنظیمات قابل لغو است.
+					{t("dashboard.ports.permissionBefore")}{" "}
+					<code className=" ">localhost</code>{" "}
+					{t("dashboard.ports.permissionAfter")}
 				</p>
 			)}
 
@@ -801,7 +849,7 @@ function PortsCard() {
 								<button
 									type="button"
 									onClick={() => openUrl(p.url)}
-									className="flex items-center gap-2.5 min-w-0 text-right"
+									className="flex items-center gap-2.5 min-w-0 text-start"
 								>
 									<span
 										className={`w-9 h-9 shrink-0 rounded-xl  text-[11px] font-bold flex items-center justify-center group-hover:scale-105 transition ${a.chip}`}
@@ -839,14 +887,18 @@ function PortsCard() {
 								</span>
 							</div>
 							<div className="mt-3 pt-2 border-t border-borderDark/60 flex items-center justify-between text-[10px] text-fgMuted ">
-								<span>{h ? `${num(h.latency, fa)}ms` : "بررسی نشده"}</span>
+								<span>
+									{h
+										? `${num(h.latency, fa)}ms`
+										: t("dashboard.ports.unchecked")}
+								</span>
 								<div className="flex items-center gap-2">
 									<span>{relativeFa(h?.at)}</span>
 									<button
 										type="button"
 										onClick={() => setEditing(p)}
 										className="text-fgSubtle hover:text-brand transition"
-										title="ویرایش"
+										title={t("dashboard.ports.edit")}
 									>
 										<Icons.gear className="w-3.5 h-3.5" />
 									</button>
@@ -854,7 +906,7 @@ function PortsCard() {
 										type="button"
 										onClick={() => removePort(p.id)}
 										className="text-fgSubtle hover:text-danger transition"
-										title="حذف"
+										title={t("dashboard.ports.remove")}
 									>
 										<Icons.trash className="w-3.5 h-3.5" />
 									</button>
@@ -865,7 +917,7 @@ function PortsCard() {
 				})}
 				{state.ports.length === 0 && (
 					<p className="text-xs text-fgSubtle col-span-full text-center py-6">
-						هنوز سرویسی اضافه نشده است.
+						{t("dashboard.ports.empty")}
 					</p>
 				)}
 			</div>
@@ -880,6 +932,7 @@ function PortsCard() {
 }
 
 function PortModal({ port, onClose, onSave }) {
+	const t = useT();
 	const [draft, setDraft] = useState(port);
 	useEffect(() => setDraft(port), [port]);
 	if (!draft) return null;
@@ -887,18 +940,18 @@ function PortModal({ port, onClose, onSave }) {
 	return (
 		<Modal
 			open={Boolean(port)}
-			title="سرویس لوکال"
+			title={t("dashboard.ports.modalTitle")}
 			onClose={onClose}
 			footer={
 				<>
-					<Button onClick={onClose}>انصراف</Button>
+					<Button onClick={onClose}>{t("dashboard.ports.cancel")}</Button>
 					<Button variant="primary" onClick={() => onSave(draft)}>
-						ذخیره
+						{t("dashboard.ports.save")}
 					</Button>
 				</>
 			}
 		>
-			<Field label="نام سرویس">
+			<Field label={t("dashboard.ports.name")}>
 				<Input
 					value={draft.label}
 					autoFocus
@@ -906,7 +959,10 @@ function PortModal({ port, onClose, onSave }) {
 					placeholder="Next.js Client"
 				/>
 			</Field>
-			<Field label="آدرس" hint="برای پایش سلامت باید آدرس HTTP باشد.">
+			<Field
+				label={t("dashboard.ports.url")}
+				hint={t("dashboard.ports.urlHint")}
+			>
 				<Input
 					dir="ltr"
 					className="code-font"
@@ -915,17 +971,17 @@ function PortModal({ port, onClose, onSave }) {
 					placeholder="http://localhost:3000"
 				/>
 			</Field>
-			<Field label="رنگ">
+			<Field label={t("dashboard.ports.color")}>
 				<Select
 					value={draft.accent}
 					onChange={(e) => setDraft({ ...draft, accent: e.target.value })}
 				>
-					<option value="emerald">سبز</option>
-					<option value="cyan">فیروزه‌ای</option>
-					<option value="blue">آبی</option>
-					<option value="amber">کهربایی</option>
-					<option value="purple">بنفش</option>
-					<option value="rose">سرخ</option>
+					<option value="emerald">{t("dashboard.ports.colors.emerald")}</option>
+					<option value="cyan">{t("dashboard.ports.colors.cyan")}</option>
+					<option value="blue">{t("dashboard.ports.colors.blue")}</option>
+					<option value="amber">{t("dashboard.ports.colors.amber")}</option>
+					<option value="purple">{t("dashboard.ports.colors.purple")}</option>
+					<option value="rose">{t("dashboard.ports.colors.rose")}</option>
 				</Select>
 			</Field>
 		</Modal>
@@ -940,6 +996,7 @@ const HERO_UNITS = 6;
 const CARD_UNITS = 2;
 
 export default function Dashboard({ onNavigate }) {
+	const t = useT();
 	const { state } = useStore();
 	const layout = normalizeDashboard(state.settings.dashboard);
 	const start = cardsOn(layout, "start");
@@ -948,8 +1005,8 @@ export default function Dashboard({ onNavigate }) {
 	/*
 	 * The column count depends on how many cards are shown, so the grid is sized
 	 * through CSS variables read by fixed arbitrary-value classes (Tailwind only
-	 * ships classes written literally in the source). In RTL line 1 is the right
-	 * edge, which is the `start` column.
+	 * ships classes written literally in the source). Line 1 is the leading
+	 * edge of the reading direction, which is the `start` column.
 	 */
 	const startUnits = start.length * CARD_UNITS;
 	const endUnits = end.length * CARD_UNITS;
@@ -977,8 +1034,8 @@ export default function Dashboard({ onNavigate }) {
 		}
 	};
 
-	/* The dashboard is display-only; arranging it is done in «تنظیمات».
-	   `writeStickyState` picks the «داشبورد» section before the tab mounts. */
+	/* The dashboard is display-only; arranging it is done in Settings.
+	   `writeStickyState` picks the "dashboard" section before the tab mounts. */
 	const openDashboardSettings = () => {
 		writeStickyState("settings:section", "dashboard");
 		onNavigate("settings");
@@ -1042,9 +1099,9 @@ export default function Dashboard({ onNavigate }) {
 			{/* The counterpart of the header's lock button, in the opposite corner. */}
 			<button
 				type="button"
-				className="fixed bottom-4 left-4 sm:bottom-6 sm:left-8 z-30 w-9 h-9 rounded-full bg-surface border border-borderDark flex items-center justify-center text-fgBody hover:text-fg hover:border-slate-500 transition shadow-sm"
-				title="چیدمان داشبورد"
-				aria-label="چیدمان داشبورد"
+				className="fixed bottom-4 end-4 sm:bottom-6 sm:end-8 z-30 w-9 h-9 rounded-full bg-surface border border-borderDark flex items-center justify-center text-fgBody hover:text-fg hover:border-slate-500 transition shadow-sm"
+				title={t("dashboard.layoutButton")}
+				aria-label={t("dashboard.layoutButton")}
 				onClick={openDashboardSettings}
 			>
 				<Icons.pencil className="w-4 h-4" />

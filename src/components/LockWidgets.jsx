@@ -6,6 +6,8 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { getIntlLocale } from "../i18n/index.js";
+import { useI18n, useT } from "../i18n/react.jsx";
 import { clockParts, jalaliSeason, toFa, weekdayFa } from "../lib/datetime";
 import {
 	isLeapJalaliYear,
@@ -25,6 +27,7 @@ import {
 	searchUrl,
 	WIDGET_TYPES,
 } from "../lib/lockwidgets";
+import { cityLabel, describeWeather } from "../lib/weather";
 import { Icons } from "./ui";
 import WeatherGlyph from "./WeatherGlyph";
 
@@ -158,7 +161,7 @@ function useDragScroll() {
 	};
 }
 
-/* The «افزودن لینک» tile's icon, cut like a `Favicon` tile so the last slot of
+/* The "add link" tile's icon, cut like a `Favicon` tile so the last slot of
    the strip reads as one of the row rather than as a button dropped into it —
    dashed, to say it is empty. */
 const AddGlyph = ({ size }) => (
@@ -174,14 +177,15 @@ const AddGlyph = ({ size }) => (
 
 /* A horizontal strip of sites, drawn straight onto the wallpaper: the tiles are
    the widget, with no card around them. Each tile is an icon with its name
-   centred underneath, and the strip's last slot is the «افزودن لینک» tile — the
+   centred underneath, and the strip's last slot is the "add link" tile — the
    lock screen offers no editing of its own, so that tile opens
-   «تنظیمات → ویجت‌ها», where links are added and removed.
+   Settings > Widgets, where links are added and removed.
 
    `interactive` is false in the settings preview, where a click has to start a
    drag rather than leave the page: there the same tiles are drawn as plain
    spans at roughly the scale the preview shrinks the screen to. */
 function LinksWidget({ widget, interactive, onOpenSettings }) {
+	const t = useT();
 	const { title, links } = widget.props;
 	// Two rows of the finer grid is the height one row used to be, so the
 	// title-plus-wrapped-tiles layout waits for a third row.
@@ -200,7 +204,7 @@ function LinksWidget({ widget, interactive, onOpenSettings }) {
 	const drag = useDragScroll();
 	const dragScrolls = interactive && !wide;
 
-	/* Nine tiles at most, so the tenth slot is always the «افزودن لینک» one and
+	/* Nine tiles at most, so the tenth slot is always the "add link" one and
 	   the strip stays readable at a glance. */
 	const shown = links.slice(0, MAX_LINKS);
 
@@ -299,16 +303,16 @@ function LinksWidget({ widget, interactive, onOpenSettings }) {
 						<button
 							type="button"
 							onClick={() => onOpenSettings?.()}
-							title="افزودن یا حذف لینک در تنظیمات → ویجت‌ها"
+							title={t("lock.links.manage")}
 							className={`${tileClasses} text-white/80 hover:text-white`}
 						>
 							<AddGlyph size={iconSize} />
-							{label("افزودن لینک")}
+							{label(t("lock.links.add"))}
 						</button>
 					) : (
 						<span className={`${tileClasses} text-white/80`}>
 							<AddGlyph size={iconSize} />
-							{label("افزودن لینک")}
+							{label(t("lock.links.add"))}
 						</span>
 					)}
 				</div>
@@ -373,24 +377,28 @@ const DIGIT_EM = 0.62;
 /* Today's row of the forecast strip, which carries the day's high and low. */
 const todayOf = (weather) => weather?.days?.find((day) => day.isToday) ?? null;
 
-/** «دیروز» / «امروز» for the two days that have their own name. */
-const forecastLabel = (day) => {
-	if (day.isToday) return "امروز";
-	if (day.isPast) return "دیروز";
+/** "Yesterday" / "Today" for the two days that have their own name. */
+const forecastLabel = (day, t) => {
+	if (day.isToday) return t("lock.forecast.today");
+	if (day.isPast) return t("lock.forecast.yesterday");
 	return weekdayFa(new Date(day.date));
 };
 
-/* The Gregorian date, in Persian month names, for the clock's richest date
+/* The Gregorian date, in the interface language, for the clock's richest date
    block. The numbering system follows the digits setting. */
+const gregorianLocale = (fa) =>
+	`${getIntlLocale()}-u-ca-gregory${fa ? "" : "-nu-latn"}`;
+
 const gregorianDate = (now, fa) =>
-	new Intl.DateTimeFormat(
-		fa ? "fa-IR-u-ca-gregory" : "fa-IR-u-ca-gregory-nu-latn",
-		{ day: "numeric", month: "long", year: "numeric" },
-	).format(now);
+	new Intl.DateTimeFormat(gregorianLocale(fa), {
+		day: "numeric",
+		month: "long",
+		year: "numeric",
+	}).format(now);
 
 /* The day's high and low, as the dashboard hero shows them. Each figure is
-   laid out left to right so its arrow stays in front of the number inside
-   the right-to-left page. */
+   laid out left to right so its arrow stays in front of the number, also
+   inside a right-to-left page. */
 function HighLow({ day, num }) {
 	if (!day) return null;
 	return (
@@ -421,9 +429,12 @@ function WeatherCard({ weather, num, withCity }) {
 			</span>
 			<span className="flex min-w-0 flex-col items-start gap-[0.15em] text-start leading-tight">
 				<span className="truncate font-semibold text-white">
-					{weather.label}
+					{describeWeather(weather.code).label}
 					{withCity && (
-						<span className="font-normal text-white/65"> · {weather.city}</span>
+						<span className="font-normal text-white/65">
+							{" "}
+							· {cityLabel(weather.city)}
+						</span>
 					)}
 				</span>
 				<HighLow day={todayOf(weather)} num={num} />
@@ -435,6 +446,7 @@ function WeatherCard({ weather, num, withCity }) {
 /* Yesterday, today and the next three days side by side, today selected —
    the dashboard hero's strip, in the lock screen's glass. */
 function WeatherStrip({ days, num, width }) {
+	const t = useT();
 	return (
 		<span className="grid grid-cols-5 gap-[0.4em]" style={{ width }}>
 			{days.map((day) => (
@@ -451,7 +463,7 @@ function WeatherStrip({ days, num, width }) {
 							day.isToday ? "font-bold text-white" : "text-white/75"
 						}`}
 					>
-						{forecastLabel(day)}
+						{forecastLabel(day, t)}
 					</span>
 					<WeatherGlyph
 						icon={day.icon}
@@ -551,6 +563,7 @@ function clockArrangements({ date, weather, showTime, hasDays }) {
    clock with the time off leads with the date, one with only the weather
    leads with the temperature. */
 function ClockWidget({ widget, settings, data }) {
+	useT(); // re-render when the language changes
 	const [ref, box] = useBox();
 	const { color, showTime, showSeconds, showDate, showWeather } = widget.props;
 	const now = asDate(data.now);
@@ -613,7 +626,7 @@ function ClockWidget({ widget, settings, data }) {
 								{num(weather.temperature)}°
 								{room > m * 12 && (
 									<span className="font-normal text-white/75">
-										{weather.label}
+										{describeWeather(weather.code).label}
 									</span>
 								)}
 							</span>
@@ -629,8 +642,8 @@ function ClockWidget({ widget, settings, data }) {
 									</span>
 								</span>
 								<span className="truncate text-[0.85em] text-white/80">
-									{weather.label}
-									{room > m * 11 ? ` · ${weather.city}` : ""}
+									{describeWeather(weather.code).label}
+									{room > m * 11 ? ` · ${cityLabel(weather.city)}` : ""}
 								</span>
 							</>
 						))}
@@ -739,11 +752,11 @@ function ClockWidget({ widget, settings, data }) {
 				>
 					<span className="flex flex-wrap items-center justify-center gap-x-[0.8em] gap-y-[0.2em]">
 						<span className="font-semibold text-white">
-							{weather.label}
+							{describeWeather(weather.code).label}
 							{iw >= m * 16 && (
 								<span className="font-normal text-white/65">
 									{" "}
-									· {weather.city}
+									· {cityLabel(weather.city)}
 								</span>
 							)}
 						</span>
@@ -773,11 +786,13 @@ function ClockWidget({ widget, settings, data }) {
 						{num(weather.temperature)}°
 					</span>
 					{iw >= m * 14 && (
-						<span className="text-[0.85em] text-white/85">{weather.label}</span>
+						<span className="text-[0.85em] text-white/85">
+							{describeWeather(weather.code).label}
+						</span>
 					)}
 					{iw >= m * 22 && !oneRow && (
 						<span className="text-[0.85em] text-white/65">
-							· {weather.city}
+							· {cityLabel(weather.city)}
 						</span>
 					)}
 				</span>
@@ -859,7 +874,7 @@ function ClockWidget({ widget, settings, data }) {
    trailing empty week is dropped. Today is filled with the accent colour and
    Fridays are tinted.
 
-   The arrows and «امروز» exist only on the lock screen: in the settings
+   The arrows and the "Today" button exist only on the lock screen: in the settings
    preview the whole widget is the drag handle, and a button may not sit
    inside the button that draws it. */
 function MonthGrid({
@@ -872,6 +887,7 @@ function MonthGrid({
 	width,
 	height,
 }) {
+	const t = useT();
 	const cells = useMemo(() => {
 		const all = jalaliMonthGrid(view.year, view.month);
 		const last = all.findLastIndex((cell) => cell.inMonth);
@@ -910,29 +926,29 @@ function MonthGrid({
 								onClick={() => onStep(0)}
 								className="rounded-full px-[0.5em] py-[0.15em] text-[0.85em] font-semibold text-white/70 transition hover:bg-white/15 hover:text-white"
 							>
-								امروز
+								{t("lock.calendar.today")}
 							</button>
 						)}
-						{/* RTL: the earlier month is to the right. */}
+						{/* The earlier month is at the start edge: left in LTR, right in RTL. */}
 						<button
 							type="button"
 							onClick={() => onStep(-1)}
-							title="ماه قبل"
-							aria-label="ماه قبل"
+							title={t("lock.calendar.prev")}
+							aria-label={t("lock.calendar.prev")}
 							className={arrow}
 							style={{ width: unit * 0.8, height: unit * 0.8 }}
 						>
-							<Icons.chevron className="h-[1em] w-[1em] -rotate-90" />
+							<Icons.chevron className="h-[1em] w-[1em] rotate-90 rtl:-rotate-90" />
 						</button>
 						<button
 							type="button"
 							onClick={() => onStep(1)}
-							title="ماه بعد"
-							aria-label="ماه بعد"
+							title={t("lock.calendar.next")}
+							aria-label={t("lock.calendar.next")}
 							className={arrow}
 							style={{ width: unit * 0.8, height: unit * 0.8 }}
 						>
-							<Icons.chevron className="h-[1em] w-[1em] rotate-90" />
+							<Icons.chevron className="h-[1em] w-[1em] -rotate-90 rtl:rotate-90" />
 						</button>
 					</>
 				)}
@@ -982,7 +998,7 @@ function MonthGrid({
 	);
 }
 
-/* The Jalali calendar. One design that fills whatever box it is given:
+/* The solar (Jalali) calendar. One design that fills whatever box it is given:
 
    - Too small for a month, it is today as a tear-off tile — the month over
      a large day number, and beside it the weekday, month and year, and the
@@ -995,6 +1011,7 @@ function MonthGrid({
    The month shown can be browsed on the lock screen; that view is not stored
    and returns to today the next time the screen is drawn. */
 function CalendarWidget({ widget, settings, data, interactive }) {
+	const t = useT();
 	const [ref, box] = useBox();
 	const { color, showGregorian } = widget.props;
 	const now = asDate(data.now);
@@ -1013,10 +1030,11 @@ function CalendarWidget({ widget, settings, data, interactive }) {
 	const panel = !tile && iw >= ih * 1.45 && iw >= 400;
 
 	const gregorian = showGregorian
-		? now.toLocaleDateString(
-				fa ? "fa-IR-u-ca-gregory" : "fa-IR-u-ca-gregory-nu-latn",
-				{ day: "numeric", month: "long", year: "numeric" },
-			)
+		? now.toLocaleDateString(gregorianLocale(fa), {
+				day: "numeric",
+				month: "long",
+				year: "numeric",
+			})
 		: "";
 
 	let body = null;
@@ -1152,7 +1170,10 @@ function CalendarWidget({ widget, settings, data, interactive }) {
 									/>
 								</span>
 								<span className="block text-[0.7em] text-white/65">
-									روز {num(dayOfYear)} از {num(yearLength)}
+									{t("lock.calendar.dayOfYear", {
+										day: num(dayOfYear),
+										total: num(yearLength),
+									})}
 								</span>
 							</span>
 						)}
@@ -1214,6 +1235,8 @@ function EngineIcon({ engine, size }) {
    `interactive` is false in the settings preview, where the bar is drawn as a
    plain box so a press drags the widget instead of focusing a field. */
 function SearchWidget({ widget, settings, interactive }) {
+	const t = useT();
+	const { dir } = useI18n();
 	const { engines, engine: preferred } = widget.props;
 	const [rootRef, box] = useBox();
 	// Sized from the bar's own height, so a taller box is a larger bar.
@@ -1273,7 +1296,7 @@ function SearchWidget({ widget, settings, interactive }) {
 				<Glass settings={settings} className={barClass} style={barStyle}>
 					<EngineIcon engine={engine} size={iconPx} />
 					<span className="min-w-0 flex-1 truncate text-white/60">
-						جست‌وجو در {label}
+						{t("lock.search.placeholder", { engine: label })}
 					</span>
 					<Icons.search className="h-[1.15em] w-[1.15em] shrink-0 text-white/70" />
 				</Glass>
@@ -1294,7 +1317,7 @@ function SearchWidget({ widget, settings, interactive }) {
 							onClick={() => setMenu((open) => !open)}
 							aria-haspopup="true"
 							aria-expanded={menu}
-							title={`موتور جست‌وجو: ${label}`}
+							title={t("lock.search.engineTitle", { engine: label })}
 							className="flex shrink-0 items-center gap-1 rounded-full p-1 transition hover:bg-white/15"
 						>
 							<EngineIcon engine={engine} size={iconPx} />
@@ -1308,20 +1331,20 @@ function SearchWidget({ widget, settings, interactive }) {
 						type="search"
 						value={query}
 						onChange={(event) => setQuery(event.target.value)}
-						placeholder={`جست‌وجو در ${label}`}
-						aria-label={`جست‌وجو در ${label}`}
-						// An empty `dir="auto"` field resolves to LTR, which reverses the
-						// Persian placeholder; it is RTL until something is typed, and
-						// then follows what was typed.
-						dir={query ? "auto" : "rtl"}
+						placeholder={t("lock.search.placeholder", { engine: label })}
+						aria-label={t("lock.search.placeholder", { engine: label })}
+						// An empty `dir="auto"` field resolves to LTR, which reverses a
+						// Persian placeholder; it takes the page direction until something
+						// is typed, and then follows what was typed.
+						dir={query ? "auto" : dir}
 						autoComplete="off"
 						spellCheck={false}
 						className="min-w-0 flex-1 bg-transparent text-white placeholder:text-white/60 outline-none [&::-webkit-search-cancel-button]:hidden"
 					/>
 					<button
 						type="submit"
-						title="جست‌وجو"
-						aria-label="جست‌وجو"
+						title={t("lock.search.submit")}
+						aria-label={t("lock.search.submit")}
 						className="shrink-0 rounded-full p-1 text-white/75 transition hover:bg-white/15 hover:text-white"
 					>
 						<Icons.search className="h-[1.15em] w-[1.15em]" />
@@ -1331,8 +1354,8 @@ function SearchWidget({ widget, settings, interactive }) {
 
 			{menu && (
 				<ul
-					aria-label="موتور جست‌وجو"
-					className="absolute top-full right-0 z-30 mt-2 min-w-44 overflow-hidden rounded-2xl border border-white/20 bg-slate-900/80 p-1 shadow-2xl backdrop-blur-xl"
+					aria-label={t("lock.search.engine")}
+					className="absolute top-full end-0 z-30 mt-2 min-w-44 overflow-hidden rounded-2xl border border-white/20 bg-slate-900/80 p-1 shadow-2xl backdrop-blur-xl"
 				>
 					{engines.map((key) => (
 						<li key={key}>
@@ -1387,8 +1410,8 @@ export function WidgetBody({
 			settings={settings}
 			interactive={interactive}
 			data={data}
-			// The one way out of a widget that the lock screen allows: «افزودن
-			// لینک» opens the widget settings. Absent in the settings preview,
+			// The one way out of a widget that the lock screen allows: the "add
+			// link" tile opens the widget settings. Absent in the settings preview,
 			// where the tile is not a button.
 			onOpenSettings={onOpenSettings}
 		/>

@@ -1,0 +1,71 @@
+{
+	"screen": "Lock screen",
+	"unlock": "Back to the app",
+	"colors": {
+		"white": "White",
+		"amber": "Amber",
+		"cyan": "Cyan",
+		"emerald": "Green",
+		"rose": "Pink",
+		"violet": "Violet"
+	},
+	"wallpapers": {
+		"midnight": "Midnight",
+		"ember": "Ember",
+		"moss": "Moss",
+		"aurora": "Aurora",
+		"dusk": "Dusk",
+		"lagoon": "Lagoon",
+		"orchid": "Orchid",
+		"sandstone": "Sandstone",
+		"nebula": "Nebula",
+		"slate": "Slate",
+		"ink": "Ink",
+		"pine": "Pine",
+		"ash": "Ash",
+		"clay": "Clay",
+		"plum": "Plum"
+	},
+	"widgets": {
+		"clock": {
+			"label": "Clock",
+			"hint": "Clock, solar date and weather — it can be moved anywhere",
+			"title": "Clock"
+		},
+		"calendar": {
+			"label": "Solar calendar",
+			"hint": "Today and the current month in the solar calendar",
+			"title": "Calendar"
+		},
+		"links": {
+			"label": "Favorite links",
+			"hint": "A row of sites, each opening in this tab with one click",
+			"title": "Favorite links"
+		},
+		"search": {
+			"label": "Search",
+			"hint": "Search Google or the engine of your choice",
+			"title": "Search"
+		}
+	},
+	"links": {
+		"add": "Add link",
+		"manage": "Add or remove links in Settings → Widgets"
+	},
+	"forecast": {
+		"today": "Today",
+		"yesterday": "Yesterday"
+	},
+	"calendar": {
+		"today": "Today",
+		"prev": "Previous month",
+		"next": "Next month",
+		"dayOfYear": "Day {day} of {total}"
+	},
+	"search": {
+		"placeholder": "Search {engine}",
+		"engineTitle": "Search engine: {engine}",
+		"submit": "Search",
+		"engine": "Search engine"
+	}
+}

@@ -1,0 +1,138 @@
+{
+	"cards": {
+		"today": {
+			"label": "Today",
+			"hint": "Focus stats, open tasks and progress"
+		},
+		"due": {
+			"label": "Due dates",
+			"hint": "Overdue, this month and the next three instalments"
+		},
+		"tasks": {
+			"label": "Tasks",
+			"hint": "Open tasks by priority and due date"
+		},
+		"notes": {
+			"label": "Notes",
+			"hint": "Pinned and most recent notes"
+		}
+	},
+	"hero": {
+		"parts": {
+			"date": {
+				"label": "Date",
+				"hint": "Date chip above the clock"
+			},
+			"clock": {
+				"label": "Clock",
+				"hint": "Large clock in the middle of the card"
+			},
+			"greeting": {
+				"label": "Greeting",
+				"hint": "Hello with your display name"
+			},
+			"quote": {
+				"label": "Quote",
+				"hint": "A quote in every new tab"
+			},
+			"weather": {
+				"label": "Weather",
+				"hint": "Current temperature at the bottom of the card"
+			},
+			"forecast": {
+				"label": "Daily forecast",
+				"hint": "Yesterday, today and the next three days under the current temperature"
+			},
+			"animate": {
+				"label": "Background motion",
+				"hint": "When off, the gradients stay still"
+			}
+		},
+		"greeting": "{greeting}, {name}!",
+		"defaultName": "Developer"
+	},
+	"weather": {
+		"today": "Today",
+		"yesterday": "Yesterday"
+	},
+	"today": {
+		"title": "Today",
+		"subtitle": "Focus and tasks",
+		"sessions": "Focus sessions",
+		"noSessions": "No sessions",
+		"minutes": "Focus minutes",
+		"minutesHint": "Total of completed sessions",
+		"openTasks": "Open tasks",
+		"overdueToday": "{overdue} overdue • {today} today",
+		"dueToday_other": "{n} due today",
+		"services": "Local services",
+		"servicesHint": "Registered for monitoring",
+		"progress": "Task progress — {done} of {total}",
+		"percent": "%",
+		"start": "Start a focus session",
+		"dueToday_one": "{n} due today"
+	},
+	"due": {
+		"title": "Due dates",
+		"plans_other": "{n} active plans",
+		"noPlans": "No plans yet",
+		"overdue": "Overdue",
+		"noOverdue": "Nothing overdue",
+		"thisMonth": "This month",
+		"noPayments": "No payments",
+		"empty": "No unpaid instalments.",
+		"manage": "Manage due dates",
+		"plans_one": "{n} active plan"
+	},
+	"tasks": {
+		"title": "Tasks",
+		"open_other": "{n} open tasks",
+		"noneOpen": "No open tasks",
+		"allDone": "All tasks are done.",
+		"manage": "Manage tasks",
+		"open_one": "{n} open task"
+	},
+	"notes": {
+		"title": "Notes",
+		"count_other": "{n} notes",
+		"none": "No notes",
+		"untitled": "Untitled",
+		"empty": "No notes written yet.",
+		"all": "All notes",
+		"count_one": "{n} note"
+	},
+	"ports": {
+		"title": "Active local servers",
+		"subtitle": "Live port monitoring over HTTP",
+		"add": "Add service",
+		"check": "Check health",
+		"enable": "Enable monitoring",
+		"granted": "Access to localhost granted",
+		"denied": "Access was not granted",
+		"required": "Name and URL are required",
+		"saved": "Service saved",
+		"removed": "Service removed",
+		"permissionBefore": "To check port status for real, DevTab needs permission to access",
+		"permissionAfter": "This permission is optional and can be revoked at any time in Settings.",
+		"unchecked": "Not checked",
+		"edit": "Edit",
+		"remove": "Remove",
+		"empty": "No services added yet.",
+		"modalTitle": "Local service",
+		"cancel": "Cancel",
+		"save": "Save",
+		"name": "Service name",
+		"url": "URL",
+		"urlHint": "Must be an HTTP address for health checks.",
+		"color": "Color",
+		"colors": {
+			"emerald": "Green",
+			"cyan": "Cyan",
+			"blue": "Blue",
+			"amber": "Amber",
+			"purple": "Purple",
+			"rose": "Red"
+		}
+	},
+	"layoutButton": "Dashboard layout"
+}

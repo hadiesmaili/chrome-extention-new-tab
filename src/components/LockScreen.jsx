@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useT } from "../i18n/react.jsx";
 import {
 	cacheLockWallpaperPreview,
 	loadLockWallpaper,
@@ -54,6 +55,7 @@ export default function LockScreen({
 	exiting,
 	onExited,
 }) {
+	const t = useT();
 	/* The cached preview is what the first frame shows: the real wallpaper is a
 	   blob in IndexedDB, which cannot be read before this renders, and starting
 	   on the bare ground colour would mean the photo popping in afterwards. The
@@ -139,7 +141,7 @@ export default function LockScreen({
 			className={`fixed inset-0 z-[100] flex min-h-screen items-center justify-center overflow-hidden bg-slate-950 text-white ${
 				exiting ? "lock-exit pointer-events-none" : entering ? "lock-enter" : ""
 			}`}
-			aria-label="صفحهٔ قفل"
+			aria-label={t("lock.screen")}
 			// The exit animation is what unmounts this screen: the parent keeps it
 			// mounted until this fires. Only the section's own animation counts —
 			// the widgets and the aurora layer bubble theirs up here too.
@@ -174,8 +176,8 @@ export default function LockScreen({
 				<button
 					type="button"
 					className="w-9 h-9 rounded-full bg-white/15 border border-white/25 flex items-center justify-center text-white/90 hover:text-white hover:border-white/60 transition backdrop-blur-md"
-					title="بازگشت به برنامه"
-					aria-label="بازگشت به برنامه"
+					title={t("lock.unlock")}
+					aria-label={t("lock.unlock")}
 					onClick={onUnlock}
 					// The lock screen owns the whole viewport, so sending focus to the
 					// one way out is the intended behaviour here.

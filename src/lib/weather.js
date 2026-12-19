@@ -5,75 +5,103 @@
    Results are cached in localStorage for CACHE_MS, because a new tab mounts
    this screen often and the weather does not change by the minute. */
 
+import { getLocale, t } from "../i18n/index.js";
+
 const GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const CACHE_KEY = "devtab.weather.v2";
 const CACHE_MS = 30 * 60 * 1000;
 
-export const DEFAULT_CITY = "تهران";
+/* Cities are stored by their Persian name (that is what the settings hold, so
+   existing installs keep working); `cityLabel` is what to show. */
+export const DEFAULT_CITY = "تهران"; // stored id, not UI text
 
 /* The main Iranian cities, with coordinates baked in so picking one from the
    list skips the geocoding request entirely — only the forecast call goes
    out. Province capitals plus the larger metros, ordered by population. */
+// `name` is the stored id (Persian); show it through `cityLabel`.
 export const CITIES = [
-	{ name: "تهران", lat: 35.6892, lon: 51.389 },
-	{ name: "مشهد", lat: 36.2605, lon: 59.6168 },
-	{ name: "اصفهان", lat: 32.6539, lon: 51.666 },
-	{ name: "کرج", lat: 35.8355, lon: 50.9915 },
-	{ name: "شیراز", lat: 29.5918, lon: 52.5837 },
-	{ name: "تبریز", lat: 38.0962, lon: 46.2738 },
-	{ name: "قم", lat: 34.6416, lon: 50.8746 },
-	{ name: "اهواز", lat: 31.3183, lon: 48.6706 },
-	{ name: "کرمانشاه", lat: 34.3142, lon: 47.065 },
-	{ name: "ارومیه", lat: 37.5527, lon: 45.0761 },
-	{ name: "رشت", lat: 37.2808, lon: 49.5832 },
-	{ name: "زاهدان", lat: 29.4963, lon: 60.8629 },
-	{ name: "همدان", lat: 34.7992, lon: 48.5146 },
-	{ name: "کرمان", lat: 30.2839, lon: 57.0834 },
-	{ name: "یزد", lat: 31.8974, lon: 54.3569 },
-	{ name: "اردبیل", lat: 38.2498, lon: 48.2933 },
-	{ name: "بندرعباس", lat: 27.1865, lon: 56.2808 },
-	{ name: "اراک", lat: 34.0917, lon: 49.6892 },
-	{ name: "زنجان", lat: 36.6736, lon: 48.4787 },
-	{ name: "ساری", lat: 36.5633, lon: 53.0601 },
-	{ name: "قزوین", lat: 36.2688, lon: 50.0041 },
-	{ name: "خرم‌آباد", lat: 33.4878, lon: 48.3558 },
-	{ name: "گرگان", lat: 36.8427, lon: 54.4436 },
-	{ name: "سنندج", lat: 35.3119, lon: 46.9862 },
-	{ name: "بیرجند", lat: 32.8663, lon: 59.2211 },
-	{ name: "بوشهر", lat: 28.9234, lon: 50.8203 },
-	{ name: "بجنورد", lat: 37.4747, lon: 57.329 },
-	{ name: "ایلام", lat: 33.6374, lon: 46.4227 },
-	{ name: "شهرکرد", lat: 32.3256, lon: 50.8644 },
-	{ name: "یاسوج", lat: 30.6682, lon: 51.588 },
-	{ name: "سمنان", lat: 35.5769, lon: 53.3954 },
-	{ name: "کیش", lat: 26.5578, lon: 53.9809 },
+	{ name: "تهران", key: "tehran", lat: 35.6892, lon: 51.389 },
+	{ name: "مشهد", key: "mashhad", lat: 36.2605, lon: 59.6168 },
+	{ name: "اصفهان", key: "isfahan", lat: 32.6539, lon: 51.666 },
+	{ name: "کرج", key: "karaj", lat: 35.8355, lon: 50.9915 },
+	{ name: "شیراز", key: "shiraz", lat: 29.5918, lon: 52.5837 },
+	{ name: "تبریز", key: "tabriz", lat: 38.0962, lon: 46.2738 },
+	{ name: "قم", key: "qom", lat: 34.6416, lon: 50.8746 },
+	{ name: "اهواز", key: "ahvaz", lat: 31.3183, lon: 48.6706 },
+	{ name: "کرمانشاه", key: "kermanshah", lat: 34.3142, lon: 47.065 },
+	{ name: "ارومیه", key: "urmia", lat: 37.5527, lon: 45.0761 },
+	{ name: "رشت", key: "rasht", lat: 37.2808, lon: 49.5832 },
+	{ name: "زاهدان", key: "zahedan", lat: 29.4963, lon: 60.8629 },
+	{ name: "همدان", key: "hamadan", lat: 34.7992, lon: 48.5146 },
+	{ name: "کرمان", key: "kerman", lat: 30.2839, lon: 57.0834 },
+	{ name: "یزد", key: "yazd", lat: 31.8974, lon: 54.3569 },
+	{ name: "اردبیل", key: "ardabil", lat: 38.2498, lon: 48.2933 },
+	{ name: "بندرعباس", key: "bandarAbbas", lat: 27.1865, lon: 56.2808 },
+	{ name: "اراک", key: "arak", lat: 34.0917, lon: 49.6892 },
+	{ name: "زنجان", key: "zanjan", lat: 36.6736, lon: 48.4787 },
+	{ name: "ساری", key: "sari", lat: 36.5633, lon: 53.0601 },
+	{ name: "قزوین", key: "qazvin", lat: 36.2688, lon: 50.0041 },
+	{ name: "خرم‌آباد", key: "khorramabad", lat: 33.4878, lon: 48.3558 },
+	{ name: "گرگان", key: "gorgan", lat: 36.8427, lon: 54.4436 },
+	{ name: "سنندج", key: "sanandaj", lat: 35.3119, lon: 46.9862 },
+	{ name: "بیرجند", key: "birjand", lat: 32.8663, lon: 59.2211 },
+	{ name: "بوشهر", key: "bushehr", lat: 28.9234, lon: 50.8203 },
+	{ name: "بجنورد", key: "bojnord", lat: 37.4747, lon: 57.329 },
+	{ name: "ایلام", key: "ilam", lat: 33.6374, lon: 46.4227 },
+	{ name: "شهرکرد", key: "shahrekord", lat: 32.3256, lon: 50.8644 },
+	{ name: "یاسوج", key: "yasuj", lat: 30.6682, lon: 51.588 },
+	{ name: "سمنان", key: "semnan", lat: 35.5769, lon: 53.3954 },
+	{ name: "کیش", key: "kish", lat: 26.5578, lon: 53.9809 },
 ];
+
+/** The display name of a city given its stored name; a free-typed or
+    geolocated name that is not in CITIES is shown as is. */
+export function cityLabel(name) {
+	const preset = CITIES.find((city) => city.name === name);
+	return preset ? t(`weather.cities.${preset.key}`) : name;
+}
 
 /* WMO weather codes, grouped to the handful of conditions worth naming in a
    one-line chip. `icon` picks the glyph the lock screen draws. */
 const WMO = [
-	{ codes: [0], label: "آفتابی", icon: "sun" },
-	{ codes: [1, 2], label: "کمی ابری", icon: "cloudSun" },
-	{ codes: [3], label: "ابری", icon: "cloud" },
-	{ codes: [45, 48], label: "مه", icon: "fog" },
-	{ codes: [51, 53, 55, 56, 57], label: "نم‌نم باران", icon: "drizzle" },
-	{ codes: [61, 63, 65, 66, 67, 80, 81, 82], label: "بارانی", icon: "rain" },
-	{ codes: [71, 73, 75, 77, 85, 86], label: "برفی", icon: "snow" },
-	{ codes: [95, 96, 99], label: "رعدوبرق", icon: "storm" },
+	{ codes: [0], key: "clear", icon: "sun" },
+	{ codes: [1, 2], key: "partlyCloudy", icon: "cloudSun" },
+	{ codes: [3], key: "cloudy", icon: "cloud" },
+	{ codes: [45, 48], key: "fog", icon: "fog" },
+	{ codes: [51, 53, 55, 56, 57], key: "drizzle", icon: "drizzle" },
+	{ codes: [61, 63, 65, 66, 67, 80, 81, 82], key: "rain", icon: "rain" },
+	{ codes: [71, 73, 75, 77, 85, 86], key: "snow", icon: "snow" },
+	{ codes: [95, 96, 99], key: "storm", icon: "storm" },
 ];
 
 export function describeWeather(code) {
 	const match = WMO.find((entry) => entry.codes.includes(code));
-	return match ?? { label: "نامشخص", icon: "cloud" };
+	return {
+		label: t(`weather.conditions.${match?.key ?? "unknown"}`),
+		icon: match?.icon ?? "cloud",
+	};
 }
+
+/* Labels are words in the language that was active when the forecast was
+   fetched, so the cache keeps codes and they are re-described on the way out. */
+const relabel = (result) => ({
+	...result,
+	label: describeWeather(result.code).label,
+	days: Array.isArray(result.days)
+		? result.days.map((day) => ({
+				...day,
+				label: describeWeather(day.code).label,
+			}))
+		: result.days,
+});
 
 const readCache = (city) => {
 	try {
 		const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
 		if (!cached || cached.city !== city) return null;
 		if (Date.now() - cached.fetchedAt > CACHE_MS) return null;
-		return cached;
+		return relabel(cached);
 	} catch {
 		return null;
 	}
@@ -200,7 +228,7 @@ export async function fetchWeather(place = DEFAULT_CITY, { signal } = {}) {
 			lon = preset.lon;
 		} else {
 			const geo = await getJson(
-				`${GEOCODE_URL}?name=${encodeURIComponent(name)}&count=1&language=fa&format=json`,
+				`${GEOCODE_URL}?name=${encodeURIComponent(name)}&count=1&language=${getLocale()}&format=json`,
 				signal,
 			);
 			const found = geo.results?.[0];

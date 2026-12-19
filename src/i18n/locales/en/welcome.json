@@ -1,0 +1,87 @@
+{
+	"stepOf": "Step {step} of {total}",
+	"close": "Close guide",
+	"back": "Back",
+	"skip": "Skip",
+	"finish": "Let's start",
+	"continueWithoutRestore": "Continue without restoring",
+	"confirm": "Confirm and continue",
+	"steps": {
+		"intro": "Welcome to DevTab",
+		"theme": "App theme",
+		"lock": "Lock screen and weather",
+		"restore": "Have a previous backup?",
+		"name": "What should we call you?"
+	},
+	"theme": {
+		"dark": "Dark",
+		"darkHint": "Good for night and low light",
+		"light": "Light",
+		"lightHint": "Good for daytime and bright rooms",
+		"pick": "Pick one. More themes are in Settings → Theme and appearance."
+	},
+	"intro": {
+		"privateTitle": "No data ever leaves your device",
+		"privateBody": "There is no account and no server. Your tasks, bookmarks and chats are stored only in this browser, and local AI chats are kept encrypted.",
+		"backupTitle": "So backups are up to you",
+		"backupBody": "Since nothing is in the cloud, clearing your Chrome profile also erases your data. Export a file from Settings; it is encrypted with your password and you can restore it there whenever you like.",
+		"stepsTitle": "A few short steps",
+		"stepsBody": "Choose a theme and a lock screen, or restore a previous backup. Every step can be skipped and everything can be changed later in Settings."
+	},
+	"name": {
+		"label": "Display name",
+		"placeholder": "e.g. Alex",
+		"hint": "Only used for the greeting on the home page — you can change it later in Settings."
+	},
+	"lock": {
+		"onOpen": "Open new tabs on the lock screen",
+		"onOpenHint": "When off, a new tab opens as you last left it.",
+		"weather": "Show weather",
+		"weatherHint": "The only part that goes online; when off, no request is sent.",
+		"city": "City",
+		"locating": "Locating…",
+		"myLocation": "My location",
+		"locateFailed": "Could not access your location",
+		"wallpaper": "Lock screen background"
+	},
+	"restore": {
+		"doneWith": "Restore complete — {notes}",
+		"done": "Your data was restored",
+		"separator": ", ",
+		"readFailed": "Could not read the file",
+		"intro": "If you already have a DevTab backup file, restore it here. Your name, theme, lock screen, widgets, dashboard, notes, tasks and due dates come back and replace the choices from the earlier steps.",
+		"file": "File: {name}",
+		"choose": "Choose a backup file",
+		"passwordPrompt": "This backup is encrypted — enter the password",
+		"opening": "Opening…",
+		"restore": "Restore",
+		"noBackup": "No backup? Press \"Continue without restoring\"."
+	},
+	"themeModes": {
+		"dark": "Dark",
+		"darkBorderless": "Dark, borderless",
+		"darkFaintBorder": "Dark, faint border",
+		"light": "Light",
+		"lightWarm": "Light, warm",
+		"lightBrown": "Light, brown",
+		"lightGreen": "Light, green",
+		"lightBlue": "Light, blue",
+		"lightCream": "Light, cream"
+	},
+	"fonts": {
+		"vazirmatn": "Vazirmatn",
+		"iransans": "IRANSans",
+		"iransansX": "IRANSans X",
+		"iranyekan": "IRANYekan",
+		"sahel": "Sahel",
+		"samim": "Samim",
+		"shabnam": "Shabnam",
+		"estedad": "Estedad",
+		"dana": "Dana",
+		"yekanBakh": "Yekan Bakh",
+		"bNazanin": "B Nazanin",
+		"bTitr": "B Titr",
+		"mitra": "Mitra",
+		"nazanin": "Nazanin"
+	}
+}

@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
+import { useT } from "../i18n/react.jsx";
 import { FILE_EXT, isEncryptedBackup } from "../lib/crypto";
+import { toFa } from "../lib/datetime";
 import { isLightSwatch, themeInfo } from "../lib/themes";
 import { WALLPAPER_PRESETS } from "../lib/wallpapers";
-import { CITIES, DEFAULT_CITY, locateCity } from "../lib/weather";
+import { CITIES, cityLabel, DEFAULT_CITY, locateCity } from "../lib/weather";
 import { useStore } from "../store";
 import ThemeThumb from "./ThemeThumb";
 import { Button, Icons, Input, Select, Switch, useToast } from "./ui";
@@ -13,7 +15,7 @@ import { openBackupText, useBackupRestore } from "./useBackupRestore";
  * last step is passed, or when the whole thing is dismissed, and it never
  * renders again.
  *
- * Every step holds a draft and writes it only on «تایید و ادامه». «رد کردن»
+ * Every step holds a draft and writes it only on "Confirm and continue". "Skip"
  * moves on without writing, so a skipped step leaves the default in place —
  * which is exactly what the user had before the wizard existed.
  *
@@ -24,8 +26,16 @@ import { openBackupText, useBackupRestore } from "./useBackupRestore";
 
 /** The two choices the theme step offers; the rest are in settings. */
 const MODES = [
-	{ key: "obsidian", label: "تیره", hint: "مناسب شب و نور کم" },
-	{ key: "obsidian-light", label: "روشن", hint: "مناسب روز و محیط روشن" },
+	{
+		key: "obsidian",
+		labelKey: "welcome.theme.dark",
+		hintKey: "welcome.theme.darkHint",
+	},
+	{
+		key: "obsidian-light",
+		labelKey: "welcome.theme.light",
+		hintKey: "welcome.theme.lightHint",
+	},
 ];
 
 /** Enough presets to choose a mood without turning the step into a gallery. */
@@ -37,14 +47,15 @@ const WIZARD_WALLPAPERS = WALLPAPER_PRESETS.filter(
 // a restored backup carries its own name, theme and lock settings and closes
 // the wizard, so the name is only asked of someone starting fresh.
 const STEPS = [
-	{ key: "intro", title: "به DevTab خوش آمدید" },
-	{ key: "theme", title: "پوستهٔ برنامه" },
-	{ key: "lock", title: "صفحهٔ قفل و آب‌وهوا" },
-	{ key: "restore", title: "پشتیبان قبلی دارید؟" },
-	{ key: "name", title: "شما را چه صدا کنیم؟" },
+	{ key: "intro", titleKey: "welcome.steps.intro" },
+	{ key: "theme", titleKey: "welcome.steps.theme" },
+	{ key: "lock", titleKey: "welcome.steps.lock" },
+	{ key: "restore", titleKey: "welcome.steps.restore" },
+	{ key: "name", titleKey: "welcome.steps.name" },
 ];
 
 export default function Welcome() {
+	const t = useT();
 	const { state, setSettings } = useStore();
 	const toast = useToast();
 	const s = state.settings;
@@ -70,7 +81,8 @@ export default function Welcome() {
 
 	if (s.onboarded) return null;
 
-	const { key, title } = STEPS[step];
+	const { key, titleKey } = STEPS[step];
+	const title = t(titleKey);
 	const last = step === STEPS.length - 1;
 
 	const next = () =>
@@ -100,7 +112,7 @@ export default function Welcome() {
 				weatherCoords: { lat: place.lat, lon: place.lon },
 			}));
 		} catch {
-			toast("دسترسی به موقعیت مکانی ممکن نشد", "error");
+			toast(t("welcome.lock.locateFailed"), "error");
 		} finally {
 			setLocating(false);
 		}
@@ -124,8 +136,10 @@ export default function Welcome() {
 								{title}
 							</h2>
 							<p className="text-xs text-fgMuted">
-								مرحلهٔ {(step + 1).toLocaleString("fa-IR")} از{" "}
-								{STEPS.length.toLocaleString("fa-IR")}
+								{t("welcome.stepOf", {
+									step: toFa(step + 1),
+									total: toFa(STEPS.length),
+								})}
 							</p>
 						</div>
 						{!last && (
@@ -134,7 +148,7 @@ export default function Welcome() {
 								onClick={() => setSettings({ onboarded: true })}
 								className="text-[11px] text-fgSubtle hover:text-fgBody"
 							>
-								بستن راهنما
+								{t("welcome.close")}
 							</button>
 						)}
 					</div>
@@ -167,18 +181,22 @@ export default function Welcome() {
 				</div>
 
 				<div className="px-6 py-4 border-t border-borderDark/60 flex items-center gap-3">
-					{step > 0 && <Button onClick={() => setStep(step - 1)}>قبلی</Button>}
+					{step > 0 && (
+						<Button onClick={() => setStep(step - 1)}>
+							{t("welcome.back")}
+						</Button>
+					)}
 					<span className="flex-1" />
 					{!last && key !== "restore" && (
-						<Button onClick={next}>رد کردن</Button>
+						<Button onClick={next}>{t("welcome.skip")}</Button>
 					)}
 					<Button variant="primary" className="px-6 py-2.5" onClick={confirm}>
 						{last
-							? "شروع کنیم"
+							? t("welcome.finish")
 							: key === "restore"
-								? "ادامه بدون بازیابی"
-								: "تایید و ادامه"}
-						<Icons.arrow className="w-4 h-4" />
+								? t("welcome.continueWithoutRestore")
+								: t("welcome.confirm")}
+						<Icons.arrow className="w-4 h-4 -scale-x-100 rtl:scale-x-100" />
 					</Button>
 				</div>
 			</div>
@@ -189,36 +207,33 @@ export default function Welcome() {
 /* ---------------------------------------------------------------- steps -- */
 
 function IntroStep() {
+	const t = useT();
 	return (
 		<>
 			<div className="space-y-2.5">
-				<Row icon="🔒" title="هیچ داده‌ای از دستگاه شما خارج نمی‌شود">
-					نه حسابی در کار است، نه سروری. تسک‌ها، نشانک‌ها و گفت‌وگوهایتان فقط در
-					حافظهٔ همین مرورگر ذخیره می‌شوند و گفت‌وگوهای هوش لوکال رمزنگاری‌شده
-					نگهداری می‌شوند.
+				<Row icon="🔒" title={t("welcome.intro.privateTitle")}>
+					{t("welcome.intro.privateBody")}
 				</Row>
-				<Row icon="💾" title="پس پشتیبان گرفتن با خودتان است">
-					چون چیزی روی ابر نیست، اگر پروفایل کروم را پاک کنید داده‌ها هم می‌روند.
-					از بخش تنظیمات یک فایل خروجی بگیرید؛ با رمز عبور شما رمزنگاری می‌شود و
-					هر وقت خواستید همان‌جا بازیابی‌اش کنید.
+				<Row icon="💾" title={t("welcome.intro.backupTitle")}>
+					{t("welcome.intro.backupBody")}
 				</Row>
 			</div>
-			<Row icon="🧭" title="چند قدم کوتاه">
-				پوسته و صفحهٔ قفل را انتخاب کنید یا پشتیبان قبلی‌تان را بازیابی کنید. هر
-				مرحله را می‌شود رد کرد و همه چیز بعداً از تنظیمات قابل تغییر است.
+			<Row icon="🧭" title={t("welcome.intro.stepsTitle")}>
+				{t("welcome.intro.stepsBody")}
 			</Row>
 		</>
 	);
 }
 
 function NameStep({ name, setName, onEnter }) {
+	const t = useT();
 	return (
 		<div className="pt-1">
 			<label
 				htmlFor="welcome-name"
 				className="block text-xs text-fgMuted mb-1.5"
 			>
-				نام نمایشی
+				{t("welcome.name.label")}
 			</label>
 			<Input
 				id="welcome-name"
@@ -227,20 +242,21 @@ function NameStep({ name, setName, onEnter }) {
 				maxLength={24}
 				onChange={(e) => setName(e.target.value)}
 				onKeyDown={(e) => e.key === "Enter" && onEnter()}
-				placeholder="مثلاً: هادی"
+				placeholder={t("welcome.name.placeholder")}
 			/>
 			<p className="text-[11px] text-fgSubtle mt-1.5">
-				فقط برای سلام صفحهٔ اصلی — بعداً از تنظیمات قابل تغییر است.
+				{t("welcome.name.hint")}
 			</p>
 		</div>
 	);
 }
 
 function ThemeStep({ mode, setMode }) {
+	const t = useT();
 	return (
 		<fieldset className="space-y-3">
 			<legend className="text-xs text-fgMuted mb-3">
-				یکی را انتخاب کنید. تم‌های بیشتر در تنظیمات ← پوسته و ظاهر هست.
+				{t("welcome.theme.pick")}
 			</legend>
 			<div className="grid grid-cols-2 gap-3">
 				{MODES.map((m) => {
@@ -251,7 +267,7 @@ function ThemeStep({ mode, setMode }) {
 							type="button"
 							aria-pressed={on}
 							onClick={() => setMode(m.key)}
-							className={`rounded-2xl overflow-hidden text-right transition ${
+							className={`rounded-2xl overflow-hidden text-start transition ${
 								on
 									? "ring-2 ring-primary border border-primary"
 									: "border border-borderDark hover:border-fgSubtle"
@@ -262,9 +278,11 @@ function ThemeStep({ mode, setMode }) {
 								<span
 									className={`text-xs ${on ? "text-fg font-bold" : "text-fgBody"}`}
 								>
-									{m.label}
+									{t(m.labelKey)}
 								</span>
-								<span className="text-[10px] text-fgSubtle">{m.hint}</span>
+								<span className="text-[10px] text-fgSubtle">
+									{t(m.hintKey)}
+								</span>
 							</span>
 						</button>
 					);
@@ -275,50 +293,59 @@ function ThemeStep({ mode, setMode }) {
 }
 
 function LockStep({ lock, setLock, locating, onLocate }) {
+	const t = useT();
 	const patch = (p) => setLock((l) => ({ ...l, ...p }));
 	return (
 		<div className="space-y-4">
 			<Switch
-				label="باز شدن تب جدید روی صفحهٔ قفل"
-				hint="خاموش باشد، تب جدید همان‌طور باز می‌شود که آخرین بار رها شده بود."
+				label={t("welcome.lock.onOpen")}
+				hint={t("welcome.lock.onOpenHint")}
 				checked={lock.lockOnOpen}
 				onChange={(v) => patch({ lockOnOpen: v })}
 			/>
 			<Switch
-				label="نمایش آب‌وهوا"
-				hint="تنها بخشی که به اینترنت وصل می‌شود؛ خاموش باشد هیچ درخواستی ارسال نمی‌شود."
+				label={t("welcome.lock.weather")}
+				hint={t("welcome.lock.weatherHint")}
 				checked={lock.showWeather}
 				onChange={(v) => patch({ showWeather: v })}
 			/>
 			{lock.showWeather && (
 				<div>
-					<p className="text-xs text-fgMuted mb-1.5">شهر</p>
+					<p className="text-xs text-fgMuted mb-1.5">
+						{t("welcome.lock.city")}
+					</p>
 					<div className="flex items-center gap-2">
 						<Select
 							className="flex-1"
-							aria-label="شهر"
+							aria-label={t("welcome.lock.city")}
 							value={lock.weatherCity}
 							onChange={(e) =>
 								patch({ weatherCity: e.target.value, weatherCoords: null })
 							}
 						>
 							{!CITIES.some((c) => c.name === lock.weatherCity) && (
-								<option value={lock.weatherCity}>{lock.weatherCity}</option>
+								<option value={lock.weatherCity}>
+									{cityLabel(lock.weatherCity)}
+								</option>
 							)}
 							{CITIES.map((city) => (
 								<option key={city.name} value={city.name}>
-									{city.name}
+									{cityLabel(city.name)}
 								</option>
 							))}
 						</Select>
 						<Button onClick={onLocate} disabled={locating}>
-							{locating ? "در حال یافتن…" : "موقعیت من"}
+							{locating
+								? t("welcome.lock.locating")
+								: t("welcome.lock.myLocation")}
 						</Button>
 					</div>
 				</div>
 			)}
 			<fieldset>
-				<legend className="text-xs text-fgMuted mb-1.5">پس‌زمینهٔ قفل</legend>
+				<legend className="text-xs text-fgMuted mb-1.5">
+					{t("welcome.lock.wallpaper")}
+				</legend>
 				<div className="grid grid-cols-3 gap-2">
 					{WIZARD_WALLPAPERS.map((w) => {
 						const on = lock.wallpaper === w.id;
@@ -335,7 +362,7 @@ function LockStep({ lock, setLock, locating, onLocate }) {
 								}`}
 								style={{ background: w.css }}
 							>
-								<span className="absolute bottom-1 right-1.5 text-[10px] text-white/90 drop-shadow">
+								<span className="absolute bottom-1 end-1.5 text-[10px] text-white/90 drop-shadow">
 									{w.label}
 								</span>
 							</button>
@@ -354,6 +381,7 @@ function LockStep({ lock, setLock, locating, onLocate }) {
  * backup brings its own name, theme and lock settings.
  */
 function RestoreStep() {
+	const t = useT();
 	const restore = useBackupRestore();
 	const toast = useToast();
 	const fileRef = useRef(null);
@@ -368,8 +396,10 @@ function RestoreStep() {
 			const notes = await restore(opened, { onboarded: true });
 			toast(
 				notes.length
-					? `بازیابی انجام شد — ${notes.join("، ")}`
-					: "اطلاعات با موفقیت بازیابی شد",
+					? t("welcome.restore.doneWith", {
+							notes: notes.join(t("welcome.restore.separator")),
+						})
+					: t("welcome.restore.done"),
 				notes.length ? "info" : "ok",
 			);
 		} catch (err) {
@@ -389,7 +419,7 @@ function RestoreStep() {
 				setPassword("");
 				run(text, "");
 			},
-			() => toast("خواندن فایل ناموفق بود", "error"),
+			() => toast(t("welcome.restore.readFailed"), "error"),
 		);
 	};
 
@@ -398,9 +428,7 @@ function RestoreStep() {
 	return (
 		<div className="space-y-3">
 			<p className="text-xs text-fgMuted leading-relaxed">
-				اگر از قبل فایل پشتیبان DevTab دارید، همین‌جا بازیابی‌اش کنید. نام، پوسته،
-				صفحهٔ قفل، ویجت‌ها، داشبورد، یادداشت‌ها، تسک‌ها و سررسیدها برمی‌گردند و جای
-				انتخاب‌های مراحل قبل را می‌گیرند.
+				{t("welcome.restore.intro")}
 			</p>
 			<input
 				ref={fileRef}
@@ -415,12 +443,14 @@ function RestoreStep() {
 				onClick={() => fileRef.current?.click()}
 			>
 				<Icons.upload className="w-4 h-4" />
-				{file ? `فایل: ${file.name}` : "انتخاب فایل پشتیبان"}
+				{file
+					? t("welcome.restore.file", { name: file.name })
+					: t("welcome.restore.choose")}
 			</Button>
 			{sealed && (
 				<div className="space-y-2">
 					<label htmlFor="welcome-pw" className="block text-xs text-fgMuted">
-						این پشتیبان رمزنگاری شده است — رمز عبور را وارد کنید
+						{t("welcome.restore.passwordPrompt")}
 					</label>
 					<div className="flex gap-2">
 						<Input
@@ -440,13 +470,15 @@ function RestoreStep() {
 							disabled={!password || busy}
 							onClick={() => run(file.text, password)}
 						>
-							{busy ? "در حال بازگشایی…" : "بازیابی"}
+							{busy
+								? t("welcome.restore.opening")
+								: t("welcome.restore.restore")}
 						</Button>
 					</div>
 				</div>
 			)}
 			<p className="text-[11px] text-fgSubtle">
-				پشتیبان ندارید؟ «ادامه بدون بازیابی» را بزنید.
+				{t("welcome.restore.noBackup")}
 			</p>
 		</div>
 	);

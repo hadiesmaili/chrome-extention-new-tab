@@ -15,6 +15,8 @@
  * resize.
  */
 
+import { getLocale, t } from "../i18n/index.js";
+
 import { nanoId } from "./tools";
 
 /* 32 × 24: fine enough that a widget can be sized in small steps, and that a
@@ -39,19 +41,49 @@ export const LOCK_GRID_PAD = { top: 72, bottom: 32, inline: 32 };
    where the clock card used to be painted. */
 const CLOCK_BOX = { x: 10, y: 7, w: 12, h: 8 };
 
-/** How many link tiles the strip shows. The tenth slot is the «افزودن لینک»
+/** How many link tiles the strip shows. The tenth slot is the "add link"
     tile, which is why this is nine rather than ten: the widget is a shortcut
     strip, and past ten tiles it stops being readable at a glance. */
 export const MAX_LINKS = 9;
 
 /** The colours the clock's digits may take, keyed by what settings calls them. */
 export const CLOCK_COLORS = {
-	white: { label: "سفید", css: "#ffffff" },
-	amber: { label: "کهربایی", css: "#fcd34d" },
-	cyan: { label: "فیروزه‌ای", css: "#67e8f9" },
-	emerald: { label: "سبز", css: "#6ee7b7" },
-	rose: { label: "صورتی", css: "#fda4af" },
-	violet: { label: "بنفش", css: "#c4b5fd" },
+	white: {
+		get label() {
+			return t("lock.colors.white");
+		},
+		css: "#ffffff",
+	},
+	amber: {
+		get label() {
+			return t("lock.colors.amber");
+		},
+		css: "#fcd34d",
+	},
+	cyan: {
+		get label() {
+			return t("lock.colors.cyan");
+		},
+		css: "#67e8f9",
+	},
+	emerald: {
+		get label() {
+			return t("lock.colors.emerald");
+		},
+		css: "#6ee7b7",
+	},
+	rose: {
+		get label() {
+			return t("lock.colors.rose");
+		},
+		css: "#fda4af",
+	},
+	violet: {
+		get label() {
+			return t("lock.colors.violet");
+		},
+		css: "#c4b5fd",
+	},
 };
 
 export const isClockColor = (key) =>
@@ -59,6 +91,9 @@ export const isClockColor = (key) =>
 
 /* The engines the search widget can send a query to. `url` takes the query
    appended, already encoded; `home` is only used for the engine's favicon. */
+/* Wikipedia in the interface language. */
+const wikiHost = () => `${getLocale() === "fa" ? "fa" : "en"}.wikipedia.org`;
+
 export const SEARCH_ENGINES = {
 	google: {
 		label: "Google",
@@ -96,9 +131,13 @@ export const SEARCH_ENGINES = {
 		home: "https://github.com",
 	},
 	wikipedia: {
-		label: "ویکی‌پدیا",
-		url: "https://fa.wikipedia.org/w/index.php?search=",
-		home: "https://fa.wikipedia.org",
+		label: "Wikipedia",
+		get url() {
+			return `https://${wikiHost()}/w/index.php?search=`;
+		},
+		get home() {
+			return `https://${wikiHost()}`;
+		},
 	},
 	perplexity: {
 		label: "Perplexity",
@@ -142,8 +181,12 @@ export const WIDGET_TYPES = {
 	   and removed. `migrateClockWidget` is what gives it to an install that
 	   predates the change. */
 	clock: {
-		label: "ساعت",
-		hint: "ساعت، تاریخ خورشیدی و آب‌وهوا — جای آن قابل جابه‌جایی است",
+		get label() {
+			return t("lock.widgets.clock.label");
+		},
+		get hint() {
+			return t("lock.widgets.clock.hint");
+		},
 		/* Any box from 2×2 up: the widget measures the box it is given and
 		   lays its content out to fill it. */
 		min: [4, 4],
@@ -151,7 +194,7 @@ export const WIDGET_TYPES = {
 		create: () => ({
 			...CLOCK_BOX,
 			props: {
-				title: "ساعت",
+				title: t("lock.widgets.clock.title"),
 				color: "white",
 				showTime: true,
 				showSeconds: false,
@@ -184,8 +227,12 @@ export const WIDGET_TYPES = {
 	   grid beside a panel for today. Browsing to another month is the only
 	   control it has, and it changes nothing stored. */
 	calendar: {
-		label: "تقویم خورشیدی",
-		hint: "امروز و ماه جاری به تقویم خورشیدی",
+		get label() {
+			return t("lock.widgets.calendar.label");
+		},
+		get hint() {
+			return t("lock.widgets.calendar.hint");
+		},
 		// Down to a narrow column: below about 180px the calendar stacks today's
 		// date — month, day, weekday — instead of laying it out side by side.
 		min: [3, 3],
@@ -196,7 +243,7 @@ export const WIDGET_TYPES = {
 			x: 0,
 			y: 6,
 			props: {
-				title: "تقویم",
+				title: t("lock.widgets.calendar.title"),
 				color: "amber",
 				showGregorian: true,
 			},
@@ -209,8 +256,12 @@ export const WIDGET_TYPES = {
 	},
 
 	links: {
-		label: "لینک‌های مورد علاقه",
-		hint: "چند سایت کنار هم، با یک کلیک در همین تب باز می‌شوند",
+		get label() {
+			return t("lock.widgets.links.label");
+		},
+		get hint() {
+			return t("lock.widgets.links.hint");
+		},
 		/* Up to three rows deep: the strip reflows to whatever box it is given,
 		   and past three rows it stops being a strip. */
 		min: [2, 2],
@@ -221,7 +272,7 @@ export const WIDGET_TYPES = {
 			h: 2,
 			x: 0,
 			y: GRID_ROWS - 2,
-			props: { title: "لینک‌های مورد علاقه", links: [] },
+			props: { title: t("lock.widgets.links.title"), links: [] },
 		}),
 		normalizeProps: (props, defaults) => ({
 			title: normalizeTitle(props, defaults.title),
@@ -241,8 +292,12 @@ export const WIDGET_TYPES = {
 	   stays a lock. `engines` is the set the bar can switch between and
 	   `engine` is the one it starts on. */
 	search: {
-		label: "جست‌وجو",
-		hint: "جست‌وجو در گوگل یا موتور دلخواه",
+		get label() {
+			return t("lock.widgets.search.label");
+		},
+		get hint() {
+			return t("lock.widgets.search.hint");
+		},
 		// A bar: one or two rows deep, and wide enough to type into.
 		min: [6, 2],
 		max: [GRID_COLS, 4],
@@ -253,7 +308,7 @@ export const WIDGET_TYPES = {
 			x: 10,
 			y: 3,
 			props: {
-				title: "جست‌وجو",
+				title: t("lock.widgets.search.title"),
 				engines: ["google"],
 				engine: "google",
 			},

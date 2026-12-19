@@ -5,6 +5,8 @@
  * data so the settings panel, the dashboard and the tests share one model.
  */
 
+import { t } from "../i18n/index.js";
+
 export const HERO_SPEED = { min: 4, max: 60 }; // seconds per drift loop
 export const HERO_BLUR = { min: 0, max: 60 }; // px
 export const HERO_INTENSITY = { min: 5, max: 60 }; // blob opacity, percent
@@ -21,22 +23,24 @@ export const HERO_PALETTE = [
 ];
 
 /** Which parts of the hero are shown; every switch defaults to on. */
+const heroPart = (key, id) => ({
+	key,
+	get label() {
+		return t(`dashboard.hero.parts.${id}.label`);
+	},
+	get hint() {
+		return t(`dashboard.hero.parts.${id}.hint`);
+	},
+});
+
 export const HERO_PARTS = [
-	{ key: "showDate", label: "تاریخ", hint: "نشان تاریخ شمسی بالای ساعت" },
-	{ key: "showClock", label: "ساعت", hint: "ساعت بزرگ وسط کارت" },
-	{ key: "showGreeting", label: "خوش‌آمد", hint: "سلام با نام نمایشی" },
-	{ key: "showQuote", label: "سخن بزرگان", hint: "یک جمله یا بیت در هر تب" },
-	{ key: "showWeather", label: "آب‌وهوا", hint: "دمای فعلی پایین کارت" },
-	{
-		key: "showForecast",
-		label: "پیش‌بینی روزها",
-		hint: "دیروز، امروز و سه روز بعد زیر دمای فعلی",
-	},
-	{
-		key: "animate",
-		label: "حرکت پس‌زمینه",
-		hint: "خاموش، گرادیانت‌ها ثابت می‌مانند",
-	},
+	heroPart("showDate", "date"),
+	heroPart("showClock", "clock"),
+	heroPart("showGreeting", "greeting"),
+	heroPart("showQuote", "quote"),
+	heroPart("showWeather", "weather"),
+	heroPart("showForecast", "forecast"),
+	heroPart("animate", "animate"),
 ];
 
 /** What every install looked like before the hero became configurable. */

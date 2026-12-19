@@ -11,6 +11,8 @@
  * `detectFonts()` is the fallback: it measures a fixed candidate list, needs
  * no permission, and finds only the names it already knows to ask about. */
 
+import { getIntlLocale, t } from "../i18n/index.js";
+
 /** The bundled variable font; always available, so always the fallback. */
 export const DEFAULT_APP_FONT = "Vazirmatn";
 
@@ -20,26 +22,26 @@ export const DEFAULT_APP_FONT = "Vazirmatn";
    which are present by definition. */
 const CANDIDATES = [
 	// Bundled with the app.
-	{ family: "Vazirmatn", label: "وزیرمتن", always: true },
+	{ family: "Vazirmatn", labelKey: "welcome.fonts.vazirmatn", always: true },
 	{
 		family: "JetBrains Mono",
 		label: "JetBrains Mono",
 		always: true,
 	},
 	// Persian faces people commonly have installed.
-	{ family: "IRANSans", label: "ایران‌سنس" },
-	{ family: "IRANSansX", label: "ایران‌سنس X" },
-	{ family: "IRANYekan", label: "ایران‌یکان" },
-	{ family: "Sahel", label: "ساحل" },
-	{ family: "Samim", label: "صمیم" },
-	{ family: "Shabnam", label: "شبنم" },
-	{ family: "Estedad", label: "استعداد" },
-	{ family: "Dana", label: "دانا" },
-	{ family: "Yekan Bakh", label: "یکان بخ" },
-	{ family: "B Nazanin", label: "بی نازنین" },
-	{ family: "B Titr", label: "بی تیتر" },
-	{ family: "Mitra", label: "میترا" },
-	{ family: "Nazanin", label: "نازنین" },
+	{ family: "IRANSans", labelKey: "welcome.fonts.iransans" },
+	{ family: "IRANSansX", labelKey: "welcome.fonts.iransansX" },
+	{ family: "IRANYekan", labelKey: "welcome.fonts.iranyekan" },
+	{ family: "Sahel", labelKey: "welcome.fonts.sahel" },
+	{ family: "Samim", labelKey: "welcome.fonts.samim" },
+	{ family: "Shabnam", labelKey: "welcome.fonts.shabnam" },
+	{ family: "Estedad", labelKey: "welcome.fonts.estedad" },
+	{ family: "Dana", labelKey: "welcome.fonts.dana" },
+	{ family: "Yekan Bakh", labelKey: "welcome.fonts.yekanBakh" },
+	{ family: "B Nazanin", labelKey: "welcome.fonts.bNazanin" },
+	{ family: "B Titr", labelKey: "welcome.fonts.bTitr" },
+	{ family: "Mitra", labelKey: "welcome.fonts.mitra" },
+	{ family: "Nazanin", labelKey: "welcome.fonts.nazanin" },
 	// Shipped with the OS and Arabic-script capable.
 	{ family: "Tahoma", label: "Tahoma" },
 	{ family: "Segoe UI", label: "Segoe UI" },
@@ -64,6 +66,12 @@ const CANDIDATES = [
 	{ family: "Fira Code", label: "Fira Code" },
 	{ family: "Cascadia Code", label: "Cascadia Code" },
 ];
+
+/* A candidate's display name: translated when it has a `labelKey` (Persian
+   faces have a native-script name), otherwise the family itself. Read lazily
+   so the label follows the active language. */
+const candidateLabel = (font) =>
+	font.labelKey ? t(font.labelKey) : (font.label ?? font.family);
 
 /** The generic tail every stack ends with, so an uninstalled family still
     resolves to something readable rather than to the browser default. */
@@ -103,7 +111,7 @@ export function applyAppFont(family) {
    (B Nazanin, Mitra, Noto Naskh Arabic …) measure the same as monospace for
    Latin, so a Latin gate rejects them before the Persian test is ever
    reached — which hid every installed Persian font. */
-const PERSIAN_SAMPLE = "آزمایشطرحپچژگ";
+const PERSIAN_SAMPLE = "آزمایشطرحپچژگ"; // Persian glyph probe, not UI text
 const GENERICS = ["monospace", "sans-serif", "serif"];
 
 function buildPersianTest() {
@@ -151,7 +159,7 @@ export async function queryInstalledFonts() {
 		}))
 		.sort((a, b) =>
 			a.persian === b.persian
-				? a.label.localeCompare(b.label, "fa")
+				? a.label.localeCompare(b.label, getIntlLocale())
 				: a.persian
 					? -1
 					: 1,
@@ -164,7 +172,7 @@ export async function queryInstalledFonts() {
 
    The sample mixes Latin and Persian so a font present for only one script
    still registers. */
-const PROBE_TEXT = "mmmwwwiiilll۱۲۳آزمایشطرح";
+const PROBE_TEXT = "mmmwwwiiilll۱۲۳آزمایشطرح"; // mixed-script probe, not UI text
 const PROBE_SIZE = "72px";
 
 const measure = (context, family, generic) => {
@@ -202,14 +210,16 @@ export function detectFonts() {
 
 	// Persian first, then by label, so the common case is at the top of the grid.
 	return found
-		.map(({ family, label }) => ({
-			family,
-			label,
-			persian: isPersian(family),
+		.map((font) => ({
+			family: font.family,
+			get label() {
+				return candidateLabel(font);
+			},
+			persian: isPersian(font.family),
 		}))
 		.sort((a, b) =>
 			a.persian === b.persian
-				? a.label.localeCompare(b.label, "fa")
+				? a.label.localeCompare(b.label, getIntlLocale())
 				: a.persian
 					? -1
 					: 1,

@@ -5,35 +5,28 @@
  *
  * The layout is stored as one ordered list of `{ id, side }`. A card that is
  * in the list is shown; a card that is not is hidden. `side` is logical —
- * `start` is the right edge in this RTL layout and `end` the left — and the
+ * `start` is the leading edge of the reading direction and `end` the trailing one — and the
  * order of the list is the top-to-bottom order inside each column.
  */
+
+import { t } from "../i18n/index.js";
 
 export const DASHBOARD_SIDES = ["start", "end"];
 
 /** Every card the dashboard can show, in the order the settings list them. */
-export const DASHBOARD_CARDS = [
-	{
-		id: "today",
-		label: "نمای امروز",
-		hint: "آمار تمرکز، تسک‌های باز و پیشرفت",
+const dashboardCard = (id) => ({
+	id,
+	get label() {
+		return t(`dashboard.cards.${id}.label`);
 	},
-	{
-		id: "due",
-		label: "سررسیدها",
-		hint: "عقب‌افتاده‌ها، این ماه و سه قسط بعدی",
+	get hint() {
+		return t(`dashboard.cards.${id}.hint`);
 	},
-	{
-		id: "tasks",
-		label: "تسک‌ها",
-		hint: "کارهای باز به ترتیب اولویت و سررسید",
-	},
-	{
-		id: "notes",
-		label: "یادداشت‌ها",
-		hint: "یادداشت‌های سنجاق‌شده و تازه‌ترین‌ها",
-	},
-];
+});
+
+export const DASHBOARD_CARDS = ["today", "due", "tasks", "notes"].map(
+	dashboardCard,
+);
 
 const CARD_IDS = new Set(DASHBOARD_CARDS.map((card) => card.id));
 
