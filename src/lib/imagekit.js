@@ -1,9 +1,11 @@
-// Offline image utilities for the «ویرایش تصویر» tool.
+// Offline image utilities for the Image Editor tool.
 //
 // Everything here runs in the page: no network, no worker, no WASM. The pure
 // parts (validation, sniffing, geometry, filenames, alpha bounding box) are
 // plain functions so they can be unit tested under node; the parts that need a
 // canvas are kept at the bottom and take their inputs explicitly.
+
+import { t } from "../i18n/index.js";
 
 /* ------------------------------------------------------------- formats -- */
 
@@ -80,21 +82,26 @@ export function validateImage({ name = "", size = 0, bytes, declared = "" }) {
 	if (size > MAX_FILE_BYTES)
 		return {
 			ok: false,
-			reason: `حجم فایل بیش از ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} مگابایت است.`,
+			reason: t("imaging.errors.tooLarge", {
+				mb: Math.round(MAX_FILE_BYTES / 1024 / 1024),
+			}),
 		};
-	if (size === 0) return { ok: false, reason: "فایل خالی است." };
+	if (size === 0) return { ok: false, reason: t("imaging.errors.empty") };
 
 	const sniffed = sniffImageMime(bytes);
 	if (!sniffed) {
 		if (declared === "image/svg+xml" || /\.svg$/i.test(name))
 			return {
 				ok: false,
-				reason: "SVG پشتیبانی نمی‌شود — فقط تصاویر رستری.",
+				reason: t("imaging.errors.svg"),
 			};
-		return { ok: false, reason: "قالب تصویر شناسایی نشد یا فایل آسیب دیده." };
+		return { ok: false, reason: t("imaging.errors.unrecognized") };
 	}
 	if (!INPUT_MIMES.includes(sniffed))
-		return { ok: false, reason: `قالب ${sniffed} پشتیبانی نمی‌شود.` };
+		return {
+			ok: false,
+			reason: t("imaging.errors.unsupportedFormat", { format: sniffed }),
+		};
 	return { ok: true, mime: sniffed };
 }
 
@@ -103,11 +110,11 @@ export function validateImage({ name = "", size = 0, bytes, declared = "" }) {
 /** Aspect presets, shared by the resizer and the cropper. `ratio` is w / h;
     `null` means the user is free. */
 export const ASPECT_PRESETS = [
-	{ key: "free", label: "آزاد", ratio: null },
-	{ key: "1:1", label: "۱:۱ مربع", ratio: 1 },
-	{ key: "4:5", label: "۴:۵ پرتره", ratio: 4 / 5 },
-	{ key: "16:9", label: "۱۶:۹ منظره", ratio: 16 / 9 },
-	{ key: "9:16", label: "۹:۱۶ عمودی", ratio: 9 / 16 },
+	{ key: "free", labelKey: "imaging.aspect.free", ratio: null },
+	{ key: "1:1", labelKey: "imaging.aspect.square", ratio: 1 },
+	{ key: "4:5", labelKey: "imaging.aspect.portrait", ratio: 4 / 5 },
+	{ key: "16:9", labelKey: "imaging.aspect.landscape", ratio: 16 / 9 },
+	{ key: "9:16", labelKey: "imaging.aspect.vertical", ratio: 9 / 16 },
 ];
 
 export const aspectRatio = (key) =>
@@ -358,7 +365,7 @@ export async function decodeImage(blob) {
 		img.decoding = "sync";
 		await new Promise((resolve, reject) => {
 			img.onload = resolve;
-			img.onerror = () => reject(new Error("تصویر قابل رمزگشایی نیست."));
+			img.onerror = () => reject(new Error(t("imaging.errors.decode")));
 			img.src = url;
 		});
 		return img;
@@ -395,7 +402,7 @@ export function drawToCanvas({
 	canvas.width = Math.max(1, Math.round(width));
 	canvas.height = Math.max(1, Math.round(height));
 	const ctx = canvas.getContext("2d", { alpha: !background });
-	if (!ctx) throw new Error("ساخت canvas ممکن نشد.");
+	if (!ctx) throw new Error(t("imaging.errors.canvas"));
 	if (background) {
 		ctx.fillStyle = background;
 		ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -442,7 +449,7 @@ export async function encodeCanvas(canvas, mime, quality = 0.9) {
 			lossy ? Math.min(1, Math.max(0.01, quality)) : undefined,
 		);
 	});
-	if (!blob) throw new Error("رمزگذاری تصویر شکست خورد.");
+	if (!blob) throw new Error(t("imaging.errors.encode"));
 	const actual = INPUT_MIMES.includes(blob.type) ? blob.type : "image/png";
 	return { blob, mime: actual, fellBack: actual !== mime };
 }

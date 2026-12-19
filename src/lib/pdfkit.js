@@ -1,4 +1,4 @@
-// Offline PDF writer for the «تصویر به PDF» tool.
+// Offline PDF writer for the Image to PDF tool.
 //
 // Same rules as the rest of the toolkit: no network, no worker, no WASM, no
 // dependency. Everything here is pure — it takes already-encoded JPEG bytes
@@ -11,6 +11,8 @@
 // magnitude more code) or unpacking its predictors by hand, and the page is
 // going to be viewed, not re-edited. Anything that is not already a usable
 // baseline JPEG is re-encoded to one by the caller.
+
+import { t } from "../i18n/index.js";
 
 /* --------------------------------------------------------------- units -- */
 
@@ -30,16 +32,22 @@ export const PAGE_PRESETS = [
 	{ key: "letter", label: "Letter", width: 612, height: 792 },
 	{ key: "a5", label: "A5", width: 419.53, height: 595.28 },
 	{ key: "a3", label: "A3", width: 841.89, height: 1190.55 },
-	{ key: "fit", label: "مطابق تصویر", width: 0, height: 0, fit: true },
+	{
+		key: "fit",
+		labelKey: "imaging.pdf.pageFit",
+		width: 0,
+		height: 0,
+		fit: true,
+	},
 ];
 
 export const pagePreset = (key) =>
 	PAGE_PRESETS.find((p) => p.key === key) ?? PAGE_PRESETS[0];
 
 export const ORIENTATIONS = [
-	{ key: "auto", label: "خودکار" },
-	{ key: "portrait", label: "عمودی" },
-	{ key: "landscape", label: "افقی" },
+	{ key: "auto", labelKey: "imaging.pdf.orientAuto" },
+	{ key: "portrait", labelKey: "imaging.pdf.orientPortrait" },
+	{ key: "landscape", labelKey: "imaging.pdf.orientLandscape" },
 ];
 
 /* --------------------------------------------------------------- layout -- */
@@ -240,7 +248,7 @@ function pdfDate(date) {
  */
 export function buildPdf(pages, { title = "", producer = "devTab" } = {}) {
 	if (!Array.isArray(pages) || pages.length === 0)
-		throw new Error("هیچ صفحه‌ای برای ساخت PDF وجود ندارد.");
+		throw new Error(t("imaging.pdf.noPages"));
 
 	const parts = [];
 	let length = 0;

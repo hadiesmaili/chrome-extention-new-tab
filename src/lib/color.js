@@ -1,4 +1,4 @@
-// Colour conversion and parsing for the «استودیوی رنگ» tool.
+// Colour conversion and parsing for the Colour Studio tool.
 //
 // Everything is a pure function over plain numbers, so the whole module is
 // testable under node with no DOM. The canonical form throughout is
@@ -556,11 +556,23 @@ export const rotateHue = (color, degrees) => {
 /* The classic colour-wheel relationships. Each returns a list of colours
    including the input, so a strip can be rendered straight from it. */
 export const HARMONIES = [
-	{ key: "complementary", label: "مکمل", offsets: [0, 180] },
-	{ key: "analogous", label: "مشابه", offsets: [-30, 0, 30] },
-	{ key: "triadic", label: "سه‌گانه", offsets: [0, 120, 240] },
-	{ key: "tetradic", label: "چهارگانه", offsets: [0, 90, 180, 270] },
-	{ key: "split", label: "مکمل split", offsets: [0, 150, 210] },
+	{
+		key: "complementary",
+		labelKey: "color.harmony.complementary",
+		offsets: [0, 180],
+	},
+	{
+		key: "analogous",
+		labelKey: "color.harmony.analogous",
+		offsets: [-30, 0, 30],
+	},
+	{ key: "triadic", labelKey: "color.harmony.triadic", offsets: [0, 120, 240] },
+	{
+		key: "tetradic",
+		labelKey: "color.harmony.tetradic",
+		offsets: [0, 90, 180, 270],
+	},
+	{ key: "split", labelKey: "color.harmony.split", offsets: [0, 150, 210] },
 ];
 
 export const harmony = (color, key) => {
@@ -603,9 +615,9 @@ const CVD_MATRICES = {
 };
 
 export const CVD_TYPES = [
-	{ key: "protanopia", label: "پروتانوپیا (قرمز)" },
-	{ key: "deuteranopia", label: "دوتِرانوپیا (سبز)" },
-	{ key: "tritanopia", label: "تریتانوپیا (آبی)" },
+	{ key: "protanopia", labelKey: "color.cvd.protanopia" },
+	{ key: "deuteranopia", labelKey: "color.cvd.deuteranopia" },
+	{ key: "tritanopia", labelKey: "color.cvd.tritanopia" },
 ];
 
 /** Simulates how a colour appears with the given dichromacy. */

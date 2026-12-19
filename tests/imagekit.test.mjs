@@ -100,7 +100,7 @@ test("rejects corrupt, empty, oversized and non-raster inputs", () => {
 	const html = new TextEncoder().encode("<!doctype html><script>x</script>");
 	const bad = validateImage({ name: "x.png", size: html.length, bytes: html });
 	assert.equal(bad.ok, false);
-	assert.match(bad.reason, /شناسایی نشد/);
+	assert.match(bad.reason, /not recognised/);
 
 	// SVG is refused by name as well as by signature: it is markup, not raster.
 	const svg = new TextEncoder().encode('<svg onload="alert(1)"></svg>');

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useT } from "../i18n/react";
 import { toFa } from "../lib/datetime";
 import {
 	ASPECT_PRESETS,
@@ -47,42 +48,42 @@ import {
 const TOOLS = [
 	{
 		key: "convert",
-		label: "تغییر قالب",
-		hint: "تبدیل بین PNG، JPEG و WebP",
+		labelKey: "imaging.kit.tools.convert",
+		hintKey: "imaging.kit.tools.convertHint",
 		icon: Icons.swap,
 		suffix: "-converted",
 	},
 	{
 		key: "compress",
-		label: "فشرده‌سازی",
-		hint: "کاهش حجم با کنترل کیفیت",
+		labelKey: "imaging.kit.tools.compress",
+		hintKey: "imaging.kit.tools.compressHint",
 		icon: Icons.zip,
 		suffix: "-compressed",
 	},
 	{
 		key: "resize",
-		label: "تغییر اندازه",
-		hint: "ابعاد پیکسلی، درصدی و نسبت‌های آماده",
+		labelKey: "imaging.kit.tools.resize",
+		hintKey: "imaging.kit.tools.resizeHint",
 		icon: Icons.resize,
 		suffix: "-resized",
 	},
 	{
 		key: "crop",
-		label: "برش",
-		hint: "انتخاب ناحیه با نسبت‌های ثابت",
+		labelKey: "imaging.kit.tools.crop",
+		hintKey: "imaging.kit.tools.cropHint",
 		icon: Icons.crop,
 		suffix: "-cropped",
 	},
 	{
 		key: "trim",
-		label: "حذف حاشیه شفاف",
-		hint: "بُرش خودکار حاشیه‌های ترنسپرنت",
+		labelKey: "imaging.kit.tools.trim",
+		hintKey: "imaging.kit.tools.trimHint",
 		icon: Icons.trim,
 		suffix: "-trimmed",
 	},
 ];
 
-const TOOL_KEYS = TOOLS.map((t) => t.key);
+const TOOL_KEYS = TOOLS.map((tool) => tool.key);
 
 /** How many bytes of a file are enough to read its format signature. */
 const SNIFF_BYTES = 16;
@@ -97,7 +98,7 @@ const PREVIEW_SIDE = 900;
 
 const num = (v, fa) => (fa ? toFa(String(v)) : String(v));
 
-/* The same spring «تنظیمات» and the modals use, so the dropzone handing half
+/* The same spring the Settings page and the modals use, so the dropzone handing half
    its width to the file list settles with the weight the rest of the app has. */
 const PANEL_SPRING = { type: "spring", visualDuration: 0.3, bounce: 0.15 };
 
@@ -116,45 +117,51 @@ const StatusDot = ({ status }) => {
 };
 
 /** A labelled range with its value echoed — used by every quality slider. */
-const Slider = ({ label, value, onChange, min = 1, max = 100, fa, hint }) => (
-	<Field label={label} hint={hint}>
-		<div className="flex items-center gap-3">
-			<input
-				type="range"
-				min={min}
-				max={max}
-				value={value}
-				onChange={(e) => onChange(Number(e.target.value))}
-				className="flex-1 accent-emerald-500 h-1.5 cursor-pointer"
-				aria-label={label}
-			/>
-			<span className="text-xs font-bold text-brand w-12 text-center shrink-0">
-				{num(value, fa)}٪
-			</span>
-		</div>
-	</Field>
-);
+const Slider = ({ label, value, onChange, min = 1, max = 100, fa, hint }) => {
+	const t = useT();
+	return (
+		<Field label={label} hint={hint}>
+			<div className="flex items-center gap-3">
+				<input
+					type="range"
+					min={min}
+					max={max}
+					value={value}
+					onChange={(e) => onChange(Number(e.target.value))}
+					className="flex-1 accent-emerald-500 h-1.5 cursor-pointer"
+					aria-label={label}
+				/>
+				<span className="text-xs font-bold text-brand w-12 text-center shrink-0">
+					{t("imaging.kit.percent", { n: num(value, fa) })}
+				</span>
+			</div>
+		</Field>
+	);
+};
 
 /** Aspect-ratio chips, shared by the resizer and the cropper. */
-const AspectChips = ({ value, onChange, exclude = [] }) => (
-	<div className="flex flex-wrap gap-1.5">
-		{ASPECT_PRESETS.filter((p) => !exclude.includes(p.key)).map((preset) => (
-			<button
-				key={preset.key}
-				type="button"
-				onClick={() => onChange(preset.key)}
-				aria-pressed={value === preset.key}
-				className={`px-3 py-1.5 rounded-xl text-xs transition border ${
-					value === preset.key
-						? "bg-primary text-onPrimary font-bold border-primary"
-						: "bg-canvas text-fgBody border-borderDark hover:bg-elevated"
-				}`}
-			>
-				{preset.label}
-			</button>
-		))}
-	</div>
-);
+const AspectChips = ({ value, onChange, exclude = [] }) => {
+	const t = useT();
+	return (
+		<div className="flex flex-wrap gap-1.5">
+			{ASPECT_PRESETS.filter((p) => !exclude.includes(p.key)).map((preset) => (
+				<button
+					key={preset.key}
+					type="button"
+					onClick={() => onChange(preset.key)}
+					aria-pressed={value === preset.key}
+					className={`px-3 py-1.5 rounded-xl text-xs transition border ${
+						value === preset.key
+							? "bg-primary text-onPrimary font-bold border-primary"
+							: "bg-canvas text-fgBody border-borderDark hover:bg-elevated"
+					}`}
+				>
+					{t(preset.labelKey)}
+				</button>
+			))}
+		</div>
+	);
+};
 
 const Note = ({ tone = "info", children }) => (
 	<p
@@ -173,6 +180,7 @@ const Note = ({ tone = "info", children }) => (
 /* ------------------------------------------------------------- dropzone -- */
 
 function Dropzone({ onFiles, disabled }) {
+	const t = useT();
 	const inputRef = useRef(null);
 	const [over, setOver] = useState(false);
 
@@ -212,10 +220,10 @@ function Dropzone({ onFiles, disabled }) {
 			>
 				<Icons.upload className="w-6 h-6 text-brand" />
 				<span className="text-xs font-semibold text-fgBody">
-					تصاویر را اینجا رها کنید یا کلیک کنید
+					{t("imaging.kit.dropTitle")}
 				</span>
 				<span className="text-[11px] text-fgMuted">
-					PNG، JPEG، WebP، GIF، BMP و AVIF — حداکثر ۴۰ مگابایت برای هر فایل
+					{t("imaging.kit.dropHint")}
 				</span>
 			</button>
 			<input
@@ -237,6 +245,7 @@ function Dropzone({ onFiles, disabled }) {
 /* ------------------------------------------------------------ file list -- */
 
 function FileRow({ item, selected, onSelect, onRemove, fa, busy }) {
+	const t = useT();
 	const result = item.result;
 	const delta = result ? sizeDelta(item.size, result.size) : null;
 
@@ -305,8 +314,8 @@ function FileRow({ item, selected, onSelect, onRemove, fa, busy }) {
 					{result?.untrimmed && (
 						<span className="block text-[10px] text-fgMuted mt-0.5">
 							{result.untrimmed === "opaque"
-								? "بدون کانال شفافیت — حاشیه‌ای برای حذف نبود"
-								: "تصویر کاملاً شفاف — ابعاد اصلی حفظ شد"}
+								? t("imaging.kit.untrimmedOpaque")
+								: t("imaging.kit.untrimmedEmpty")}
 						</span>
 					)}
 				</span>
@@ -315,8 +324,8 @@ function FileRow({ item, selected, onSelect, onRemove, fa, busy }) {
 				{result && (
 					<button
 						type="button"
-						title="دانلود این فایل"
-						aria-label={`دانلود ${item.name}`}
+						title={t("imaging.kit.downloadFile")}
+						aria-label={t("imaging.kit.downloadNamed", { name: item.name })}
 						onClick={() => downloadBlob(result.blob, result.filename)}
 						className="p-1.5 rounded-lg bg-emerald-500/10 text-brand hover:bg-emerald-500/20 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
 					>
@@ -325,8 +334,8 @@ function FileRow({ item, selected, onSelect, onRemove, fa, busy }) {
 				)}
 				<button
 					type="button"
-					title="حذف از لیست"
-					aria-label={`حذف ${item.name}`}
+					title={t("imaging.kit.removeFromList")}
+					aria-label={t("imaging.kit.removeNamed", { name: item.name })}
 					disabled={busy}
 					onClick={() => onRemove(item.id)}
 					className="p-1.5 rounded-lg bg-elevated text-fgMuted hover:text-danger transition disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -468,6 +477,7 @@ function CropOverlay({ src, imgW, imgH, crop, onCrop, ratio }) {
 }
 
 export default function ImageToolkit() {
+	const t = useT();
 	const { state } = useStore();
 	const toast = useToast();
 	const fa = state.settings.faDigits;
@@ -537,7 +547,7 @@ export default function ImageToolkit() {
 	);
 
 	const quality01 = Math.min(100, Math.max(1, Number(quality) || 85)) / 100;
-	const activeTool = TOOLS.find((t) => t.key === tool) ?? TOOLS[0];
+	const activeTool = TOOLS.find((x) => x.key === tool) ?? TOOLS[0];
 	const lossy = formatOf(format).lossy;
 	const selected = items.find((item) => item.id === selectedId) ?? null;
 	const ratio = aspectRatio(cropAspect);
@@ -554,7 +564,7 @@ export default function ImageToolkit() {
 			try {
 				bytes = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer());
 			} catch {
-				rejected.push(`${file.name}: فایل خوانده نشد.`);
+				rejected.push(t("imaging.kit.readFailed", { name: file.name }));
 				continue;
 			}
 			const verdict = validateImage({
@@ -615,7 +625,11 @@ export default function ImageToolkit() {
 				setItems((prev) =>
 					prev.map((row) =>
 						row.id === item.id
-							? { ...row, status: "error", error: "رمزگشایی تصویر ممکن نشد." }
+							? {
+									...row,
+									status: "error",
+									error: t("imaging.kit.decodeFailed"),
+								}
 							: row,
 					),
 				);
@@ -781,7 +795,8 @@ export default function ImageToolkit() {
 		let canvas = null;
 		try {
 			const { width: srcW, height: srcH } = imageSize(source);
-			if (!(srcW > 0 && srcH > 0)) throw new Error("ابعاد تصویر خوانده نشد.");
+			if (!(srcW > 0 && srcH > 0))
+				throw new Error(t("imaging.kit.sizeUnreadable"));
 
 			let box = null;
 			let outW = srcW;
@@ -851,7 +866,7 @@ export default function ImageToolkit() {
 			}
 
 			if (outW * outH > MAX_PIXELS)
-				throw new Error("ابعاد خروجی از سقف مجاز بیشتر است.");
+				throw new Error(t("imaging.kit.outputTooBig"));
 
 			// JPEG has no alpha: a transparent source must be flattened onto
 			// something, or the clear areas come out black.
@@ -891,7 +906,7 @@ export default function ImageToolkit() {
 		// that never decoded at all is skipped, and it keeps its own error text.
 		const queue = items.filter((item) => item.width > 0);
 		if (!queue.length) {
-			setWarning("هیچ تصویر قابل پردازشی در لیست نیست.");
+			setWarning(t("imaging.kit.nothingToProcess"));
 			return;
 		}
 
@@ -940,18 +955,18 @@ export default function ImageToolkit() {
 
 		setBusy(false);
 		if (cancelRef.current) {
-			toast("پردازش لغو شد");
+			toast(t("imaging.kit.cancelled"));
 		} else if (failures) {
 			toast(
-				`${num(queue.length - failures, fa)} فایل آماده شد، ${num(failures, fa)} خطا`,
+				t("imaging.kit.partialDone", {
+					ok: num(queue.length - failures, fa),
+					failed: num(failures, fa),
+				}),
 			);
 		} else {
-			toast(`${num(queue.length, fa)} فایل پردازش شد`);
+			toast(t("imaging.kit.allDone", { n: num(queue.length, fa) }));
 		}
-		if (fallbacks)
-			setWarning(
-				"مرورگر قالب درخواستی را رمزگذاری نکرد و خروجی PNG ذخیره شد — پسوند فایل‌ها بر همین اساس تنظیم شده است.",
-			);
+		if (fallbacks) setWarning(t("imaging.kit.pngFallback"));
 	};
 
 	const downloadAll = () => {
@@ -966,7 +981,7 @@ export default function ImageToolkit() {
 				})),
 			);
 			downloadBlob(createZip(entries), `devtab-images${activeTool.suffix}.zip`);
-			toast(`${num(entries.length, fa)} فایل در یک ZIP دانلود شد`);
+			toast(t("imaging.kit.zipDone", { n: num(entries.length, fa) }));
 		})();
 	};
 
@@ -976,7 +991,7 @@ export default function ImageToolkit() {
 	/* -------------------------------------------------------- tool panes -- */
 
 	const formatPicker = (
-		<Field label="قالب خروجی">
+		<Field label={t("imaging.kit.outputFormat")}>
 			<Select value={format} onChange={(e) => setFormat(e.target.value)}>
 				{OUTPUT_FORMATS.map((f) => (
 					<option key={f.mime} value={f.mime}>
@@ -989,29 +1004,25 @@ export default function ImageToolkit() {
 
 	const qualityControl = lossy ? (
 		<Slider
-			label="کیفیت خروجی"
+			label={t("imaging.kit.quality")}
 			value={Number(quality) || 85}
 			onChange={(v) => setQuality(String(v))}
 			fa={fa}
-			hint="کیفیت پایین‌تر، حجم کمتر و افت جزئیات بیشتر."
+			hint={t("imaging.kit.qualityHint")}
 		/>
 	) : (
-		<Note>
-			PNG بدون اتلاف رمزگذاری می‌شود و تنظیم کیفیت ندارد. رمزگذار داخلی مرورگر
-			معمولاً کمتر از ابزارهای تخصصی PNG را فشرده می‌کند؛ برای حجم کمتر WebP را
-			انتخاب کنید.
-		</Note>
+		<Note>{t("imaging.kit.pngNote")}</Note>
 	);
 
 	const jpegNote = !formatOf(format).alpha && (
 		<>
-			<Field label="رنگ پس‌زمینه (جایگزین شفافیت)">
+			<Field label={t("imaging.kit.backgroundLabel")}>
 				<div className="flex items-center gap-2">
 					<input
 						type="color"
 						value={background}
 						onChange={(e) => setBackground(e.target.value)}
-						aria-label="رنگ پس‌زمینه برای نواحی شفاف"
+						aria-label={t("imaging.kit.backgroundAria")}
 						className="w-10 h-9 rounded-xl bg-canvas border border-borderDark cursor-pointer"
 					/>
 					<Input
@@ -1022,9 +1033,7 @@ export default function ImageToolkit() {
 					/>
 				</div>
 			</Field>
-			<Note tone="warn">
-				JPEG شفافیت را پشتیبانی نمی‌کند؛ نواحی ترنسپرنت با رنگ بالا پر می‌شوند.
-			</Note>
+			<Note tone="warn">{t("imaging.kit.jpegAlphaNote")}</Note>
 		</>
 	);
 
@@ -1092,8 +1101,8 @@ export default function ImageToolkit() {
 		<Card className="p-5 space-y-4">
 			<CardHead
 				icon={<activeTool.icon className="w-4 h-4" />}
-				title={activeTool.label}
-				subtitle={activeTool.hint}
+				title={t(activeTool.labelKey)}
+				subtitle={t(activeTool.hintKey)}
 			/>
 
 			{tool === "convert" && (
@@ -1101,9 +1110,7 @@ export default function ImageToolkit() {
 					{formatPicker}
 					{qualityControl}
 					{jpegNote}
-					<Note>
-						ابعاد و نسبت تصویر دست‌نخورده می‌ماند؛ فقط قالب فایل عوض می‌شود.
-					</Note>
+					<Note>{t("imaging.kit.convertNote")}</Note>
 				</div>
 			)}
 
@@ -1112,10 +1119,7 @@ export default function ImageToolkit() {
 					{formatPicker}
 					{qualityControl}
 					{jpegNote}
-					<Note tone="warn">
-						فشرده‌سازی تضمین کاهش حجم نیست؛ اگر خروجی بزرگ‌تر شد، در لیست فایل‌ها
-						با علامت + نمایش داده می‌شود.
-					</Note>
+					<Note tone="warn">{t("imaging.kit.compressNote")}</Note>
 				</div>
 			)}
 
@@ -1123,8 +1127,8 @@ export default function ImageToolkit() {
 				<div className="space-y-3">
 					<div className="flex items-center bg-canvas p-1 rounded-xl border border-borderDark text-xs">
 						{[
-							["pixels", "پیکسل"],
-							["percent", "درصد"],
+							["pixels", t("imaging.kit.modePixels")],
+							["percent", t("imaging.kit.modePercent")],
 						].map(([key, label]) => (
 							<button
 								key={key}
@@ -1145,7 +1149,7 @@ export default function ImageToolkit() {
 					{resizeMode === "pixels" ? (
 						<>
 							<div className="grid grid-cols-2 gap-3">
-								<Field label="عرض (px)">
+								<Field label={t("imaging.kit.width")}>
 									<Input
 										dir="ltr"
 										type="number"
@@ -1155,7 +1159,7 @@ export default function ImageToolkit() {
 										onChange={(e) => editWidth(e.target.value)}
 									/>
 								</Field>
-								<Field label="ارتفاع (px)">
+								<Field label={t("imaging.kit.height")}>
 									<Input
 										dir="ltr"
 										type="number"
@@ -1169,10 +1173,10 @@ export default function ImageToolkit() {
 							<Switch
 								checked={lockRatio}
 								onChange={setLockRatio}
-								label="حفظ نسبت تصویر"
-								hint="هر تصویر نسبت خودش را نگه می‌دارد؛ خاموش کنید تا ابعاد دقیقاً اعمال شود."
+								label={t("imaging.kit.keepRatio")}
+								hint={t("imaging.kit.keepRatioHint")}
 							/>
-							<Field label="نسبت‌های آماده">
+							<Field label={t("imaging.kit.presetRatios")}>
 								<AspectChips
 									value="free"
 									onChange={applyAspectToResize}
@@ -1182,13 +1186,13 @@ export default function ImageToolkit() {
 						</>
 					) : (
 						<Slider
-							label="مقیاس"
+							label={t("imaging.kit.scale")}
 							value={resizePercent}
 							onChange={setResizePercent}
 							min={1}
 							max={400}
 							fa={fa}
-							hint="بیش از ۱۰۰٪ تصویر را بزرگ‌نمایی می‌کند و جزئیات جدیدی اضافه نمی‌شود."
+							hint={t("imaging.kit.scaleHint")}
 						/>
 					)}
 
@@ -1202,8 +1206,8 @@ export default function ImageToolkit() {
 								{num(selected.width, fa)}×{num(selected.height, fa)} →{" "}
 								{num(resizePreview.width, fa)}×{num(resizePreview.height, fa)}
 							</span>
-							{resizePreview.upscaled && " — بزرگ‌نمایی: کیفیت افزایش نمی‌یابد."}
-							{resizePreview.capped && " — به سقف ابعاد مجاز محدود شد."}
+							{resizePreview.upscaled && t("imaging.kit.upscaledNote")}
+							{resizePreview.capped && t("imaging.kit.cappedNote")}
 						</Note>
 					)}
 				</div>
@@ -1211,7 +1215,7 @@ export default function ImageToolkit() {
 
 			{tool === "crop" && (
 				<div className="space-y-3">
-					<Field label="نسبت برش">
+					<Field label={t("imaging.kit.cropRatio")}>
 						<AspectChips value={cropAspect} onChange={setCropAspect} />
 					</Field>
 
@@ -1221,8 +1225,8 @@ export default function ImageToolkit() {
 								{[
 									["x", "X", selected.width],
 									["y", "Y", selected.height],
-									["w", "عرض", selected.width],
-									["h", "ارتفاع", selected.height],
+									["w", t("imaging.kit.fieldWidth"), selected.width],
+									["h", t("imaging.kit.fieldHeight"), selected.height],
 								].map(([key, label, max]) => (
 									<Field key={key} label={label}>
 										<Input
@@ -1247,7 +1251,10 @@ export default function ImageToolkit() {
 							</div>
 							<Note>
 								<span dir="ltr">
-									خروجی: {num(crop.w, fa)}×{num(crop.h, fa)} px
+									{t("imaging.kit.outputSize", {
+										w: num(crop.w, fa),
+										h: num(crop.h, fa),
+									})}
 								</span>
 							</Note>
 							<Button
@@ -1258,11 +1265,11 @@ export default function ImageToolkit() {
 								}
 							>
 								<Icons.refresh className="w-3.5 h-3.5" />
-								بازنشانی ناحیه برش
+								{t("imaging.kit.resetCrop")}
 							</Button>
 						</>
 					) : (
-						<Note>برای تنظیم ناحیه برش یک تصویر را از لیست انتخاب کنید.</Note>
+						<Note>{t("imaging.kit.pickToCrop")}</Note>
 					)}
 
 					{formatPicker}
@@ -1270,10 +1277,7 @@ export default function ImageToolkit() {
 					{jpegNote}
 
 					{items.length > 1 && (
-						<Note tone="warn">
-							ناحیه برش روی تصویر انتخاب‌شده تنظیم می‌شود؛ برای بقیه فایل‌ها همان
-							ناحیه به‌صورت نسبی (درصدی از ابعاد هر تصویر) اعمال می‌شود.
-						</Note>
+						<Note tone="warn">{t("imaging.kit.cropMultiNote")}</Note>
 					)}
 				</div>
 			)}
@@ -1281,17 +1285,17 @@ export default function ImageToolkit() {
 			{tool === "trim" && (
 				<div className="space-y-3">
 					<Slider
-						label="آستانه شفافیت"
+						label={t("imaging.kit.alphaThreshold")}
 						value={alphaThreshold}
 						onChange={setAlphaThreshold}
 						min={0}
 						max={254}
 						fa={fa}
-						hint="پیکسل‌هایی با آلفای کمتر یا مساوی این مقدار نامرئی حساب می‌شوند."
+						hint={t("imaging.kit.alphaThresholdHint")}
 					/>
 					<Field
-						label="حاشیه اضافه (px)"
-						hint="فضای خالی که بعد از برش دور محتوا باقی می‌ماند."
+						label={t("imaging.kit.trimPadding")}
+						hint={t("imaging.kit.trimPaddingHint")}
 					>
 						<Input
 							dir="ltr"
@@ -1308,17 +1312,10 @@ export default function ImageToolkit() {
 					</Field>
 
 					{trimInfo?.kind === "opaque" && (
-						<Note>
-							این تصویر کانال شفافیت ندارد، پس حاشیه‌ای برای حذف نیست؛ با ابعاد
-							اصلی و در قالب انتخاب‌شده خروجی گرفته می‌شود. (این ابزار پس‌زمینه
-							سفید را حذف نمی‌کند.)
-						</Note>
+						<Note>{t("imaging.kit.trimOpaque")}</Note>
 					)}
 					{trimInfo?.kind === "empty" && (
-						<Note tone="warn">
-							تصویر کاملاً شفاف است؛ برشی انجام نمی‌شود و خروجی با ابعاد اصلی
-							ساخته می‌شود.
-						</Note>
+						<Note tone="warn">{t("imaging.kit.trimEmpty")}</Note>
 					)}
 					{trimInfo?.kind === "ok" && (
 						<Note tone={trimInfo.trimmed ? "info" : "warn"}>
@@ -1326,7 +1323,7 @@ export default function ImageToolkit() {
 								{num(trimInfo.width, fa)}×{num(trimInfo.height, fa)} →{" "}
 								{num(trimInfo.box.w, fa)}×{num(trimInfo.box.h, fa)}
 							</span>
-							{!trimInfo.trimmed && " — حاشیه شفافی پیدا نشد."}
+							{!trimInfo.trimmed && t("imaging.kit.trimNone")}
 						</Note>
 					)}
 
@@ -1339,16 +1336,14 @@ export default function ImageToolkit() {
 						}}
 					>
 						<Icons.refresh className="w-3.5 h-3.5" />
-						بازنشانی تنظیمات
+						{t("imaging.kit.resetSettings")}
 					</Button>
 
 					{formatPicker}
 					{lossy && qualityControl}
 					{jpegNote}
 					{!formatOf(format).alpha && (
-						<Note tone="warn">
-							برای نگه‌داشتن شفافیت بعد از برش، PNG یا WebP را انتخاب کنید.
-						</Note>
+						<Note tone="warn">{t("imaging.kit.trimKeepAlpha")}</Note>
 					)}
 				</div>
 			)}
@@ -1360,8 +1355,8 @@ export default function ImageToolkit() {
 			<Card className="p-5 space-y-3">
 				<CardHead
 					icon={<Icons.crop className="w-4 h-4" />}
-					title="ناحیه برش"
-					subtitle="کادر را بکشید یا از دستگیره‌ها اندازه‌اش را تغییر دهید"
+					title={t("imaging.kit.cropAreaTitle")}
+					subtitle={t("imaging.kit.cropAreaSubtitle")}
 				/>
 				{previewUrl ? (
 					<CropOverlay
@@ -1374,7 +1369,7 @@ export default function ImageToolkit() {
 					/>
 				) : (
 					<div className="h-40 grid place-items-center text-xs text-fgMuted">
-						در حال آماده‌سازی پیش‌نمایش…
+						{t("imaging.kit.preparingPreview")}
 					</div>
 				)}
 			</Card>
@@ -1383,12 +1378,14 @@ export default function ImageToolkit() {
 			<Card className="p-5 space-y-3">
 				<CardHead
 					icon={<Icons.image className="w-4 h-4" />}
-					title="پیش‌نمایش"
+					title={t("imaging.kit.previewTitle")}
 					subtitle={selected.name}
 				/>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 					<figure className="space-y-1.5">
-						<figcaption className="text-[11px] text-fgMuted">اصلی</figcaption>
+						<figcaption className="text-[11px] text-fgMuted">
+							{t("imaging.kit.original")}
+						</figcaption>
 						<div className="rounded-xl bg-elevated overflow-hidden grid place-items-center min-h-24 checker">
 							{selected.thumbUrl && (
 								<img
@@ -1404,7 +1401,9 @@ export default function ImageToolkit() {
 						</p>
 					</figure>
 					<figure className="space-y-1.5">
-						<figcaption className="text-[11px] text-fgMuted">خروجی</figcaption>
+						<figcaption className="text-[11px] text-fgMuted">
+							{t("imaging.kit.output")}
+						</figcaption>
 						<div className="rounded-xl bg-elevated overflow-hidden grid place-items-center min-h-24 checker">
 							{selected.result ? (
 								<img
@@ -1414,7 +1413,7 @@ export default function ImageToolkit() {
 								/>
 							) : (
 								<span className="text-[11px] text-fgSubtle p-6">
-									هنوز پردازش نشده
+									{t("imaging.kit.notProcessed")}
 								</span>
 							)}
 						</div>
@@ -1435,12 +1434,12 @@ export default function ImageToolkit() {
 
 	return (
 		<div className="space-y-6">
-			{/* The five tools are this page's own sub-navigation; the «ابزارها» rail
+			{/* The five tools are this page's own sub-navigation; the Tools rail
 			    outside only picks which toolbox is open. */}
 			<Card className="p-2">
 				<div
 					role="tablist"
-					aria-label="ابزارهای تصویر"
+					aria-label={t("imaging.kit.toolsAria")}
 					className="flex gap-1 overflow-x-auto"
 				>
 					{TOOLS.map((item) => {
@@ -1454,7 +1453,7 @@ export default function ImageToolkit() {
 								aria-selected={on}
 								disabled={busy}
 								onClick={() => setTool(item.key)}
-								title={item.hint}
+								title={t(item.hintKey)}
 								className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs whitespace-nowrap transition disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
 									on
 										? "bg-primary text-onPrimary font-bold"
@@ -1462,7 +1461,7 @@ export default function ImageToolkit() {
 								}`}
 							>
 								<Icon className="w-3.5 h-3.5 shrink-0" />
-								{item.label}
+								{t(item.labelKey)}
 							</button>
 						);
 					})}
@@ -1472,17 +1471,20 @@ export default function ImageToolkit() {
 			<Card className="p-5 space-y-4">
 				<CardHead
 					icon={<Icons.image className="w-4 h-4" />}
-					title="تصاویر"
+					title={t("imaging.kit.imagesTitle")}
 					subtitle={
 						hasFiles
-							? `${num(items.length, fa)} فایل • ${num(doneCount, fa)} آماده`
-							: "هنوز تصویری اضافه نشده"
+							? t("imaging.kit.counts", {
+									total: num(items.length, fa),
+									done: num(doneCount, fa),
+								})
+							: t("imaging.kit.noneYet")
 					}
 					aside={
 						hasFiles && (
 							<Button variant="danger" disabled={busy} onClick={clearAll}>
 								<Icons.eraser className="w-3.5 h-3.5" />
-								پاک کردن همه
+								{t("imaging.kit.clearAll")}
 							</Button>
 						)
 					}
@@ -1534,7 +1536,7 @@ export default function ImageToolkit() {
 						<button
 							type="button"
 							onClick={() => setWarning(null)}
-							aria-label="بستن هشدار"
+							aria-label={t("imaging.kit.dismissWarning")}
 							className="p-1.5 rounded-lg bg-elevated text-fgMuted hover:text-fgBody shrink-0"
 						>
 							<Icons.close className="w-3.5 h-3.5" />
@@ -1544,7 +1546,7 @@ export default function ImageToolkit() {
 
 				{/* {!hasFiles && (
 					<p className="text-xs text-fgMuted text-center py-2">
-						تصاویر را اضافه کنید تا ابزارها فعال شوند.
+						Add images to enable the tools.
 					</p>
 				)} */}
 			</Card>
@@ -1558,7 +1560,7 @@ export default function ImageToolkit() {
 				{busy && (
 					<div className="space-y-1.5">
 						<div className="flex items-center justify-between text-[11px] text-fgMuted">
-							<span>در حال پردازش…</span>
+							<span>{t("imaging.kit.processing")}</span>
 							<span dir="ltr">
 								{num(progress.done, fa)}/{num(progress.total, fa)}
 							</span>
@@ -1588,7 +1590,9 @@ export default function ImageToolkit() {
 						onClick={runBatch}
 					>
 						<activeTool.icon className="w-4 h-4" />
-						{busy ? "در حال پردازش…" : `اجرای ${activeTool.label}`}
+						{busy
+							? t("imaging.kit.processing")
+							: t("imaging.kit.run", { tool: t(activeTool.labelKey) })}
 					</Button>
 					{busy ? (
 						<Button
@@ -1599,7 +1603,7 @@ export default function ImageToolkit() {
 							}}
 						>
 							<Icons.close className="w-3.5 h-3.5" />
-							لغو
+							{t("imaging.kit.cancel")}
 						</Button>
 					) : (
 						<Button
@@ -1609,15 +1613,14 @@ export default function ImageToolkit() {
 							onClick={downloadAll}
 						>
 							<Icons.zip className="w-3.5 h-3.5" />
-							دانلود همه ({num(doneCount, fa)}) ZIP
+							{t("imaging.kit.downloadAll", { n: num(doneCount, fa) })}
 						</Button>
 					)}
 				</div>
 
 				{busy && (
 					<p className="text-[10px] text-fgMuted text-center">
-						لغو بین فایل‌ها اعمال می‌شود — فایلی که همین حالا در حال رمزگذاری است
-						تا پایان ادامه می‌یابد.
+						{t("imaging.kit.cancelNote")}
 					</p>
 				)}
 			</Card>

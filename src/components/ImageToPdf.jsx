@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "../i18n/react";
 import { toFa } from "../lib/datetime";
 import {
 	closeImage,
@@ -80,6 +81,7 @@ const Note = ({ tone = "info", children }) => (
 /* ------------------------------------------------------------- dropzone -- */
 
 function Dropzone({ onFiles, disabled }) {
+	const t = useT();
 	const inputRef = useRef(null);
 	const [over, setOver] = useState(false);
 
@@ -117,10 +119,10 @@ function Dropzone({ onFiles, disabled }) {
 			>
 				<Icons.upload className="w-6 h-6 text-brand" />
 				<span className="text-xs font-semibold text-fgBody">
-					تصاویر را اینجا رها کنید یا کلیک کنید
+					{t("imaging.pdf.dropTitle")}
 				</span>
 				<span className="text-[11px] text-fgMuted">
-					PNG، JPEG، WebP، GIF، BMP و AVIF — ترتیب صفحه‌ها همان ترتیب لیست است
+					{t("imaging.pdf.dropHint")}
 				</span>
 			</button>
 			<input
@@ -142,6 +144,7 @@ function Dropzone({ onFiles, disabled }) {
 /* ------------------------------------------------------------ file list -- */
 
 function FileRow({ item, index, total, onMove, onRemove, busy, fa }) {
+	const t = useT();
 	return (
 		<div className="flex items-center gap-2.5 p-2 rounded-xl bg-canvas border border-borderDark">
 			<span className="w-6 text-center text-[11px] font-bold text-fgMuted shrink-0">
@@ -182,7 +185,7 @@ function FileRow({ item, index, total, onMove, onRemove, busy, fa }) {
 					type="button"
 					disabled={busy || index === 0}
 					onClick={() => onMove(item.id, -1)}
-					aria-label={`انتقال ${item.name} به بالا`}
+					aria-label={t("imaging.pdf.moveUp", { name: item.name })}
 					className="p-1.5 rounded-lg bg-elevated text-fgMuted hover:text-fgBody disabled:opacity-30"
 				>
 					<Icons.chevron className="w-3.5 h-3.5 rotate-180" />
@@ -191,7 +194,7 @@ function FileRow({ item, index, total, onMove, onRemove, busy, fa }) {
 					type="button"
 					disabled={busy || index === total - 1}
 					onClick={() => onMove(item.id, 1)}
-					aria-label={`انتقال ${item.name} به پایین`}
+					aria-label={t("imaging.pdf.moveDown", { name: item.name })}
 					className="p-1.5 rounded-lg bg-elevated text-fgMuted hover:text-fgBody disabled:opacity-30"
 				>
 					<Icons.chevron className="w-3.5 h-3.5" />
@@ -200,7 +203,7 @@ function FileRow({ item, index, total, onMove, onRemove, busy, fa }) {
 					type="button"
 					disabled={busy}
 					onClick={() => onRemove(item.id)}
-					aria-label={`حذف ${item.name}`}
+					aria-label={t("imaging.pdf.remove", { name: item.name })}
 					className="p-1.5 rounded-lg bg-elevated text-fgMuted hover:text-danger disabled:opacity-30"
 				>
 					<Icons.close className="w-3.5 h-3.5" />
@@ -215,6 +218,7 @@ function FileRow({ item, index, total, onMove, onRemove, busy, fa }) {
 const PANEL_SPRING = { type: "spring", visualDuration: 0.3, bounce: 0.15 };
 
 export default function ImageToPdf() {
+	const t = useT();
 	const { state } = useStore();
 	const toast = useToast();
 	const fa = state.settings.faDigits;
@@ -283,7 +287,7 @@ export default function ImageToPdf() {
 			try {
 				bytes = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer());
 			} catch {
-				rejected.push(`${file.name}: فایل خوانده نشد.`);
+				rejected.push(t("imaging.pdf.readFailed", { name: file.name }));
 				continue;
 			}
 			const verdict = validateImage({
@@ -342,7 +346,11 @@ export default function ImageToPdf() {
 				setItems((prev) =>
 					prev.map((row) =>
 						row.id === item.id
-							? { ...row, status: "error", error: "رمزگشایی تصویر ممکن نشد." }
+							? {
+									...row,
+									status: "error",
+									error: t("imaging.pdf.decodeFailed"),
+								}
 							: row,
 					),
 				);
@@ -419,7 +427,7 @@ export default function ImageToPdf() {
 			const bytes = new Uint8Array(await blob.arrayBuffer());
 			const meta = readJpegMeta(bytes);
 			if (!canEmbedJpeg(meta))
-				throw new Error("مرورگر JPEG قابل درج در PDF تولید نکرد.");
+				throw new Error(t("imaging.pdf.jpegNotEmbeddable"));
 			return {
 				bytes,
 				width: meta.width,
@@ -436,7 +444,7 @@ export default function ImageToPdf() {
 	const build = async () => {
 		if (busy) return; // a second click during a run is ignored, not queued
 		if (!ready.length) {
-			setWarning("هیچ تصویر قابل تبدیلی در لیست نیست.");
+			setWarning(t("imaging.pdf.nothingToConvert"));
 			return;
 		}
 
@@ -505,17 +513,17 @@ export default function ImageToPdf() {
 		setBusy(false);
 
 		if (cancelled) {
-			toast("تبدیل لغو شد");
+			toast(t("imaging.pdf.cancelled"));
 			return;
 		}
 
 		try {
 			if (mode === "merge") {
-				if (!pages.length) throw new Error("هیچ صفحه‌ای ساخته نشد.");
+				if (!pages.length) throw new Error(t("imaging.pdf.noPagesBuilt"));
 				downloadBlob(pdfBlob(pages, { title: base }), pdfName(base));
-				toast(`PDF با ${num(pages.length, fa)} صفحه دانلود شد`);
+				toast(t("imaging.pdf.mergedDone", { n: num(pages.length, fa) }));
 			} else {
-				if (!singles.length) throw new Error("هیچ فایلی ساخته نشد.");
+				if (!singles.length) throw new Error(t("imaging.pdf.noFilesBuilt"));
 				if (singles.length === 1) {
 					downloadBlob(
 						new Blob([singles[0].bytes], { type: "application/pdf" }),
@@ -529,7 +537,7 @@ export default function ImageToPdf() {
 						`${base}.zip`,
 					);
 				}
-				toast(`${num(singles.length, fa)} فایل PDF دانلود شد`);
+				toast(t("imaging.pdf.splitDone", { n: num(singles.length, fa) }));
 			}
 		} catch (err) {
 			setWarning(err.message);
@@ -537,9 +545,7 @@ export default function ImageToPdf() {
 		}
 
 		if (failures)
-			setWarning(
-				`${num(failures, fa)} تصویر تبدیل نشد و از خروجی حذف شد — خطای هر فایل کنار نامش آمده است.`,
-			);
+			setWarning(t("imaging.pdf.failures", { n: num(failures, fa) }));
 	};
 
 	/* ---------------------------------------------------------------- ui -- */
@@ -549,17 +555,20 @@ export default function ImageToPdf() {
 			<Card className="p-5 space-y-4">
 				<CardHead
 					icon={<Icons.pdf className="w-4 h-4" />}
-					title="تصاویر"
+					title={t("imaging.pdf.imagesTitle")}
 					subtitle={
 						hasFiles
-							? `${num(items.length, fa)} فایل • ${num(ready.length, fa)} آماده`
-							: "هنوز تصویری اضافه نشده"
+							? t("imaging.pdf.counts", {
+									total: num(items.length, fa),
+									ready: num(ready.length, fa),
+								})
+							: t("imaging.pdf.noneYet")
 					}
 					aside={
 						hasFiles && (
 							<Button variant="danger" disabled={busy} onClick={clearAll}>
 								<Icons.eraser className="w-3.5 h-3.5" />
-								پاک کردن همه
+								{t("imaging.pdf.clearAll")}
 							</Button>
 						)
 					}
@@ -610,7 +619,7 @@ export default function ImageToPdf() {
 						<button
 							type="button"
 							onClick={() => setWarning(null)}
-							aria-label="بستن هشدار"
+							aria-label={t("imaging.pdf.dismissWarning")}
 							className="p-1.5 rounded-lg bg-elevated text-fgMuted hover:text-fgBody shrink-0"
 						>
 							<Icons.close className="w-3.5 h-3.5" />
@@ -622,27 +631,27 @@ export default function ImageToPdf() {
 			<Card className="p-5 space-y-4">
 				<CardHead
 					icon={<Icons.gear className="w-4 h-4" />}
-					title="تنظیمات صفحه"
-					subtitle="هر تصویر یک صفحه، به ترتیب لیست"
+					title={t("imaging.pdf.settingsTitle")}
+					subtitle={t("imaging.pdf.settingsSubtitle")}
 				/>
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-					<Field label="اندازه صفحه">
+					<Field label={t("imaging.pdf.pageSize")}>
 						<Select value={preset} onChange={(e) => setPreset(e.target.value)}>
 							{PAGE_PRESETS.map((p) => (
 								<option key={p.key} value={p.key}>
-									{p.label}
+									{p.labelKey ? t(p.labelKey) : p.label}
 								</option>
 							))}
 						</Select>
 					</Field>
 
 					<Field
-						label="جهت صفحه"
+						label={t("imaging.pdf.orientation")}
 						hint={
 							preset === "fit"
-								? "در حالت «مطابق تصویر» جهت از خود تصویر می‌آید"
-								: "خودکار: عمودی یا افقی بر اساس هر تصویر"
+								? t("imaging.pdf.orientationHintFit")
+								: t("imaging.pdf.orientationHintAuto")
 						}
 					>
 						<Select
@@ -652,13 +661,13 @@ export default function ImageToPdf() {
 						>
 							{ORIENTATIONS.map((o) => (
 								<option key={o.key} value={o.key}>
-									{o.label}
+									{t(o.labelKey)}
 								</option>
 							))}
 						</Select>
 					</Field>
 
-					<Field label="حاشیه (میلی‌متر)">
+					<Field label={t("imaging.pdf.margin")}>
 						<Input
 							type="number"
 							min="0"
@@ -670,7 +679,7 @@ export default function ImageToPdf() {
 						/>
 					</Field>
 
-					<Field label="نام فایل خروجی">
+					<Field label={t("imaging.pdf.outputName")}>
 						<Input
 							value={filename}
 							onChange={(e) => setFilename(e.target.value)}
@@ -679,16 +688,16 @@ export default function ImageToPdf() {
 						/>
 					</Field>
 
-					<Field label="خروجی">
+					<Field label={t("imaging.pdf.output")}>
 						<Select value={mode} onChange={(e) => setMode(e.target.value)}>
-							<option value="merge">یک PDF برای همه تصاویر</option>
-							<option value="split">یک PDF برای هر تصویر (ZIP)</option>
+							<option value="merge">{t("imaging.pdf.modeMerge")}</option>
+							<option value="split">{t("imaging.pdf.modeSplit")}</option>
 						</Select>
 					</Field>
 
 					<Field
-						label="کیفیت JPEG"
-						hint="فقط برای تصاویری که دوباره رمزگذاری می‌شوند"
+						label={t("imaging.pdf.jpegQuality")}
+						hint={t("imaging.pdf.jpegQualityHint")}
 					>
 						<div className="flex items-center gap-3">
 							<input
@@ -698,10 +707,10 @@ export default function ImageToPdf() {
 								value={quality}
 								onChange={(e) => setQuality(e.target.value)}
 								className="flex-1 accent-emerald-500 h-1.5 cursor-pointer"
-								aria-label="کیفیت JPEG"
+								aria-label={t("imaging.pdf.jpegQuality")}
 							/>
 							<span className="text-xs font-bold text-brand w-12 text-center shrink-0">
-								{num(quality, fa)}٪
+								{t("imaging.pdf.percent", { n: num(quality, fa) })}
 							</span>
 						</div>
 					</Field>
@@ -711,25 +720,25 @@ export default function ImageToPdf() {
 					<Switch
 						checked={keepJpeg}
 						onChange={setKeepJpeg}
-						label="درج بدون افت کیفیت برای JPEG"
-						hint="بایت‌های اصلی JPEG مستقیم داخل PDF می‌رود؛ بدون رمزگذاری دوباره"
+						label={t("imaging.pdf.keepJpeg")}
+						hint={t("imaging.pdf.keepJpegHint")}
 					/>
 					<Switch
 						checked={upscale}
 						onChange={setUpscale}
-						label="بزرگ‌نمایی تصاویر کوچک"
-						hint="خاموش: تصویر کوچک‌تر از صفحه با اندازه خودش وسط صفحه می‌نشیند"
+						label={t("imaging.pdf.upscale")}
+						hint={t("imaging.pdf.upscaleHint")}
 					/>
 					<Field
-						label="پس‌زمینه ناحیه شفاف"
-						hint="PNG و WebP شفاف روی این رنگ تخت می‌شوند — JPEG کانال آلفا ندارد"
+						label={t("imaging.pdf.background")}
+						hint={t("imaging.pdf.backgroundHint")}
 					>
 						<div className="flex items-center gap-2">
 							<input
 								type="color"
 								value={background}
 								onChange={(e) => setBackground(e.target.value)}
-								aria-label="رنگ پس‌زمینه"
+								aria-label={t("imaging.pdf.backgroundColor")}
 								className="w-10 h-9 rounded-lg bg-canvas border border-borderDark cursor-pointer"
 							/>
 							<Input
@@ -747,7 +756,7 @@ export default function ImageToPdf() {
 				{busy && (
 					<div className="space-y-1.5">
 						<div className="flex items-center justify-between text-[11px] text-fgMuted">
-							<span>در حال ساخت PDF…</span>
+							<span>{t("imaging.pdf.building")}</span>
 							<span dir="ltr">
 								{num(progress.done, fa)}/{num(progress.total, fa)}
 							</span>
@@ -778,10 +787,10 @@ export default function ImageToPdf() {
 					>
 						<Icons.pdf className="w-4 h-4" />
 						{busy
-							? "در حال ساخت…"
+							? t("imaging.pdf.buildingShort")
 							: mode === "merge"
-								? `ساخت PDF (${num(ready.length, fa)} صفحه)`
-								: `ساخت ${num(ready.length, fa)} فایل PDF`}
+								? t("imaging.pdf.buildMerged", { n: num(ready.length, fa) })
+								: t("imaging.pdf.buildSplit", { n: num(ready.length, fa) })}
 					</Button>
 					{busy && (
 						<Button
@@ -792,15 +801,13 @@ export default function ImageToPdf() {
 							}}
 						>
 							<Icons.close className="w-3.5 h-3.5" />
-							لغو
+							{t("imaging.pdf.cancel")}
 						</Button>
 					)}
 				</div>
 
 				<p className="text-[10px] text-fgMuted text-center">
-					{busy
-						? "لغو بین فایل‌ها اعمال می‌شود — تصویری که همین حالا رمزگذاری می‌شود تمام می‌کند."
-						: "ساخت PDF کامل در همین صفحه انجام می‌شود؛ هیچ فایلی جایی ارسال نمی‌شود."}
+					{busy ? t("imaging.pdf.cancelNote") : t("imaging.pdf.privacyNote")}
 				</p>
 			</Card>
 		</div>

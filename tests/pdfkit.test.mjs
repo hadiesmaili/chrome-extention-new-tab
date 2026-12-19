@@ -99,7 +99,7 @@ test("fits an image inside the margins and centres what is left", () => {
 	assert.ok(portrait.pageHeight > portrait.pageWidth);
 });
 
-test("«مطابق تصویر» sizes the page from the image and honours upscale", () => {
+test("match-image mode sizes the page from the image and honours upscale", () => {
 	const fit = layoutPage({ imageWidth: 400, imageHeight: 200, preset: "fit" });
 	assert.ok(Math.abs(fit.pageWidth - pxToPt(400)) < 1e-6);
 	assert.ok(Math.abs(fit.pageHeight - pxToPt(200)) < 1e-6);
@@ -155,5 +155,5 @@ test("writes a PDF whose xref offsets land on their objects", () => {
 });
 
 test("refuses to write a PDF with no pages", () => {
-	assert.throws(() => buildPdf([]), /هیچ صفحه‌ای/);
+	assert.throws(() => buildPdf([]), /no pages/);
 });

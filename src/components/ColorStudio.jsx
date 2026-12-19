@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useT } from "../i18n/react";
 import {
 	allFormats,
 	CVD_TYPES,
@@ -42,36 +43,36 @@ import {
 const num = (v, fa) => (fa ? toFa(String(v)) : String(v));
 
 /* The studio's panes. Each is one job, so the page shows one at a time rather
-   than six cards competing — the same shape «ویرایش تصویر» uses. */
+   than six cards competing — the same shape the Image Editor uses. */
 const PANES = [
 	{
 		key: "pick",
-		label: "انتخاب رنگ",
-		hint: "پالت، چرخ رنگ و ورودی همه قالب‌ها",
+		labelKey: "color.panes.pick",
+		hintKey: "color.panes.pickHint",
 		icon: Icons.droplet,
 	},
 	{
 		key: "convert",
-		label: "تبدیل قالب",
-		hint: "HEX، RGB، HSL، HSV، CMYK، LAB و بیشتر",
+		labelKey: "color.panes.convert",
+		hintKey: "color.panes.convertHint",
 		icon: Icons.swap,
 	},
 	{
 		key: "harmony",
-		label: "هارمونی",
-		hint: "رنگ‌های مکمل، مشابه، سه‌گانه و طیف سایه",
+		labelKey: "color.panes.harmony",
+		hintKey: "color.panes.harmonyHint",
 		icon: Icons.palette,
 	},
 	{
 		key: "contrast",
-		label: "کنتراست",
-		hint: "نسبت کنتراست و سطوح WCAG",
+		labelKey: "color.panes.contrast",
+		hintKey: "color.panes.contrastHint",
 		icon: Icons.contrast,
 	},
 	{
 		key: "vision",
-		label: "کوررنگی",
-		hint: "شبیه‌سازی پروتانوپیا، دوترانوپیا و تریتانوپیا",
+		labelKey: "color.panes.vision",
+		hintKey: "color.panes.visionHint",
 		icon: Icons.eye,
 	},
 ];
@@ -96,6 +97,7 @@ const Swatch = ({ color, className = "", style, ...rest }) => (
 
 /** One row of the format list: label, value, copy. */
 function FormatRow({ label, value, onCopy, warn }) {
+	const t = useT();
 	return (
 		<div className="flex items-center gap-2 p-2.5 rounded-xl bg-canvas border border-borderDark">
 			<span className="text-[11px] text-fgMuted w-28 shrink-0 truncate">
@@ -112,7 +114,7 @@ function FormatRow({ label, value, onCopy, warn }) {
 			</code>
 			{warn && (
 				<span
-					title="این قالب شفافیت را نگه نمی‌دارد"
+					title={t("color.noAlphaFormat")}
 					className="text-warn text-[10px] shrink-0"
 				>
 					!
@@ -121,8 +123,8 @@ function FormatRow({ label, value, onCopy, warn }) {
 			<button
 				type="button"
 				onClick={() => onCopy(value, label)}
-				title={`کپی ${label}`}
-				aria-label={`کپی ${label}`}
+				title={t("color.copyLabel", { label })}
+				aria-label={t("color.copyLabel", { label })}
 				className="p-1.5 rounded-lg bg-elevated text-fgMuted hover:text-brand transition shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
 			>
 				<Icons.copy className="w-3.5 h-3.5" />
@@ -133,6 +135,7 @@ function FormatRow({ label, value, onCopy, warn }) {
 
 /** A numeric channel with a slider and a box, both driving the same value. */
 function Channel({ label, value, min, max, step = 1, onChange, suffix }) {
+	const t = useT();
 	return (
 		<div className="flex items-center gap-2">
 			<span className="text-[11px] text-fgMuted w-6 shrink-0">{label}</span>
@@ -154,7 +157,7 @@ function Channel({ label, value, min, max, step = 1, onChange, suffix }) {
 				step={step}
 				value={round(value, 2)}
 				onChange={(e) => onChange(Number(e.target.value))}
-				aria-label={`${label} عددی`}
+				aria-label={t("color.numericAria", { label })}
 				className="w-16 shrink-0 bg-canvas border border-borderDark text-[11px] text-fg rounded-lg px-2 py-1 code-font focus:outline-none focus:border-primary"
 			/>
 			{suffix && (
@@ -172,6 +175,7 @@ function Channel({ label, value, min, max, step = 1, onChange, suffix }) {
  * the layout and needs no canvas. Hue and alpha are separate sliders below.
  */
 function ColorArea({ hsv, onChange }) {
+	const t = useT();
 	const boxRef = useRef(null);
 	const draggingRef = useRef(false);
 
@@ -227,8 +231,11 @@ function ColorArea({ hsv, onChange }) {
 			ref={boxRef}
 			role="slider"
 			tabIndex={0}
-			aria-label="اشباع و روشنایی"
-			aria-valuetext={`اشباع ${Math.round(hsv.s)}٪، روشنایی ${Math.round(hsv.v)}٪`}
+			aria-label={t("color.areaAria")}
+			aria-valuetext={t("color.areaValue", {
+				s: Math.round(hsv.s),
+				v: Math.round(hsv.v),
+			})}
 			aria-valuenow={Math.round(hsv.s)}
 			aria-valuemin={0}
 			aria-valuemax={100}
@@ -264,6 +271,7 @@ function ColorArea({ hsv, onChange }) {
 /* -------------------------------------------------------------- the page -- */
 
 export default function ColorStudio() {
+	const t = useT();
 	const { state } = useStore();
 	const toast = useToast();
 	const fa = state.settings.faDigits;
@@ -314,7 +322,7 @@ export default function ColorStudio() {
 
 	const copy = async (value, label) => {
 		await copyToClipboard(value);
-		toast(`${label} کپی شد`);
+		toast(t("color.copied", { label }));
 	};
 
 	/** Every write goes through here so the remembered hue stays in step. */
@@ -336,7 +344,7 @@ export default function ColorStudio() {
 		setDraftError(false);
 		setDraft("");
 		commit(parsed);
-		toast("رنگ اعمال شد");
+		toast(t("color.applied"));
 	};
 
 	/* ------------------------------------------------------------- panes -- */
@@ -363,7 +371,7 @@ export default function ColorStudio() {
 						const h = Number(e.target.value);
 						commit(hsvToRgb({ h, s: hsv.s, v: hsv.v }, color.a), h);
 					}}
-					aria-label="فام رنگ"
+					aria-label={t("color.hueAria")}
 					dir="ltr"
 					className="w-full h-3 rounded-full appearance-none cursor-pointer accent-white"
 					style={{
@@ -378,7 +386,7 @@ export default function ColorStudio() {
 					step={0.01}
 					value={color.a}
 					onChange={(e) => commit({ ...color, a: Number(e.target.value) })}
-					aria-label="شفافیت"
+					aria-label={t("color.alphaAria")}
 					dir="ltr"
 					className="w-full h-3 rounded-full appearance-none cursor-pointer checker"
 					style={{
@@ -404,9 +412,12 @@ export default function ColorStudio() {
 					</span>
 				</div>
 				<div className="flex flex-col gap-1.5 shrink-0">
-					<Button onClick={() => commit(randomColor())} title="رنگ تصادفی">
+					<Button
+						onClick={() => commit(randomColor())}
+						title={t("color.randomTitle")}
+					>
 						<Icons.refresh className="w-3.5 h-3.5" />
-						تصادفی
+						{t("color.random")}
 					</Button>
 					<Button
 						onClick={() =>
@@ -414,15 +425,12 @@ export default function ColorStudio() {
 						}
 					>
 						<Icons.copy className="w-3.5 h-3.5" />
-						کپی
+						{t("color.copy")}
 					</Button>
 				</div>
 			</div>
 
-			<Field
-				label="ورودی رنگ"
-				hint="هر قالبی: #f00، rgb(255 0 0 / 50%)، hsl(0,100%,50%)، cmyk()، lab() یا نام انگلیسی رنگ."
-			>
+			<Field label={t("color.input")} hint={t("color.inputHint")}>
 				<div className="flex gap-2">
 					<Input
 						dir="ltr"
@@ -443,24 +451,24 @@ export default function ColorStudio() {
 						onClick={applyDraft}
 						disabled={!draft.trim()}
 					>
-						اعمال
+						{t("color.apply")}
 					</Button>
 				</div>
 			</Field>
 			{draftError && (
 				<p className="text-[11px] text-danger bg-rose-500/10 border border-rose-500/20 px-3 py-2 rounded-xl">
-					این مقدار به هیچ قالب شناخته‌شده‌ای نمی‌خورد.
+					{t("color.inputInvalid")}
 				</p>
 			)}
 
 			{/* A native picker too: it is the OS one, which some people prefer, and
 			    it costs one input. */}
-			<Field label="انتخاب از پالت سیستم">
+			<Field label={t("color.systemPicker")}>
 				<input
 					type="color"
 					value={formatColor(color, "hex")}
 					onChange={(e) => commit(parseColor(e.target.value) ?? color)}
-					aria-label="انتخاب رنگ از پالت سیستم"
+					aria-label={t("color.systemPickerAria")}
 					className="w-full h-10 rounded-xl bg-canvas border border-borderDark cursor-pointer"
 				/>
 			</Field>
@@ -600,12 +608,12 @@ export default function ColorStudio() {
 					onClick={() =>
 						copy(
 							formats.map((f) => `${f.label}: ${f.value}`).join("\n"),
-							"همه قالب‌ها",
+							t("color.allFormats"),
 						)
 					}
 				>
 					<Icons.copy className="w-3.5 h-3.5" />
-					کپی همه
+					{t("color.copyAll")}
 				</Button>
 			</div>
 
@@ -624,8 +632,7 @@ export default function ColorStudio() {
 
 			{color.a < 1 && (
 				<p className="text-[11px] text-warn bg-amber-500/10 border border-amber-500/20 px-3 py-2 rounded-xl">
-					قالب‌های علامت‌خورده شفافیت ({round(color.a * 100, 0)}٪) را نگه
-					نمی‌دارند.
+					{t("color.alphaWarn", { pct: num(round(color.a * 100, 0), fa) })}
 				</p>
 			)}
 		</div>
@@ -639,7 +646,7 @@ export default function ColorStudio() {
 
 	const harmonyPane = (
 		<div className="space-y-4">
-			<Field label="نوع هارمونی">
+			<Field label={t("color.harmonyType")}>
 				<div className="flex flex-wrap gap-1.5">
 					{HARMONIES.map((h) => (
 						<button
@@ -653,7 +660,7 @@ export default function ColorStudio() {
 									: "bg-canvas text-fgBody border-borderDark hover:bg-elevated"
 							}`}
 						>
-							{h.label}
+							{t(h.labelKey)}
 						</button>
 					))}
 				</div>
@@ -671,7 +678,7 @@ export default function ColorStudio() {
 						key={`${harmonyKey}-${i}`}
 						type="button"
 						onClick={() => commit(c)}
-						title={`انتخاب ${formatColor(c, "hex")}`}
+						title={t("color.pickHex", { hex: formatColor(c, "hex") })}
 						className="group rounded-xl overflow-hidden border border-borderDark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
 					>
 						<Swatch color={c} className="h-16 rounded-none" />
@@ -690,18 +697,15 @@ export default function ColorStudio() {
 				onClick={() =>
 					copy(
 						harmonySet.map((c) => formatColor(c, "hex")).join(", "),
-						"هارمونی",
+						t("color.harmonyName"),
 					)
 				}
 			>
 				<Icons.copy className="w-3.5 h-3.5" />
-				کپی کل هارمونی
+				{t("color.copyHarmony")}
 			</Button>
 
-			<Field
-				label="طیف سایه و تینت"
-				hint="روشنایی در گام‌های یکنواخت؛ فام و اشباع ثابت می‌مانند."
-			>
+			<Field label={t("color.scale")} hint={t("color.scaleHint")}>
 				<div className="flex rounded-xl overflow-hidden border border-borderDark">
 					{scale.map((c, i) => (
 						<button
@@ -710,7 +714,7 @@ export default function ColorStudio() {
 							type="button"
 							onClick={() => commit(c)}
 							title={formatColor(c, "hex")}
-							aria-label={`انتخاب ${formatColor(c, "hex")}`}
+							aria-label={t("color.pickHex", { hex: formatColor(c, "hex") })}
 							className="flex-1 h-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
 							style={{ background: toCss(c) }}
 						/>
@@ -724,12 +728,14 @@ export default function ColorStudio() {
 					className="w-12 h-12 shrink-0 border border-borderDark"
 				/>
 				<p className="text-[11px] text-fgMuted flex-1">
-					خاکستری بر پایه درخشندگی:{" "}
+					{t("color.grayscale")}{" "}
 					<span dir="ltr" className="code-font">
 						{formatColor(toGrayscale(color), "hex")}
 					</span>
 				</p>
-				<Button onClick={() => commit(toGrayscale(color))}>اعمال</Button>
+				<Button onClick={() => commit(toGrayscale(color))}>
+					{t("color.apply")}
+				</Button>
 			</div>
 		</div>
 	);
@@ -740,10 +746,10 @@ export default function ColorStudio() {
 	const contrastPane = (
 		<div className="space-y-4">
 			<div className="grid grid-cols-2 gap-3">
-				<Field label="رنگ متن">
+				<Field label={t("color.textColor")}>
 					<Swatch color={color} className="h-12 border border-borderDark" />
 				</Field>
-				<Field label="رنگ پس‌زمینه">
+				<Field label={t("color.backgroundColor")}>
 					<div className="flex gap-2">
 						<Swatch
 							color={against}
@@ -755,7 +761,7 @@ export default function ColorStudio() {
 							onChange={(e) =>
 								setAgainst(parseColor(e.target.value) ?? against)
 							}
-							aria-label="انتخاب رنگ پس‌زمینه"
+							aria-label={t("color.pickBackground")}
 							className="w-12 h-12 rounded-xl bg-canvas border border-borderDark cursor-pointer shrink-0"
 						/>
 					</div>
@@ -764,9 +770,9 @@ export default function ColorStudio() {
 
 			<div className="flex gap-2">
 				{[
-					["سفید", rgba(255, 255, 255)],
-					["سیاه", rgba(0, 0, 0)],
-					["جابه‌جایی", null],
+					[t("color.white"), rgba(255, 255, 255)],
+					[t("color.black"), rgba(0, 0, 0)],
+					[t("color.swap"), null],
 				].map(([label, preset]) => (
 					<Button
 						key={label}
@@ -793,10 +799,10 @@ export default function ColorStudio() {
 				style={{ background: toCss(against) }}
 			>
 				<p className="text-base font-bold" style={{ color: toCss(color) }}>
-					نمونه متن درشت — Large text
+					{t("color.sampleLarge")}
 				</p>
 				<p className="text-xs" style={{ color: toCss(color) }}>
-					نمونه متن معمولی برای سنجش خوانایی — normal body text sample.
+					{t("color.sampleNormal")}
 				</p>
 			</div>
 
@@ -805,16 +811,16 @@ export default function ColorStudio() {
 					{num(round(ratio, 2).toFixed(2), fa)}
 				</span>
 				<span className="text-[11px] text-fgMuted flex-1">
-					نسبت کنتراست (۱ تا ۲۱)
+					{t("color.ratioLabel")}
 				</span>
 			</div>
 
 			<div className="grid grid-cols-2 gap-2">
 				{[
-					["AA متن معمولی", grades.aaNormal, "۴.۵:۱"],
-					["AA متن درشت", grades.aaLarge, "۳:۱"],
-					["AAA متن معمولی", grades.aaaNormal, "۷:۱"],
-					["AAA متن درشت", grades.aaaLarge, "۴.۵:۱"],
+					[t("color.aaNormal"), grades.aaNormal, num("4.5:1", fa)],
+					[t("color.aaLarge"), grades.aaLarge, num("3:1", fa)],
+					[t("color.aaaNormal"), grades.aaaNormal, num("7:1", fa)],
+					[t("color.aaaLarge"), grades.aaaLarge, num("4.5:1", fa)],
 				].map(([label, pass, need]) => (
 					<div
 						key={label}
@@ -836,8 +842,7 @@ export default function ColorStudio() {
 			</div>
 
 			<p className="text-[11px] text-fgMuted bg-canvas border border-borderDark px-3 py-2 rounded-xl leading-relaxed">
-				نسبت کنتراست روی رنگ‌های مات حساب می‌شود؛ شفافیت در این محاسبه نقشی ندارد،
-				چون نتیجه به آنچه زیر رنگ قرار می‌گیرد وابسته است.
+				{t("color.opaqueNote")}
 			</p>
 		</div>
 	);
@@ -850,7 +855,9 @@ export default function ColorStudio() {
 					className="w-14 h-14 shrink-0 border border-borderDark"
 				/>
 				<div className="min-w-0">
-					<p className="text-xs font-semibold text-fgBody">دید معمولی</p>
+					<p className="text-xs font-semibold text-fgBody">
+						{t("color.normalVision")}
+					</p>
 					<code dir="ltr" className="text-[11px] text-fgMuted code-font">
 						{formatColor(color, "hex")}
 					</code>
@@ -858,7 +865,7 @@ export default function ColorStudio() {
 			</div>
 
 			<div className="space-y-2">
-				{CVD_TYPES.map(({ key, label }) => {
+				{CVD_TYPES.map(({ key, labelKey }) => {
 					const seen = simulateCvd(color, key);
 					return (
 						<div
@@ -871,13 +878,13 @@ export default function ColorStudio() {
 							/>
 							<div className="min-w-0 flex-1">
 								<p className="text-[11px] font-semibold text-fgBody truncate">
-									{label}
+									{t(labelKey)}
 								</p>
 								<code dir="ltr" className="text-[10px] text-fgMuted code-font">
 									{formatColor(seen, "hex")}
 								</code>
 							</div>
-							<Button onClick={() => commit(seen)}>اعمال</Button>
+							<Button onClick={() => commit(seen)}>{t("color.apply")}</Button>
 						</div>
 					);
 				})}
@@ -885,13 +892,13 @@ export default function ColorStudio() {
 
 			{/* Harmony seen through each deficiency is the actually useful check:
 			    two colours that differ for you may be the same colour here. */}
-			<Field label="هارمونی فعلی از دید کوررنگی">
+			<Field label={t("color.harmonyThroughCvd")}>
 				<div className="space-y-1.5">
-					{[{ key: "normal", label: "معمولی" }, ...CVD_TYPES].map(
-						({ key, label }) => (
+					{[{ key: "normal", labelKey: "color.normal" }, ...CVD_TYPES].map(
+						({ key, labelKey }) => (
 							<div key={key} className="flex items-center gap-2">
 								<span className="text-[10px] text-fgMuted w-24 shrink-0 truncate">
-									{label}
+									{t(labelKey)}
 								</span>
 								<div className="flex flex-1 rounded-lg overflow-hidden border border-borderDark">
 									{harmonySet.map((c, i) => (
@@ -914,8 +921,7 @@ export default function ColorStudio() {
 			</Field>
 
 			<p className="text-[11px] text-fgMuted bg-canvas border border-borderDark px-3 py-2 rounded-xl leading-relaxed">
-				این شبیه‌سازی تقریبی و برای بازبینی طراحی است، نه ارزیابی پزشکی. اگر دو
-				رنگ در یکی از ردیف‌های بالا یکسان به نظر می‌رسند، به تفاوت رنگ تکیه نکنید.
+				{t("color.cvdNote")}
 			</p>
 		</div>
 	);
@@ -935,7 +941,7 @@ export default function ColorStudio() {
 			<Card className="p-2">
 				<div
 					role="tablist"
-					aria-label="ابزارهای رنگ"
+					aria-label={t("color.toolsAria")}
 					className="flex gap-1 overflow-x-auto"
 				>
 					{PANES.map((item) => {
@@ -948,7 +954,7 @@ export default function ColorStudio() {
 								role="tab"
 								aria-selected={on}
 								onClick={() => setPane(item.key)}
-								title={item.hint}
+								title={t(item.hintKey)}
 								className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs whitespace-nowrap transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
 									on
 										? "bg-primary text-onPrimary font-bold"
@@ -956,7 +962,7 @@ export default function ColorStudio() {
 								}`}
 							>
 								<Icon className="w-3.5 h-3.5 shrink-0" />
-								{item.label}
+								{t(item.labelKey)}
 							</button>
 						);
 					})}
@@ -967,8 +973,8 @@ export default function ColorStudio() {
 				<Card className="p-5 space-y-4">
 					<CardHead
 						icon={<current.icon className="w-4 h-4" />}
-						title={current.label}
-						subtitle={current.hint}
+						title={t(current.labelKey)}
+						subtitle={t(current.hintKey)}
 					/>
 					{panes[pane]}
 				</Card>
@@ -978,8 +984,12 @@ export default function ColorStudio() {
 				<Card className="p-5 space-y-3">
 					<CardHead
 						icon={<Icons.palette className="w-4 h-4" />}
-						title="رنگ‌های ذخیره‌شده"
-						subtitle={saved.length ? `${num(saved.length, fa)} رنگ` : "خالی"}
+						title={t("color.savedTitle")}
+						subtitle={
+							saved.length
+								? t("color.savedCount", { n: num(saved.length, fa) })
+								: t("color.savedEmpty")
+						}
 					/>
 
 					<Button
@@ -991,12 +1001,12 @@ export default function ColorStudio() {
 						}
 					>
 						<Icons.plus className="w-3.5 h-3.5" />
-						افزودن رنگ فعلی
+						{t("color.addCurrent")}
 					</Button>
 
 					{saved.length === 0 ? (
 						<p className="text-[11px] text-fgMuted text-center py-2 leading-relaxed">
-							رنگ‌ها را اینجا جمع کنید. این فهرست تا بسته‌شدن تب باقی می‌ماند.
+							{t("color.savedHint")}
 						</p>
 					) : (
 						<>
@@ -1007,7 +1017,9 @@ export default function ColorStudio() {
 											type="button"
 											onClick={() => commit(entry.color)}
 											title={formatColor(entry.color, "hex")}
-											aria-label={`انتخاب ${formatColor(entry.color, "hex")}`}
+											aria-label={t("color.pickHex", {
+												hex: formatColor(entry.color, "hex"),
+											})}
 											className="block w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
 										>
 											<Swatch
@@ -1022,8 +1034,10 @@ export default function ColorStudio() {
 													prev.filter((row) => row.id !== entry.id),
 												)
 											}
-											aria-label={`حذف ${formatColor(entry.color, "hex")}`}
-											title="حذف"
+											aria-label={t("color.removeHex", {
+												hex: formatColor(entry.color, "hex"),
+											})}
+											title={t("color.remove")}
 											className="absolute -top-1 -end-1 w-4 h-4 grid place-items-center rounded-full bg-surface border border-borderDark text-fgMuted hover:text-danger opacity-0 group-hover:opacity-100 focus:opacity-100 transition"
 										>
 											<Icons.close className="w-2.5 h-2.5" />
@@ -1039,12 +1053,12 @@ export default function ColorStudio() {
 											saved
 												.map((entry) => formatColor(entry.color, "hex"))
 												.join(", "),
-											"پالت",
+											t("color.paletteName"),
 										)
 									}
 								>
 									<Icons.copy className="w-3.5 h-3.5" />
-									کپی پالت
+									{t("color.copyPalette")}
 								</Button>
 								<Button variant="danger" onClick={() => setSaved([])}>
 									<Icons.eraser className="w-3.5 h-3.5" />
@@ -1053,10 +1067,7 @@ export default function ColorStudio() {
 						</>
 					)}
 
-					<Field
-						label="میکس با رنگ ذخیره‌شده"
-						hint="ترکیب در فضای خطی انجام می‌شود."
-					>
+					<Field label={t("color.mix")} hint={t("color.mixHint")}>
 						<Select
 							value=""
 							onChange={(e) => {
@@ -1067,7 +1078,7 @@ export default function ColorStudio() {
 							}}
 							disabled={saved.length === 0}
 						>
-							<option value="">یک رنگ انتخاب کنید…</option>
+							<option value="">{t("color.mixPick")}</option>
 							{saved.map((entry) => (
 								<option key={entry.id} value={entry.id}>
 									{formatColor(entry.color, "hex")}

@@ -242,7 +242,10 @@ test("a failed encode throws instead of producing an empty file", async () => {
 		height: 10,
 	});
 	canvas.toBlob = (callback) => callback(null);
-	await assert.rejects(() => encodeCanvas(canvas, "image/png", 1), /رمزگذاری/);
+	await assert.rejects(
+		() => encodeCanvas(canvas, "image/png", 1),
+		/encoding failed/,
+	);
 });
 
 /* --------------------------------------------------------- readPixels -- */
