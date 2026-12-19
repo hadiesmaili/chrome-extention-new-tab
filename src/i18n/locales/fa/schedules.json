@@ -1,0 +1,228 @@
+{
+	"actions": {
+		"add": "افزودن",
+		"cancel": "انصراف",
+		"close": "بستن",
+		"delete": "حذف",
+		"save": "ذخیره"
+	},
+	"alertsPrompt": "برای هشدار سیستمی، اجازهٔ اعلان و آلارم لازم است.",
+	"allCategories": "همهٔ دسته‌ها",
+	"calendar": {
+		"addDue": "افزودن سررسید",
+		"addDueDay": "افزودن سررسید در روز {n}",
+		"editDue": "ویرایش سررسید",
+		"editDueDay": "ویرایش سررسید {n}",
+		"more": "+{n} مورد",
+		"next": "ماه بعد",
+		"prev": "ماه قبل",
+		"unpaidTotal": "{amount} پرداخت‌نشده"
+	},
+	"cards": {
+		"amountOf": "{paid} از {total}",
+		"archive": "بایگانی",
+		"archived": "بایگانی",
+		"countOf": "{paid} از {total}",
+		"done": "تمام شد",
+		"empty": "طرحی برای نمایش نیست.",
+		"hideInstalments": "بستن اقساط",
+		"instalmentCount": "{paid}/{total} قسط",
+		"nextDue": "سررسید بعدی",
+		"noInstalments": "قسطی ساخته نشده.",
+		"overdueCount_one": "{n} قسط عقب‌افتاده",
+		"overdueCount_other": "{n} قسط عقب‌افتاده",
+		"recurring": "تکرارشونده",
+		"remaining": "باقی‌مانده",
+		"restore": "بازگردانی",
+		"showInstalments": "نمایش اقساط"
+	},
+	"categories": {
+		"namePlaceholder": "نام دسته",
+		"new": "دستهٔ تازه",
+		"remove": "حذف {name}",
+		"removeNote": "حذف یک دسته، طرح‌های آن را بی‌دسته می‌کند — هیچ طرحی حذف نمی‌شود.",
+		"title": "دسته‌ها"
+	},
+	"clearFilters": "پاک کردن ({n})",
+	"colors": {
+		"amber": "کهربایی",
+		"blue": "آبی",
+		"cyan": "فیروزه‌ای",
+		"emerald": "سبز",
+		"purple": "بنفش",
+		"rose": "صورتی"
+	},
+	"csv": {
+		"amount": "مبلغ",
+		"category": "دسته",
+		"dueDate": "تاریخ سررسید",
+		"instalment": "شماره قسط",
+		"note": "یادداشت",
+		"paidDate": "تاریخ پرداخت",
+		"plan": "طرح",
+		"status": "وضعیت"
+	},
+	"currencies": {
+		"eur": "یورو",
+		"rial": "ریال",
+		"toman": "تومان",
+		"usd": "دلار"
+	},
+	"defaults": {
+		"categoryName": "بدون نام",
+		"planTitle": "بدون عنوان"
+	},
+	"defer": {
+		"confirm": "انتقال",
+		"current": "سررسید فعلی: {date}",
+		"newDate": "تاریخ تازه",
+		"newDateHint": "هشدارهای این قسط دوباره زمان‌بندی می‌شوند.",
+		"title": "به‌تعویق انداختن"
+	},
+	"deleteConfirm": "«{title}» و همهٔ اقساط آن حذف می‌شوند. این کار بازگشت‌پذیر نیست.",
+	"deleteHint": "اگر فقط می‌خواهید از فهرست کنار برود، بایگانی کنید.",
+	"due": {
+		"in_one": "{n} روز دیگر",
+		"in_other": "{n} روز دیگر",
+		"late_one": "{n} روز تاخیر",
+		"late_other": "{n} روز تاخیر",
+		"noDate": "بدون تاریخ",
+		"today": "امروز",
+		"tomorrow": "فردا",
+		"yesterday": "دیروز"
+	},
+	"empty": "سررسیدی برای نمایش نیست.",
+	"enable": "فعال‌سازی",
+	"errors": {
+		"invalidJson": "فایل JSON معتبر نیست.",
+		"notExport": "این فایل خروجی «سررسید» نیست."
+	},
+	"filters": {
+		"all": "همه",
+		"overdue": "عقب‌افتاده",
+		"paid": "پرداخت‌شده",
+		"unpaid": "پرداخت‌نشده"
+	},
+	"icons": {
+		"bell": "زنگ",
+		"home": "خانه",
+		"receipt": "قبض",
+		"repeat": "تکرار",
+		"shield": "سپر",
+		"wallet": "کیف پول"
+	},
+	"instalment": {
+		"amount": "مبلغ ({currency})",
+		"dueDate": "تاریخ سررسید",
+		"editTitle": "ویرایش قسط {n}",
+		"notePlaceholder": "شماره پیگیری، روش پرداخت",
+		"originalDate": "تاریخ اولیه: {date}",
+		"paid": "پرداخت شده",
+		"paidDate": "تاریخ پرداخت"
+	},
+	"instalmentN": "قسط {n}",
+	"loading": "در حال بارگذاری…",
+	"percent": "{n}٪",
+	"periods": {
+		"biannual": "شش‌ماهه",
+		"biweekly": "دوهفته‌ای",
+		"monthly": "ماهانه",
+		"once": "یک‌بار",
+		"quarterly": "سه‌ماهه",
+		"weekly": "هفتگی",
+		"yearly": "سالانه"
+	},
+	"plan": {
+		"alerts": "هشدارها",
+		"amountEach": "مبلغ هر قسط ({currency})",
+		"amountHint": "برای یادآورهای بدون مبلغ، خالی بگذارید.",
+		"category": "دسته",
+		"count": "تعداد اقساط",
+		"daysBefore": "چند روز قبل",
+		"delete": "حذف طرح",
+		"editTitle": "ویرایش طرح",
+		"hour": "ساعت",
+		"minute": "دقیقه",
+		"newTitle": "طرح تازه",
+		"noAlerts": "هشداری تنظیم نشده؛ این طرح اعلانی نمی‌فرستد.",
+		"noCategory": "بدون دسته",
+		"note": "یادداشت",
+		"notePlaceholder": "شماره حساب، شماره قرارداد، هر توضیح دیگر",
+		"openEnded": "بدون پایان (تکرارشونده)",
+		"openEndedHint": "برای اجاره، اشتراک و قبض که تعداد قسط مشخصی ندارند.",
+		"period": "دوره",
+		"regenerateWarning": "تاریخ‌های پرداخت‌نشده بازسازی می‌شوند. اقساط پرداخت‌شده دست‌نخورده می‌مانند.",
+		"removeAlert": "حذف هشدار",
+		"startDate": "تاریخ نخستین سررسید",
+		"startDateHint": "سررسیدهای بعدی از همین تاریخ ساخته می‌شوند.",
+		"title": "عنوان",
+		"titlePlaceholder": "مثلاً وام مسکن، قبض برق، تمدید دامنه",
+		"total": "مبلغ کل ({currency})",
+		"totalHint": "اختیاری؛ باقیمانده روی قسط آخر می‌نشیند."
+	},
+	"row": {
+		"edit": "ویرایش",
+		"editInstalment": "ویرایش قسط",
+		"markPaid": "پرداخت شد",
+		"markUnpaid": "برگرداندن به پرداخت‌نشده",
+		"undo": "برگرداندن"
+	},
+	"searchPlaceholder": "جست‌وجو در طرح‌ها…",
+	"seed": {
+		"categories": {
+			"bill": "قبض",
+			"insurance": "بیمه",
+			"loan": "وام",
+			"other": "سایر",
+			"rent": "اجاره",
+			"subscription": "اشتراک"
+		},
+		"loanNote": "یک نمونه است؛ آزادانه ویرایش یا حذفش کنید.",
+		"loanTitle": "وام نمونه",
+		"subscriptionTitle": "اشتراک سرویس ابری"
+	},
+	"showArchived": "نمایش طرح‌های بایگانی‌شده",
+	"stats": {
+		"month": "این ماه",
+		"overdue": "عقب‌افتاده",
+		"remaining": "کل باقی‌مانده",
+		"soon": "نزدیک"
+	},
+	"status": {
+		"overdue": "عقب‌افتاده",
+		"paid": "پرداخت‌شده",
+		"soon": "نزدیک",
+		"today": "امروز",
+		"upcoming": "آینده"
+	},
+	"subtitle": "{plans} طرح · {dues} سررسید",
+	"table": {
+		"amount": "مبلغ",
+		"date": "تاریخ",
+		"plan": "طرح",
+		"status": "وضعیت"
+	},
+	"timeline": {
+		"later": "آینده",
+		"month": "این ماه",
+		"overdue": "عقب‌افتاده",
+		"paid": "پرداخت‌شده",
+		"today": "امروز",
+		"week": "این هفته"
+	},
+	"title": "سررسید",
+	"toast": {
+		"alertsDenied": "اجازهٔ اعلان داده نشد",
+		"alertsOn": "هشدارهای سیستمی فعال شد",
+		"instalmentSaved": "قسط ذخیره شد",
+		"moved": "سررسید منتقل شد",
+		"planDeleted": "طرح حذف شد",
+		"planSaved": "طرح ذخیره شد"
+	},
+	"views": {
+		"calendar": "تقویم",
+		"cards": "کارتی",
+		"table": "جدولی",
+		"timeline": "تایم‌لاین"
+	}
+}

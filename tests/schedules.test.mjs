@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fromJalali, jalaliInputValue } from "../src/lib/jalali.js";
+import { setLocale } from "../src/i18n/index.js";
+import {
+	fromJalali,
+	jalaliInputValue,
+	jalaliLabel,
+} from "../src/lib/jalali.js";
 import {
 	alertFireAt,
 	daysOverdue,
@@ -32,6 +37,9 @@ import {
 	togglePaid,
 	toJsonExport,
 } from "../src/lib/schedules.js";
+
+// These assertions pin the Persian output; English has its own test below.
+setLocale("fa");
 
 const DAY = 86400000;
 
@@ -629,4 +637,15 @@ test("a title containing a comma or quote stays one CSV field", () => {
 	});
 	const line = csv.split("\n")[1];
 	assert.ok(line.startsWith('"وام, ""ویژه"""'), `got ${line}`);
+});
+
+test("English output uses Latin digits, commas and English labels", () => {
+	setLocale("en");
+	try {
+		assert.equal(formatAmount(12500000), "12,500,000 Toman");
+		assert.equal(jalaliLabel(fromJalali(1405, 7, 26)), "26 Mehr 1405");
+		assert.equal(normalizePlan({}).title, "Untitled");
+	} finally {
+		setLocale("fa");
+	}
 });

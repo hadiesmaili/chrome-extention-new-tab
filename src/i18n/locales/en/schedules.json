@@ -1,0 +1,228 @@
+{
+	"actions": {
+		"add": "Add",
+		"cancel": "Cancel",
+		"close": "Close",
+		"delete": "Delete",
+		"save": "Save"
+	},
+	"alertsPrompt": "System alerts need notification and alarm permissions.",
+	"allCategories": "All categories",
+	"calendar": {
+		"addDue": "Add due date",
+		"addDueDay": "Add due date on day {n}",
+		"editDue": "Edit due date",
+		"editDueDay": "Edit due date on day {n}",
+		"more": "+{n} more",
+		"next": "Next month",
+		"prev": "Previous month",
+		"unpaidTotal": "{amount} unpaid"
+	},
+	"cards": {
+		"amountOf": "{paid} of {total}",
+		"archive": "Archive",
+		"archived": "Archived",
+		"countOf": "{paid} of {total}",
+		"done": "Completed",
+		"empty": "No plans to show.",
+		"hideInstalments": "Hide instalments",
+		"instalmentCount": "{paid}/{total} instalments",
+		"nextDue": "Next due",
+		"noInstalments": "No instalments generated.",
+		"overdueCount_one": "{n} overdue instalment",
+		"overdueCount_other": "{n} overdue instalments",
+		"recurring": "Recurring",
+		"remaining": "Remaining",
+		"restore": "Restore",
+		"showInstalments": "Show instalments"
+	},
+	"categories": {
+		"namePlaceholder": "Category name",
+		"new": "New category",
+		"remove": "Delete {name}",
+		"removeNote": "Deleting a category leaves its plans uncategorized; no plan is deleted.",
+		"title": "Categories"
+	},
+	"clearFilters": "Clear ({n})",
+	"colors": {
+		"amber": "Amber",
+		"blue": "Blue",
+		"cyan": "Cyan",
+		"emerald": "Green",
+		"purple": "Purple",
+		"rose": "Rose"
+	},
+	"csv": {
+		"amount": "Amount",
+		"category": "Category",
+		"dueDate": "Due date",
+		"instalment": "Instalment no.",
+		"note": "Note",
+		"paidDate": "Payment date",
+		"plan": "Plan",
+		"status": "Status"
+	},
+	"currencies": {
+		"eur": "Euro",
+		"rial": "Rial",
+		"toman": "Toman",
+		"usd": "US Dollar"
+	},
+	"defaults": {
+		"categoryName": "Untitled",
+		"planTitle": "Untitled"
+	},
+	"defer": {
+		"confirm": "Move",
+		"current": "Current due date: {date}",
+		"newDate": "New date",
+		"newDateHint": "Alerts for this instalment will be rescheduled.",
+		"title": "Postpone"
+	},
+	"deleteConfirm": "\"{title}\" and all of its instalments will be deleted. This cannot be undone.",
+	"deleteHint": "If you only want it out of the list, archive it instead.",
+	"due": {
+		"in_one": "in {n} day",
+		"in_other": "in {n} days",
+		"late_one": "{n} day late",
+		"late_other": "{n} days late",
+		"noDate": "No date",
+		"today": "Today",
+		"tomorrow": "Tomorrow",
+		"yesterday": "Yesterday"
+	},
+	"empty": "No due dates to show.",
+	"enable": "Enable",
+	"errors": {
+		"invalidJson": "The JSON file is not valid.",
+		"notExport": "This file is not a Schedules export."
+	},
+	"filters": {
+		"all": "All",
+		"overdue": "Overdue",
+		"paid": "Paid",
+		"unpaid": "Unpaid"
+	},
+	"icons": {
+		"bell": "Bell",
+		"home": "Home",
+		"receipt": "Receipt",
+		"repeat": "Repeat",
+		"shield": "Shield",
+		"wallet": "Wallet"
+	},
+	"instalment": {
+		"amount": "Amount ({currency})",
+		"dueDate": "Due date",
+		"editTitle": "Edit instalment {n}",
+		"notePlaceholder": "Reference number, payment method",
+		"originalDate": "Original date: {date}",
+		"paid": "Paid",
+		"paidDate": "Payment date"
+	},
+	"instalmentN": "Instalment {n}",
+	"loading": "Loading…",
+	"percent": "{n}%",
+	"periods": {
+		"biannual": "Every 6 months",
+		"biweekly": "Every 2 weeks",
+		"monthly": "Monthly",
+		"once": "Once",
+		"quarterly": "Quarterly",
+		"weekly": "Weekly",
+		"yearly": "Yearly"
+	},
+	"plan": {
+		"alerts": "Alerts",
+		"amountEach": "Amount per instalment ({currency})",
+		"amountHint": "Leave empty for reminders with no amount.",
+		"category": "Category",
+		"count": "Number of instalments",
+		"daysBefore": "Days before",
+		"delete": "Delete plan",
+		"editTitle": "Edit plan",
+		"hour": "Hour",
+		"minute": "Minute",
+		"newTitle": "New plan",
+		"noAlerts": "No alerts set; this plan will not send notifications.",
+		"noCategory": "No category",
+		"note": "Note",
+		"notePlaceholder": "Account number, contract number, any other details",
+		"openEnded": "No end date (recurring)",
+		"openEndedHint": "For rent, subscriptions and bills with no fixed number of instalments.",
+		"period": "Period",
+		"regenerateWarning": "Unpaid dates will be rebuilt. Paid instalments are left untouched.",
+		"removeAlert": "Remove alert",
+		"startDate": "First due date",
+		"startDateHint": "Later due dates are generated from this date.",
+		"title": "Title",
+		"titlePlaceholder": "e.g. Mortgage, electricity bill, domain renewal",
+		"total": "Total amount ({currency})",
+		"totalHint": "Optional; any remainder goes on the last instalment."
+	},
+	"row": {
+		"edit": "Edit",
+		"editInstalment": "Edit instalment",
+		"markPaid": "Mark as paid",
+		"markUnpaid": "Mark as unpaid",
+		"undo": "Undo"
+	},
+	"searchPlaceholder": "Search plans…",
+	"seed": {
+		"categories": {
+			"bill": "Bill",
+			"insurance": "Insurance",
+			"loan": "Loan",
+			"other": "Other",
+			"rent": "Rent",
+			"subscription": "Subscription"
+		},
+		"loanNote": "This is a sample; feel free to edit or delete it.",
+		"loanTitle": "Sample loan",
+		"subscriptionTitle": "Cloud service subscription"
+	},
+	"showArchived": "Show archived plans",
+	"stats": {
+		"month": "This month",
+		"overdue": "Overdue",
+		"remaining": "Total remaining",
+		"soon": "Due soon"
+	},
+	"status": {
+		"overdue": "Overdue",
+		"paid": "Paid",
+		"soon": "Due soon",
+		"today": "Today",
+		"upcoming": "Upcoming"
+	},
+	"subtitle": "{plans} plans · {dues} due dates",
+	"table": {
+		"amount": "Amount",
+		"date": "Date",
+		"plan": "Plan",
+		"status": "Status"
+	},
+	"timeline": {
+		"later": "Later",
+		"month": "This month",
+		"overdue": "Overdue",
+		"paid": "Paid",
+		"today": "Today",
+		"week": "This week"
+	},
+	"title": "Due dates",
+	"toast": {
+		"alertsDenied": "Notification permission was denied",
+		"alertsOn": "System alerts enabled",
+		"instalmentSaved": "Instalment saved",
+		"moved": "Due date moved",
+		"planDeleted": "Plan deleted",
+		"planSaved": "Plan saved"
+	},
+	"views": {
+		"calendar": "Calendar",
+		"cards": "Cards",
+		"table": "Table",
+		"timeline": "Timeline"
+	}
+}

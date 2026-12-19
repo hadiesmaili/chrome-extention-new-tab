@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setLocale } from "../src/i18n/index.js";
 import {
 	addDays,
 	addJalaliMonths,
@@ -13,6 +14,9 @@ import {
 	parseJalaliInput,
 	toJalali,
 } from "../src/lib/jalali.js";
+
+// These assertions pin the Persian output; English has its own test below.
+setLocale("fa");
 
 /**
  * Anchors taken from dates with independently known Jalali equivalents —

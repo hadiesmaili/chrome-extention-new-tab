@@ -1,0 +1,47 @@
+{
+	"greeting": {
+		"evening": "Good evening",
+		"morning": "Good morning",
+		"night": "Good night",
+		"noon": "Good afternoon"
+	},
+	"jalaliMonths": [
+		"Farvardin",
+		"Ordibehesht",
+		"Khordad",
+		"Tir",
+		"Mordad",
+		"Shahrivar",
+		"Mehr",
+		"Aban",
+		"Azar",
+		"Dey",
+		"Bahman",
+		"Esfand"
+	],
+	"jalaliWeekdaysShort": ["S", "S", "M", "T", "W", "T", "F"],
+	"relative": {
+		"hours_one": "{n} hour ago",
+		"hours_other": "{n} hours ago",
+		"minutes_one": "{n} minute ago",
+		"minutes_other": "{n} minutes ago",
+		"now": "just now",
+		"seconds_one": "{n} second ago",
+		"seconds_other": "{n} seconds ago"
+	},
+	"seasons": {
+		"autumn": "Autumn",
+		"spring": "Spring",
+		"summer": "Summer",
+		"winter": "Winter"
+	},
+	"weekdays": {
+		"fri": "Friday",
+		"mon": "Monday",
+		"sat": "Saturday",
+		"sun": "Sunday",
+		"thu": "Thursday",
+		"tue": "Tuesday",
+		"wed": "Wednesday"
+	}
+}

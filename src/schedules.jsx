@@ -7,6 +7,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { t } from "./i18n/index.js";
 import { clearDueAlarmsFor, syncDueAlarms } from "./lib/browser";
 import { fromJalali, todayJalali } from "./lib/jalali";
 import {
@@ -29,7 +30,7 @@ import {
 import { schedulesDb } from "./lib/schedulesdb";
 
 /**
- * Owns the «سررسید» plans, their instalments and their categories.
+ * Owns the Schedules plans, their instalments and their categories.
  *
  * Mounted above the tab switch like `TasksProvider`, for the same two reasons:
  * the dashboard widget and the tab badge read these totals from every tab, and
@@ -58,17 +59,18 @@ const HORIZON = 12;
 function seedPlans(categories) {
 	const today = todayJalali();
 	if (!today) return { plans: [], instalments: [] };
-	const category = (name) =>
-		categories.find((c) => c.name === name)?.id ?? null;
+	// Found by icon, not by name: category names are translated, editable data.
+	const category = (icon) =>
+		categories.find((c) => c.icon === icon)?.id ?? null;
 	// Starts on the first of the current Jalali month, so the seeded rows always
 	// straddle "now" and the views have something in every bucket.
 	const firstOfMonth = fromJalali(today.year, today.month, 1);
 
 	const loan = normalizePlan(
 		emptyPlan({
-			title: "وام نمونه",
-			note: "یک نمونه است؛ آزادانه ویرایش یا حذفش کنید.",
-			categoryId: category("وام"),
+			title: t("schedules.seed.loanTitle"),
+			note: t("schedules.seed.loanNote"),
+			categoryId: category("wallet"),
 			amount: 2500000,
 			count: 6,
 			period: "monthly",
@@ -78,8 +80,8 @@ function seedPlans(categories) {
 	);
 	const subscription = normalizePlan(
 		emptyPlan({
-			title: "اشتراک سرویس ابری",
-			categoryId: category("اشتراک"),
+			title: t("schedules.seed.subscriptionTitle"),
+			categoryId: category("repeat"),
 			amount: 450000,
 			period: "monthly",
 			openEnded: true,

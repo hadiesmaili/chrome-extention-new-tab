@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { getIntlLocale } from "../i18n/index.js";
+import { useT } from "../i18n/react";
 import {
 	hasDueAlertPermission,
 	isExtension,
@@ -7,6 +9,7 @@ import {
 import { toFa } from "../lib/datetime";
 import {
 	fromJalali,
+	JALALI_WEEKDAYS,
 	jalaliLabel,
 	jalaliMonthGrid,
 	jalaliMonthLabel,
@@ -52,7 +55,6 @@ import {
 	Switch,
 	Textarea,
 	useToast,
-	WEEKDAY_COLUMNS,
 } from "./ui";
 
 const num = (v, fa) => (fa ? toFa(v) : String(v));
@@ -94,10 +96,11 @@ function PlanDialog({
 	onClose,
 	onSave,
 }) {
-	// A new plan starts with the alert rule configured in «تنظیمات», so the
+	const t = useT();
+	// A new plan starts with the alert rule configured in Settings, so the
 	// common case needs no editing here at all. `seed` pre-fills fields of a
 	// plan that does not exist yet (a calendar day's date); unlike `plan` it
-	// leaves this a creation, so the dialog still says «طرح تازه» and the save
+	// leaves this a creation, so the dialog still says "New plan" and the save
 	// still generates instalments.
 	const blank = useCallback(
 		() => emptyPlan({ alerts: [emptyAlert(alertDefault)], ...seed }),
@@ -141,13 +144,15 @@ function PlanDialog({
 	return (
 		<Modal
 			open={open}
-			title={plan ? "ویرایش طرح" : "طرح تازه"}
+			title={
+				plan ? t("schedules.plan.editTitle") : t("schedules.plan.newTitle")
+			}
 			onClose={onClose}
 			size="lg"
 			footer={
 				<>
 					<Button variant="subtle" onClick={onClose}>
-						انصراف
+						{t("schedules.actions.cancel")}
 					</Button>
 					<Button
 						variant="primary"
@@ -155,27 +160,27 @@ function PlanDialog({
 						onClick={() => onSave(draft, { regenerate: shapeChanged })}
 					>
 						<Icons.check className="w-4 h-4" />
-						ذخیره
+						{t("schedules.actions.save")}
 					</Button>
 				</>
 			}
 		>
-			<Field label="عنوان">
+			<Field label={t("schedules.plan.title")}>
 				<Input
 					value={draft.title}
 					onChange={(e) => set({ title: e.target.value })}
-					placeholder="مثلاً وام مسکن، قبض برق، تمدید دامنه"
+					placeholder={t("schedules.plan.titlePlaceholder")}
 					autoFocus
 				/>
 			</Field>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-				<Field label="دسته">
+				<Field label={t("schedules.plan.category")}>
 					<Select
 						value={draft.categoryId ?? ""}
 						onChange={(e) => set({ categoryId: e.target.value || null })}
 					>
-						<option value="">بدون دسته</option>
+						<option value="">{t("schedules.plan.noCategory")}</option>
 						{categories.map((category) => (
 							<option key={category.id} value={category.id}>
 								{category.name}
@@ -183,7 +188,7 @@ function PlanDialog({
 						))}
 					</Select>
 				</Field>
-				<Field label="دوره">
+				<Field label={t("schedules.plan.period")}>
 					<Select
 						value={draft.period}
 						onChange={(e) => set({ period: e.target.value })}
@@ -199,8 +204,8 @@ function PlanDialog({
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				<Field
-					label="تاریخ نخستین سررسید"
-					hint="سررسیدهای بعدی از همین تاریخ ساخته می‌شوند."
+					label={t("schedules.plan.startDate")}
+					hint={t("schedules.plan.startDateHint")}
 				>
 					<JalaliDatePicker
 						value={draft.startAt}
@@ -210,13 +215,15 @@ function PlanDialog({
 					/>
 				</Field>
 				<Field
-					label={`مبلغ هر قسط (${currencyLabel(currency)})`}
-					hint="برای یادآورهای بدون مبلغ، خالی بگذارید."
+					label={t("schedules.plan.amountEach", {
+						currency: currencyLabel(currency),
+					})}
+					hint={t("schedules.plan.amountHint")}
 				>
 					<Input
 						value={draft.amount ? formatNumber(draft.amount, fa) : ""}
 						onChange={(e) => set({ amount: parseAmountInput(e.target.value) })}
-						placeholder="۰"
+						placeholder={num(0, fa)}
 						inputMode="numeric"
 						dir="ltr"
 						className="text-center"
@@ -228,12 +235,12 @@ function PlanDialog({
 				<Switch
 					checked={draft.openEnded}
 					onChange={(v) => set({ openEnded: v })}
-					label="بدون پایان (تکرارشونده)"
-					hint="برای اجاره، اشتراک و قبض که تعداد قسط مشخصی ندارند."
+					label={t("schedules.plan.openEnded")}
+					hint={t("schedules.plan.openEndedHint")}
 				/>
 				{!draft.openEnded && (
 					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-						<Field label="تعداد اقساط">
+						<Field label={t("schedules.plan.count")}>
 							<Input
 								value={num(draft.count, fa)}
 								onChange={(e) =>
@@ -245,15 +252,17 @@ function PlanDialog({
 							/>
 						</Field>
 						<Field
-							label={`مبلغ کل (${currencyLabel(currency)})`}
-							hint="اختیاری؛ باقیمانده روی قسط آخر می‌نشیند."
+							label={t("schedules.plan.total", {
+								currency: currencyLabel(currency),
+							})}
+							hint={t("schedules.plan.totalHint")}
 						>
 							<Input
 								value={draft.total ? formatNumber(draft.total, fa) : ""}
 								onChange={(e) =>
 									set({ total: parseAmountInput(e.target.value) })
 								}
-								placeholder="۰"
+								placeholder={num(0, fa)}
 								inputMode="numeric"
 								dir="ltr"
 								className="text-center"
@@ -268,22 +277,22 @@ function PlanDialog({
 				<div className="flex items-center justify-between gap-2">
 					<span className="text-xs font-semibold text-fgBody flex items-center gap-1.5">
 						<Icons.bell className="w-3.5 h-3.5" />
-						هشدارها
+						{t("schedules.plan.alerts")}
 					</span>
 					<Button variant="subtle" onClick={addAlert}>
 						<Icons.plus className="w-3.5 h-3.5" />
-						افزودن
+						{t("schedules.actions.add")}
 					</Button>
 				</div>
 				{!draft.alerts?.length && (
 					<p className="text-[11px] text-fgSubtle">
-						هشداری تنظیم نشده؛ این طرح اعلانی نمی‌فرستد.
+						{t("schedules.plan.noAlerts")}
 					</p>
 				)}
 				{draft.alerts?.map((alert) => (
 					<div key={alert.id} className="flex items-end gap-2">
 						<div className="flex-1">
-							<Field label="چند روز قبل">
+							<Field label={t("schedules.plan.daysBefore")}>
 								<Input
 									value={num(alert.days, fa)}
 									onChange={(e) =>
@@ -298,7 +307,7 @@ function PlanDialog({
 							</Field>
 						</div>
 						<div className="w-24">
-							<Field label="ساعت">
+							<Field label={t("schedules.plan.hour")}>
 								<Select
 									value={alert.hour}
 									onChange={(e) =>
@@ -314,7 +323,7 @@ function PlanDialog({
 							</Field>
 						</div>
 						<div className="w-24">
-							<Field label="دقیقه">
+							<Field label={t("schedules.plan.minute")}>
 								<Select
 									value={alert.minute}
 									onChange={(e) =>
@@ -333,7 +342,7 @@ function PlanDialog({
 							type="button"
 							onClick={() => removeAlert(alert.id)}
 							className="w-10 h-10 shrink-0 rounded-xl bg-rose-500/10 border border-rose-500/30 text-dangerSoft hover:bg-rose-500/20 transition flex items-center justify-center"
-							aria-label="حذف هشدار"
+							aria-label={t("schedules.plan.removeAlert")}
 						>
 							<Icons.trash className="w-4 h-4" />
 						</button>
@@ -341,18 +350,18 @@ function PlanDialog({
 				))}
 			</div>
 
-			<Field label="یادداشت">
+			<Field label={t("schedules.plan.note")}>
 				<Textarea
 					value={draft.note}
 					onChange={(e) => set({ note: e.target.value })}
 					rows={2}
-					placeholder="شماره حساب، شماره قرارداد، هر توضیح دیگر"
+					placeholder={t("schedules.plan.notePlaceholder")}
 				/>
 			</Field>
 
 			{plan && shapeChanged && (
 				<p className="text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
-					تاریخ‌های پرداخت‌نشده بازسازی می‌شوند. اقساط پرداخت‌شده دست‌نخورده می‌مانند.
+					{t("schedules.plan.regenerateWarning")}
 				</p>
 			)}
 		</Modal>
@@ -362,6 +371,7 @@ function PlanDialog({
 /* ------------------------------------------------------- instalment edit -- */
 
 function InstalmentDialog({ open, row, currency, fa, onClose, onSave }) {
+	const t = useT();
 	const [draft, setDraft] = useState(() => row);
 
 	useEffect(() => {
@@ -374,21 +384,21 @@ function InstalmentDialog({ open, row, currency, fa, onClose, onSave }) {
 	return (
 		<Modal
 			open={open}
-			title={`ویرایش قسط ${num(draft.index, fa)}`}
+			title={t("schedules.instalment.editTitle", { n: num(draft.index, fa) })}
 			onClose={onClose}
 			footer={
 				<>
 					<Button variant="subtle" onClick={onClose}>
-						انصراف
+						{t("schedules.actions.cancel")}
 					</Button>
 					<Button variant="primary" onClick={() => onSave(draft)}>
 						<Icons.check className="w-4 h-4" />
-						ذخیره
+						{t("schedules.actions.save")}
 					</Button>
 				</>
 			}
 		>
-			<Field label="تاریخ سررسید">
+			<Field label={t("schedules.instalment.dueDate")}>
 				<JalaliDatePicker
 					value={draft.dueAt}
 					onChange={(ts) => set({ dueAt: ts })}
@@ -396,7 +406,11 @@ function InstalmentDialog({ open, row, currency, fa, onClose, onSave }) {
 					clearable={false}
 				/>
 			</Field>
-			<Field label={`مبلغ (${currencyLabel(currency)})`}>
+			<Field
+				label={t("schedules.instalment.amount", {
+					currency: currencyLabel(currency),
+				})}
+			>
 				<Input
 					value={draft.amount ? formatNumber(draft.amount, fa) : ""}
 					onChange={(e) => set({ amount: parseAmountInput(e.target.value) })}
@@ -410,10 +424,10 @@ function InstalmentDialog({ open, row, currency, fa, onClose, onSave }) {
 				onChange={(v) =>
 					set({ paid: v, paidAt: v ? (draft.paidAt ?? Date.now()) : null })
 				}
-				label="پرداخت شده"
+				label={t("schedules.instalment.paid")}
 			/>
 			{draft.paid && (
-				<Field label="تاریخ پرداخت">
+				<Field label={t("schedules.instalment.paidDate")}>
 					<JalaliDatePicker
 						value={draft.paidAt}
 						onChange={(ts) => set({ paidAt: ts })}
@@ -422,17 +436,19 @@ function InstalmentDialog({ open, row, currency, fa, onClose, onSave }) {
 					/>
 				</Field>
 			)}
-			<Field label="یادداشت">
+			<Field label={t("schedules.plan.note")}>
 				<Textarea
 					value={draft.note}
 					onChange={(e) => set({ note: e.target.value })}
 					rows={2}
-					placeholder="شماره پیگیری، روش پرداخت"
+					placeholder={t("schedules.instalment.notePlaceholder")}
 				/>
 			</Field>
 			{draft.originalDueAt && (
 				<p className="text-[11px] text-fgSubtle">
-					تاریخ اولیه: {jalaliLabel(draft.originalDueAt, fa)}
+					{t("schedules.instalment.originalDate", {
+						date: jalaliLabel(draft.originalDueAt, fa),
+					})}
 				</p>
 			)}
 		</Modal>
@@ -442,6 +458,7 @@ function InstalmentDialog({ open, row, currency, fa, onClose, onSave }) {
 /* ---------------------------------------------------------- defer dialog -- */
 
 function DeferDialog({ open, row, fa, onClose, onConfirm }) {
+	const t = useT();
 	const [target, setTarget] = useState(null);
 
 	useEffect(() => {
@@ -452,27 +469,30 @@ function DeferDialog({ open, row, fa, onClose, onConfirm }) {
 	return (
 		<Modal
 			open={open}
-			title="به‌تعویق انداختن"
+			title={t("schedules.defer.title")}
 			onClose={onClose}
 			footer={
 				<>
 					<Button variant="subtle" onClick={onClose}>
-						انصراف
+						{t("schedules.actions.cancel")}
 					</Button>
 					<Button
 						variant="amber"
 						disabled={!target || target === row.dueAt}
 						onClick={() => onConfirm(target)}
 					>
-						انتقال
+						{t("schedules.defer.confirm")}
 					</Button>
 				</>
 			}
 		>
 			<p className="text-xs text-fgMuted">
-				سررسید فعلی: {jalaliLabel(row.dueAt, fa)}
+				{t("schedules.defer.current", { date: jalaliLabel(row.dueAt, fa) })}
 			</p>
-			<Field label="تاریخ تازه" hint="هشدارهای این قسط دوباره زمان‌بندی می‌شوند.">
+			<Field
+				label={t("schedules.defer.newDate")}
+				hint={t("schedules.defer.newDateHint")}
+			>
 				<JalaliDatePicker
 					value={target}
 					onChange={setTarget}
@@ -486,18 +506,18 @@ function DeferDialog({ open, row, fa, onClose, onConfirm }) {
 
 /* ------------------------------------------------------- category editor -- */
 
-// No digits are rendered here, so this dialog takes no `fa` flag.
 function CategoryDialog({ open, categories, onClose, onSave, onRemove }) {
+	const t = useT();
 	const [draft, setDraft] = useState(() => emptyCategory());
 
 	return (
 		<Modal
 			open={open}
-			title="دسته‌ها"
+			title={t("schedules.categories.title")}
 			onClose={onClose}
 			footer={
 				<Button variant="subtle" onClick={onClose}>
-					بستن
+					{t("schedules.actions.close")}
 				</Button>
 			}
 		>
@@ -523,7 +543,7 @@ function CategoryDialog({ open, categories, onClose, onSave, onRemove }) {
 							>
 								{COLORS.map((color) => (
 									<option key={color} value={color}>
-										{color}
+										{t(`schedules.colors.${color}`)}
 									</option>
 								))}
 							</Select>
@@ -534,7 +554,7 @@ function CategoryDialog({ open, categories, onClose, onSave, onRemove }) {
 							>
 								{CATEGORY_ICONS.map((icon) => (
 									<option key={icon} value={icon}>
-										{icon}
+										{t(`schedules.icons.${icon}`)}
 									</option>
 								))}
 							</Select>
@@ -542,7 +562,9 @@ function CategoryDialog({ open, categories, onClose, onSave, onRemove }) {
 								type="button"
 								onClick={() => onRemove(category.id)}
 								className="w-9 h-9 shrink-0 rounded-lg bg-rose-500/10 border border-rose-500/30 text-dangerSoft hover:bg-rose-500/20 transition flex items-center justify-center"
-								aria-label={`حذف ${category.name}`}
+								aria-label={t("schedules.categories.remove", {
+									name: category.name,
+								})}
 							>
 								<Icons.trash className="w-3.5 h-3.5" />
 							</button>
@@ -553,11 +575,11 @@ function CategoryDialog({ open, categories, onClose, onSave, onRemove }) {
 
 			<div className="flex items-end gap-2 pt-2 border-t border-borderDark/60">
 				<div className="flex-1">
-					<Field label="دستهٔ تازه">
+					<Field label={t("schedules.categories.new")}>
 						<Input
 							value={draft.name}
 							onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-							placeholder="نام دسته"
+							placeholder={t("schedules.categories.namePlaceholder")}
 						/>
 					</Field>
 				</div>
@@ -570,11 +592,11 @@ function CategoryDialog({ open, categories, onClose, onSave, onRemove }) {
 					}}
 				>
 					<Icons.plus className="w-4 h-4" />
-					افزودن
+					{t("schedules.actions.add")}
 				</Button>
 			</div>
 			<p className="text-[11px] text-fgSubtle">
-				حذف یک دسته، طرح‌های آن را بی‌دسته می‌کند — هیچ طرحی حذف نمی‌شود.
+				{t("schedules.categories.removeNote")}
 			</p>
 		</Modal>
 	);
@@ -583,10 +605,13 @@ function CategoryDialog({ open, categories, onClose, onSave, onRemove }) {
 /* -------------------------------------------------------------- row chip -- */
 
 function StatusChip({ row, fa }) {
+	const t = useT();
 	const late = daysOverdue(row, Date.now());
 	return (
 		<Pill tone={row.status?.tone ?? "cyan"}>
-			{late ? `${num(late, fa)} روز تاخیر` : row.status?.label}
+			{late
+				? t("schedules.due.late", { count: late, n: num(late, fa) })
+				: row.status?.label}
 		</Pill>
 	);
 }
@@ -601,6 +626,7 @@ function InstalmentRow({
 	onEdit,
 	onDefer,
 }) {
+	const t = useT();
 	const tone = accent(row.plan.categoryColor ?? "emerald");
 	return (
 		<div
@@ -620,7 +646,9 @@ function InstalmentRow({
 						? "bg-primary border-primary text-onPrimary"
 						: "border-borderDark hover:border-emerald-500"
 				}`}
-				aria-label={row.paid ? "برگرداندن به پرداخت‌نشده" : "پرداخت شد"}
+				aria-label={
+					row.paid ? t("schedules.row.markUnpaid") : t("schedules.row.markPaid")
+				}
 			>
 				{row.paid && <Icons.check className="w-3.5 h-3.5" />}
 			</button>
@@ -634,7 +662,7 @@ function InstalmentRow({
 					</span>
 					{!compact && (
 						<span className="text-[10px] text-fgSubtle shrink-0">
-							قسط {num(row.index, fa)}
+							{t("schedules.instalmentN", { n: num(row.index, fa) })}
 						</span>
 					)}
 				</div>
@@ -656,8 +684,8 @@ function InstalmentRow({
 						type="button"
 						onClick={() => onDefer(row)}
 						className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 text-warnSoft hover:bg-amber-500/20 transition flex items-center justify-center"
-						title="به‌تعویق انداختن"
-						aria-label="به‌تعویق انداختن"
+						title={t("schedules.defer.title")}
+						aria-label={t("schedules.defer.title")}
 					>
 						<Icons.timer className="w-3.5 h-3.5" />
 					</button>
@@ -666,8 +694,8 @@ function InstalmentRow({
 					type="button"
 					onClick={() => onEdit(row)}
 					className="w-8 h-8 rounded-lg bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
-					title="ویرایش"
-					aria-label="ویرایش قسط"
+					title={t("schedules.row.edit")}
+					aria-label={t("schedules.row.editInstalment")}
 				>
 					<Icons.pencil className="w-3.5 h-3.5" />
 				</button>
@@ -691,6 +719,7 @@ function CardsView({
 	onEditRow,
 	onDefer,
 }) {
+	const t = useT();
 	const [expanded, setExpanded] = useState(null);
 	const byId = useMemo(
 		() => new Map(categories.map((c) => [c.id, c])),
@@ -700,7 +729,7 @@ function CardsView({
 	if (!plans.length) {
 		return (
 			<p className="text-xs text-fgMuted text-center py-10">
-				طرحی برای نمایش نیست.
+				{t("schedules.cards.empty")}
 			</p>
 		);
 	}
@@ -741,15 +770,19 @@ function CardsView({
 										)}
 										{plan.openEnded ? (
 											<span className="text-[10px] text-fgSubtle">
-												تکرارشونده
+												{t("schedules.cards.recurring")}
 											</span>
 										) : (
 											<span className="text-[10px] text-fgSubtle">
-												{num(progress.paidCount, fa)}/{num(progress.count, fa)}{" "}
-												قسط
+												{t("schedules.cards.instalmentCount", {
+													paid: num(progress.paidCount, fa),
+													total: num(progress.count, fa),
+												})}
 											</span>
 										)}
-										{plan.archived && <Pill tone="rose">بایگانی</Pill>}
+										{plan.archived && (
+											<Pill tone="rose">{t("schedules.cards.archived")}</Pill>
+										)}
 									</div>
 								</div>
 							</div>
@@ -758,7 +791,7 @@ function CardsView({
 									type="button"
 									onClick={() => onEditPlan(plan)}
 									className="w-8 h-8 rounded-lg bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
-									aria-label="ویرایش طرح"
+									aria-label={t("schedules.plan.editTitle")}
 								>
 									<Icons.pencil className="w-3.5 h-3.5" />
 								</button>
@@ -766,7 +799,11 @@ function CardsView({
 									type="button"
 									onClick={() => onToggleArchived(plan.id)}
 									className="w-8 h-8 rounded-lg bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
-									aria-label={plan.archived ? "بازگردانی" : "بایگانی"}
+									aria-label={
+										plan.archived
+											? t("schedules.cards.restore")
+											: t("schedules.cards.archive")
+									}
 								>
 									<Icons.archive className="w-3.5 h-3.5" />
 								</button>
@@ -774,7 +811,7 @@ function CardsView({
 									type="button"
 									onClick={() => onRemovePlan(plan)}
 									className="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/30 text-dangerSoft hover:bg-rose-500/20 transition flex items-center justify-center"
-									aria-label="حذف طرح"
+									aria-label={t("schedules.plan.delete")}
 								>
 									<Icons.trash className="w-3.5 h-3.5" />
 								</button>
@@ -794,28 +831,44 @@ function CardsView({
 							<div className="flex items-center justify-between text-[11px]">
 								<span className="text-fgMuted">
 									{progress.totalAmount > 0
-										? `${formatAmount(progress.paidAmount, { currency, fa })} از ${formatAmount(progress.totalAmount, { currency, fa })}`
-										: `${num(progress.paidCount, fa)} از ${num(progress.count, fa)}`}
+										? t("schedules.cards.amountOf", {
+												paid: formatAmount(progress.paidAmount, {
+													currency,
+													fa,
+												}),
+												total: formatAmount(progress.totalAmount, {
+													currency,
+													fa,
+												}),
+											})
+										: t("schedules.cards.countOf", {
+												paid: num(progress.paidCount, fa),
+												total: num(progress.count, fa),
+											})}
 								</span>
 								<span className={progress.done ? "text-brand" : tone.text}>
-									{num(progress.percent, fa)}٪
+									{t("schedules.percent", { n: num(progress.percent, fa) })}
 								</span>
 							</div>
 						</div>
 
 						<div className="grid grid-cols-2 gap-2">
 							<div className="rounded-xl bg-surface border border-borderDark/60 px-2.5 py-2">
-								<p className="text-[10px] text-fgSubtle">سررسید بعدی</p>
+								<p className="text-[10px] text-fgSubtle">
+									{t("schedules.cards.nextDue")}
+								</p>
 								<p className="text-xs text-fgBody truncate">
 									{progress.next
 										? jalaliLabel(progress.next.dueAt, fa)
 										: progress.done
-											? "تمام شد"
+											? t("schedules.cards.done")
 											: "—"}
 								</p>
 							</div>
 							<div className="rounded-xl bg-surface border border-borderDark/60 px-2.5 py-2">
-								<p className="text-[10px] text-fgSubtle">باقی‌مانده</p>
+								<p className="text-[10px] text-fgSubtle">
+									{t("schedules.cards.remaining")}
+								</p>
 								<p className="text-xs text-fgBody truncate tabular-nums">
 									{progress.remainingAmount > 0
 										? formatAmount(progress.remainingAmount, { currency, fa })
@@ -826,7 +879,10 @@ function CardsView({
 
 						{progress.overdueCount > 0 && (
 							<p className="text-[11px] text-dangerSoft bg-rose-500/10 border border-rose-500/30 rounded-xl px-2.5 py-1.5">
-								{num(progress.overdueCount, fa)} قسط عقب‌افتاده
+								{t("schedules.cards.overdueCount", {
+									count: progress.overdueCount,
+									n: num(progress.overdueCount, fa),
+								})}
 								{progress.overdueAmount > 0 &&
 									` — ${formatAmount(progress.overdueAmount, { currency, fa })}`}
 							</p>
@@ -840,7 +896,9 @@ function CardsView({
 							<Icons.chevron
 								className={`w-3.5 h-3.5 transition-transform ${open ? "rotate-180" : ""}`}
 							/>
-							{open ? "بستن اقساط" : "نمایش اقساط"}
+							{open
+								? t("schedules.cards.hideInstalments")
+								: t("schedules.cards.showInstalments")}
 						</button>
 
 						{open && (
@@ -862,7 +920,7 @@ function CardsView({
 								))}
 								{!progress.rows.length && (
 									<p className="text-[11px] text-fgSubtle text-center py-2">
-										قسطی ساخته نشده.
+										{t("schedules.cards.noInstalments")}
 									</p>
 								)}
 							</div>
@@ -875,11 +933,12 @@ function CardsView({
 }
 
 function TimelineView({ rows, currency, fa, onToggle, onEditRow, onDefer }) {
+	const t = useT();
 	const groups = useMemo(() => groupByTimeline(rows), [rows]);
 	if (!groups.length) {
 		return (
 			<p className="text-xs text-fgMuted text-center py-10">
-				سررسیدی برای نمایش نیست.
+				{t("schedules.empty")}
 			</p>
 		);
 	}
@@ -897,7 +956,7 @@ function TimelineView({ rows, currency, fa, onToggle, onEditRow, onDefer }) {
 										: "text-fgBody"
 							}`}
 						>
-							{group.label}
+							{t(`schedules.timeline.${group.id}`)}
 							<span className="text-fgSubtle font-normal">
 								{" "}
 								({num(group.rows.length, fa)})
@@ -929,6 +988,7 @@ function TimelineView({ rows, currency, fa, onToggle, onEditRow, onDefer }) {
 }
 
 function CalendarView({ rows, currency, fa, onEditRow, onAddOnDay }) {
+	const t = useT();
 	const [cursor, setCursor] = useState(() => {
 		const today = todayJalali();
 		return today
@@ -966,9 +1026,9 @@ function CalendarView({ rows, currency, fa, onEditRow, onAddOnDay }) {
 					type="button"
 					onClick={() => step(-1)}
 					className="w-9 h-9 rounded-xl bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
-					aria-label="ماه قبل"
+					aria-label={t("schedules.calendar.prev")}
 				>
-					<Icons.chevron className="w-4 h-4 -rotate-90" />
+					<Icons.chevron className="w-4 h-4 rotate-90 rtl:-rotate-90" />
 				</button>
 				<div className="text-center">
 					<p className="text-sm font-bold text-fg">
@@ -976,7 +1036,9 @@ function CalendarView({ rows, currency, fa, onEditRow, onAddOnDay }) {
 					</p>
 					{monthTotal > 0 && (
 						<p className="text-[11px] text-fgMuted tabular-nums">
-							{formatAmount(monthTotal, { currency, fa })} پرداخت‌نشده
+							{t("schedules.calendar.unpaidTotal", {
+								amount: formatAmount(monthTotal, { currency, fa }),
+							})}
 						</p>
 					)}
 				</div>
@@ -984,17 +1046,21 @@ function CalendarView({ rows, currency, fa, onEditRow, onAddOnDay }) {
 					type="button"
 					onClick={() => step(1)}
 					className="w-9 h-9 rounded-xl bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
-					aria-label="ماه بعد"
+					aria-label={t("schedules.calendar.next")}
 				>
-					<Icons.chevron className="w-4 h-4 rotate-90" />
+					<Icons.chevron className="w-4 h-4 -rotate-90 rtl:rotate-90" />
 				</button>
 			</div>
 
 			{/* Same Saturday-first columns as the date picker. */}
 			<div className="grid grid-cols-7 gap-1 text-center">
-				{WEEKDAY_COLUMNS.map((column) => (
-					<div key={column.id} className="text-[10px] text-fgSubtle py-1">
-						{column.label}
+				{JALALI_WEEKDAYS.map((label, index) => (
+					<div
+						// biome-ignore lint/suspicious/noArrayIndexKey: fixed seven columns
+						key={index}
+						className="text-[10px] text-fgSubtle py-1"
+					>
+						{label}
 					</div>
 				))}
 			</div>
@@ -1024,7 +1090,7 @@ function CalendarView({ rows, currency, fa, onEditRow, onAddOnDay }) {
 						>
 							{/* The empty part of the cell is itself an add button, sitting
 							    behind the content so the row chips and the hover actions
-							    keep their own clicks. The visible «+» carries the label. */}
+							    keep their own clicks. The visible "+" carries the label. */}
 							<button
 								type="button"
 								onClick={() => onAddOnDay(cell)}
@@ -1032,16 +1098,18 @@ function CalendarView({ rows, currency, fa, onEditRow, onAddOnDay }) {
 								aria-hidden="true"
 								className="absolute inset-0 rounded-xl cursor-pointer"
 							/>
-							{/* Hover actions: «+» always, and a pencil for the day's first
+							{/* Hover actions: "+" always, and a pencil for the day's first
 							    row when it has one. They sit above the day's own chips so a
 							    cell packed with rows still offers both. */}
-							<div className="absolute top-1 left-1 z-10 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
+							<div className="absolute top-1 start-1 z-10 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
 								{dayRows.length > 0 && (
 									<button
 										type="button"
 										onClick={() => onEditRow(dayRows[0])}
-										title="ویرایش سررسید"
-										aria-label={`ویرایش سررسید ${num(cell.day, fa)}`}
+										title={t("schedules.calendar.editDue")}
+										aria-label={t("schedules.calendar.editDueDay", {
+											n: num(cell.day, fa),
+										})}
 										className="w-5 h-5 rounded-md bg-elevated border border-borderDark text-fgSubtle hover:text-brand transition flex items-center justify-center"
 									>
 										<Icons.pencil className="w-3 h-3" />
@@ -1050,8 +1118,10 @@ function CalendarView({ rows, currency, fa, onEditRow, onAddOnDay }) {
 								<button
 									type="button"
 									onClick={() => onAddOnDay(cell)}
-									title="افزودن سررسید"
-									aria-label={`افزودن سررسید در روز ${num(cell.day, fa)}`}
+									title={t("schedules.calendar.addDue")}
+									aria-label={t("schedules.calendar.addDueDay", {
+										n: num(cell.day, fa),
+									})}
 									className="w-5 h-5 rounded-md bg-elevated border border-borderDark text-fgSubtle hover:text-brand transition flex items-center justify-center"
 								>
 									<Icons.plus className="w-3 h-3" />
@@ -1067,7 +1137,7 @@ function CalendarView({ rows, currency, fa, onEditRow, onAddOnDay }) {
 									key={row.id}
 									type="button"
 									onClick={() => onEditRow(row)}
-									className={`relative z-10 text-[9px] leading-tight text-right rounded px-1 py-0.5 truncate transition ${
+									className={`relative z-10 text-[9px] leading-tight text-start rounded px-1 py-0.5 truncate transition ${
 										row.paid
 											? "bg-emerald-500/10 text-brandSoft line-through"
 											: row.status?.id === "overdue"
@@ -1081,7 +1151,9 @@ function CalendarView({ rows, currency, fa, onEditRow, onAddOnDay }) {
 							))}
 							{dayRows.length > 2 && (
 								<span className="text-[9px] text-fgSubtle px-1">
-									+{num(dayRows.length - 2, fa)} مورد
+									{t("schedules.calendar.more", {
+										n: num(dayRows.length - 2, fa),
+									})}
 								</span>
 							)}
 							{sum > 0 && dayRows.length <= 2 && (
@@ -1098,13 +1170,14 @@ function CalendarView({ rows, currency, fa, onEditRow, onAddOnDay }) {
 }
 
 const TABLE_SORTS = [
-	{ id: "due", label: "تاریخ" },
-	{ id: "amount", label: "مبلغ" },
-	{ id: "plan", label: "طرح" },
-	{ id: "status", label: "وضعیت" },
+	{ id: "due", labelKey: "schedules.table.date" },
+	{ id: "amount", labelKey: "schedules.table.amount" },
+	{ id: "plan", labelKey: "schedules.table.plan" },
+	{ id: "status", labelKey: "schedules.table.status" },
 ];
 
 function TableView({ rows, currency, fa, onToggle, onEditRow }) {
+	const t = useT();
 	const [sort, setSort] = useState("due");
 	const [desc, setDesc] = useState(false);
 
@@ -1115,7 +1188,7 @@ function TableView({ rows, currency, fa, onToggle, onEditRow }) {
 				case "amount":
 					return a.amount - b.amount;
 				case "plan":
-					return a.plan.title.localeCompare(b.plan.title, "fa");
+					return a.plan.title.localeCompare(b.plan.title, getIntlLocale());
 				case "status":
 					return (a.status?.id ?? "").localeCompare(b.status?.id ?? "");
 				default:
@@ -1128,7 +1201,7 @@ function TableView({ rows, currency, fa, onToggle, onEditRow }) {
 	if (!rows.length) {
 		return (
 			<p className="text-xs text-fgMuted text-center py-10">
-				سررسیدی برای نمایش نیست.
+				{t("schedules.empty")}
 			</p>
 		);
 	}
@@ -1142,7 +1215,7 @@ function TableView({ rows, currency, fa, onToggle, onEditRow }) {
 					<tr className="text-fgMuted">
 						<th className="w-8 py-2" />
 						{TABLE_SORTS.map((column) => (
-							<th key={column.id} className="text-right font-medium py-2 px-2">
+							<th key={column.id} className="text-start font-medium py-2 px-2">
 								<button
 									type="button"
 									onClick={() => {
@@ -1156,7 +1229,7 @@ function TableView({ rows, currency, fa, onToggle, onEditRow }) {
 										sort === column.id ? "text-fg font-bold" : "hover:text-fg"
 									}`}
 								>
-									{column.label}
+									{t(column.labelKey)}
 									{sort === column.id && (
 										<Icons.chevron
 											className={`w-3 h-3 ${desc ? "" : "rotate-180"}`}
@@ -1185,7 +1258,11 @@ function TableView({ rows, currency, fa, onToggle, onEditRow }) {
 											? "bg-primary border-primary text-onPrimary"
 											: "border-borderDark hover:border-emerald-500"
 									}`}
-									aria-label={row.paid ? "برگرداندن" : "پرداخت شد"}
+									aria-label={
+										row.paid
+											? t("schedules.row.undo")
+											: t("schedules.row.markPaid")
+									}
 								>
 									{row.paid && <Icons.check className="w-3.5 h-3.5" />}
 								</button>
@@ -1205,7 +1282,7 @@ function TableView({ rows, currency, fa, onToggle, onEditRow }) {
 									{row.plan.title}
 								</span>
 								<span className="text-[10px] text-fgSubtle">
-									قسط {num(row.index, fa)}
+									{t("schedules.instalmentN", { n: num(row.index, fa) })}
 								</span>
 							</td>
 							<td className="py-2 px-2">
@@ -1216,7 +1293,7 @@ function TableView({ rows, currency, fa, onToggle, onEditRow }) {
 									type="button"
 									onClick={() => onEditRow(row)}
 									className="w-8 h-8 rounded-lg bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
-									aria-label="ویرایش"
+									aria-label={t("schedules.row.edit")}
 								>
 									<Icons.pencil className="w-3.5 h-3.5" />
 								</button>
@@ -1232,6 +1309,7 @@ function TableView({ rows, currency, fa, onToggle, onEditRow }) {
 /* ----------------------------------------------------------------- panel -- */
 
 export default function Schedules() {
+	const t = useT();
 	const { state, setSettings } = useStore();
 	const {
 		ready,
@@ -1315,10 +1393,12 @@ export default function Schedules() {
 		const granted = await requestDueAlertPermission();
 		setAlertsAllowed(granted);
 		toast(
-			granted ? "هشدارهای سیستمی فعال شد" : "اجازهٔ اعلان داده نشد",
+			granted
+				? t("schedules.toast.alertsOn")
+				: t("schedules.toast.alertsDenied"),
 			granted ? "ok" : "error",
 		);
-	}, [toast]);
+	}, [toast, t]);
 
 	/* A click on a calendar day opens the plan dialog with that day already
 	   filled in, so the common case — "something is due on this date" — needs
@@ -1337,41 +1417,41 @@ export default function Schedules() {
 		async (draft, options) => {
 			await savePlan(draft, options);
 			setPlanDialog({ open: false, plan: null, seed: null });
-			toast("طرح ذخیره شد");
+			toast(t("schedules.toast.planSaved"));
 		},
-		[savePlan, toast],
+		[savePlan, toast, t],
 	);
 
 	const handleSaveRow = useCallback(
 		async (draft) => {
 			await saveInstalment(draft);
 			setRowDialog({ open: false, row: null });
-			toast("قسط ذخیره شد");
+			toast(t("schedules.toast.instalmentSaved"));
 		},
-		[saveInstalment, toast],
+		[saveInstalment, toast, t],
 	);
 
 	const handleDefer = useCallback(
 		async (target) => {
 			await deferInstalment(deferDialog.row.id, target);
 			setDeferDialog({ open: false, row: null });
-			toast("سررسید منتقل شد");
+			toast(t("schedules.toast.moved"));
 		},
-		[deferInstalment, deferDialog.row, toast],
+		[deferInstalment, deferDialog.row, toast, t],
 	);
 
 	const handleRemovePlan = useCallback(async () => {
 		await removePlan(confirmDelete.id);
 		setConfirmDelete(null);
-		toast("طرح حذف شد");
-	}, [removePlan, confirmDelete, toast]);
+		toast(t("schedules.toast.planDeleted"));
+	}, [removePlan, confirmDelete, toast, t]);
 
 	const filterCount = activeFilterCount(filters);
 
 	if (!ready) {
 		return (
 			<Card className="p-5">
-				<p className="text-xs text-fgMuted">در حال بارگذاری…</p>
+				<p className="text-xs text-fgMuted">{t("schedules.loading")}</p>
 			</Card>
 		);
 	}
@@ -1382,7 +1462,7 @@ export default function Schedules() {
 			<div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
 				{[
 					{
-						label: "عقب‌افتاده",
+						label: t("schedules.stats.overdue"),
 						value: num(stats.overdueCount, fa),
 						hint: stats.overdueAmount
 							? formatAmount(stats.overdueAmount, { currency, fa })
@@ -1390,7 +1470,7 @@ export default function Schedules() {
 						tone: stats.overdueCount ? "rose" : "emerald",
 					},
 					{
-						label: "نزدیک",
+						label: t("schedules.stats.soon"),
 						value: num(stats.soonCount, fa),
 						hint: stats.soonAmount
 							? formatAmount(stats.soonAmount, { currency, fa })
@@ -1398,7 +1478,7 @@ export default function Schedules() {
 						tone: "amber",
 					},
 					{
-						label: "این ماه",
+						label: t("schedules.stats.month"),
 						value: num(stats.monthCount, fa),
 						hint: stats.monthAmount
 							? formatAmount(stats.monthAmount, { currency, fa })
@@ -1406,10 +1486,10 @@ export default function Schedules() {
 						tone: "cyan",
 					},
 					{
-						label: "کل باقی‌مانده",
+						label: t("schedules.stats.remaining"),
 						value: stats.remainingAmount
 							? formatNumber(stats.remainingAmount, fa)
-							: "۰",
+							: num(0, fa),
 						hint: currencyLabel(currency),
 						tone: "purple",
 					},
@@ -1427,13 +1507,18 @@ export default function Schedules() {
 			<Card className="p-4 sm:p-5 space-y-4">
 				<CardHead
 					icon={<Icons.calendar className="w-4 h-4" />}
-					title="سررسید"
-					subtitle={`${num(visiblePlans.length, fa)} طرح · ${num(rows.length, fa)} سررسید`}
+					title={t("schedules.title")}
+					subtitle={t("schedules.subtitle", {
+						plans: num(visiblePlans.length, fa),
+						dues: num(rows.length, fa),
+					})}
 					aside={
 						<div className="flex items-center gap-2">
 							<Button variant="subtle" onClick={() => setCategoryDialog(true)}>
 								<Icons.tag className="w-3.5 h-3.5" />
-								<span className="hidden sm:inline">دسته‌ها</span>
+								<span className="hidden sm:inline">
+									{t("schedules.categories.title")}
+								</span>
 							</Button>
 							<Button
 								variant="primary"
@@ -1442,7 +1527,9 @@ export default function Schedules() {
 								}
 							>
 								<Icons.plus className="w-4 h-4" />
-								<span className="hidden sm:inline">طرح تازه</span>
+								<span className="hidden sm:inline">
+									{t("schedules.plan.newTitle")}
+								</span>
 							</Button>
 						</div>
 					}
@@ -1453,11 +1540,11 @@ export default function Schedules() {
 				{isExtension && !alertsAllowed && (
 					<div className="flex items-center justify-between gap-3 rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2.5">
 						<p className="text-[11px] text-warnSoft">
-							برای هشدار سیستمی، اجازهٔ اعلان و آلارم لازم است.
+							{t("schedules.alertsPrompt")}
 						</p>
 						<Button variant="amber" onClick={enableAlerts}>
 							<Icons.bell className="w-3.5 h-3.5" />
-							فعال‌سازی
+							{t("schedules.enable")}
 						</Button>
 					</div>
 				)}
@@ -1488,7 +1575,7 @@ export default function Schedules() {
 							onChange={(e) =>
 								setFilters((prev) => ({ ...prev, query: e.target.value }))
 							}
-							placeholder="جست‌وجو در طرح‌ها…"
+							placeholder={t("schedules.searchPlaceholder")}
 						/>
 					</div>
 
@@ -1516,7 +1603,7 @@ export default function Schedules() {
 						}
 						className="w-auto min-w-[7rem]"
 					>
-						<option value="">همهٔ دسته‌ها</option>
+						<option value="">{t("schedules.allCategories")}</option>
 						{categories.map((category) => (
 							<option key={category.id} value={category.id}>
 								{category.name}
@@ -1538,7 +1625,7 @@ export default function Schedules() {
 							}
 						>
 							<Icons.close className="w-3.5 h-3.5" />
-							پاک کردن ({num(filterCount, fa)})
+							{t("schedules.clearFilters", { n: num(filterCount, fa) })}
 						</Button>
 					)}
 				</div>
@@ -1601,7 +1688,7 @@ export default function Schedules() {
 						}
 						className="accent-emerald-500"
 					/>
-					نمایش طرح‌های بایگانی‌شده
+					{t("schedules.showArchived")}
 				</label>
 			</Card>
 
@@ -1641,27 +1728,24 @@ export default function Schedules() {
 
 			<Modal
 				open={Boolean(confirmDelete)}
-				title="حذف طرح"
+				title={t("schedules.plan.delete")}
 				onClose={() => setConfirmDelete(null)}
 				footer={
 					<>
 						<Button variant="subtle" onClick={() => setConfirmDelete(null)}>
-							انصراف
+							{t("schedules.actions.cancel")}
 						</Button>
 						<Button variant="danger" onClick={handleRemovePlan}>
 							<Icons.trash className="w-4 h-4" />
-							حذف
+							{t("schedules.actions.delete")}
 						</Button>
 					</>
 				}
 			>
 				<p className="text-xs text-fgBody">
-					«{confirmDelete?.title}» و همهٔ اقساط آن حذف می‌شوند. این کار بازگشت‌پذیر
-					نیست.
+					{t("schedules.deleteConfirm", { title: confirmDelete?.title ?? "" })}
 				</p>
-				<p className="text-[11px] text-fgSubtle">
-					اگر فقط می‌خواهید از فهرست کنار برود، بایگانی کنید.
-				</p>
+				<p className="text-[11px] text-fgSubtle">{t("schedules.deleteHint")}</p>
 			</Modal>
 		</div>
 	);

@@ -1,4 +1,4 @@
-// The «سررسید» model: plans, their generated instalments, categories, alert
+// The Schedules model: plans, their generated instalments, categories, alert
 // rules, and the filtering/summing the four views need.
 //
 // Same shape as `tasks.js` — no IndexedDB and no React, so the whole model runs
@@ -13,6 +13,7 @@
 
 // Extensions spelled out: the `node --test` loader does not resolve
 // extensionless relative imports the way Vite does.
+import { getLocale, t } from "../i18n/index.js";
 import { toFa } from "./datetime.js";
 import { addDays, addJalaliMonths, jalaliLabel, toJalali } from "./jalali.js";
 import { nanoId } from "./tools.js";
@@ -40,7 +41,7 @@ const clampTitle = (v, fallback = "") => {
 
 const clampNote = (v) => String(v ?? "").slice(0, 2000);
 
-/** Amounts are integers in the smallest unit the user types (تومان by default). */
+/** Amounts are integers in the smallest unit the user types (Toman by default). */
 const clampAmount = (v) => {
 	const n = Math.round(Number(v));
 	if (!Number.isFinite(n) || n < 0) return 0;
@@ -79,35 +80,76 @@ export const emptyCategory = (patch = {}) => ({
 export function normalizeCategory(raw) {
 	return {
 		id: String(raw?.id || nanoId()),
-		name: clampName(raw?.name, "بدون نام"),
+		name: clampName(raw?.name, t("schedules.defaults.categoryName")),
 		color: clampColor(raw?.color),
 		icon: clampIcon(raw?.icon),
 	};
 }
 
-/** What a fresh install starts with; all of it is user-editable. */
+/**
+ * What a fresh install starts with; all of it is user-editable. Names are
+ * stored data from here on, so they are translated once, in the language the
+ * profile was created in.
+ */
 export const seedCategories = () => [
-	{ id: nanoId(), name: "وام", color: "rose", icon: "wallet" },
-	{ id: nanoId(), name: "قبض", color: "amber", icon: "receipt" },
-	{ id: nanoId(), name: "اشتراک", color: "cyan", icon: "repeat" },
-	{ id: nanoId(), name: "بیمه", color: "blue", icon: "shield" },
-	{ id: nanoId(), name: "اجاره", color: "purple", icon: "home" },
-	{ id: nanoId(), name: "سایر", color: "emerald", icon: "bell" },
+	{
+		id: nanoId(),
+		name: t("schedules.seed.categories.loan"),
+		color: "rose",
+		icon: "wallet",
+	},
+	{
+		id: nanoId(),
+		name: t("schedules.seed.categories.bill"),
+		color: "amber",
+		icon: "receipt",
+	},
+	{
+		id: nanoId(),
+		name: t("schedules.seed.categories.subscription"),
+		color: "cyan",
+		icon: "repeat",
+	},
+	{
+		id: nanoId(),
+		name: t("schedules.seed.categories.insurance"),
+		color: "blue",
+		icon: "shield",
+	},
+	{
+		id: nanoId(),
+		name: t("schedules.seed.categories.rent"),
+		color: "purple",
+		icon: "home",
+	},
+	{
+		id: nanoId(),
+		name: t("schedules.seed.categories.other"),
+		color: "emerald",
+		icon: "bell",
+	},
 ];
 
 /* --------------------------------------------------------------- periods -- */
+
+/** Adds a `label` that resolves at read time, so it follows the active language. */
+const withLabel = (item, key) =>
+	Object.defineProperty(item, "label", {
+		get: () => t(key),
+		enumerable: true,
+	});
 
 // `months` drives Jalali month arithmetic; `days` drives plain day arithmetic.
 // Weekly is days because a week is seven days in any calendar, while "monthly"
 // must mean the same day-of-month in the next Jalali month.
 export const PERIODS = [
-	{ id: "monthly", label: "ماهانه", months: 1 },
-	{ id: "quarterly", label: "سه‌ماهه", months: 3 },
-	{ id: "biannual", label: "شش‌ماهه", months: 6 },
-	{ id: "yearly", label: "سالانه", months: 12 },
-	{ id: "weekly", label: "هفتگی", days: 7 },
-	{ id: "biweekly", label: "دوهفته‌ای", days: 14 },
-	{ id: "once", label: "یک‌بار", months: 0 },
+	withLabel({ id: "monthly", months: 1 }, "schedules.periods.monthly"),
+	withLabel({ id: "quarterly", months: 3 }, "schedules.periods.quarterly"),
+	withLabel({ id: "biannual", months: 6 }, "schedules.periods.biannual"),
+	withLabel({ id: "yearly", months: 12 }, "schedules.periods.yearly"),
+	withLabel({ id: "weekly", days: 7 }, "schedules.periods.weekly"),
+	withLabel({ id: "biweekly", days: 14 }, "schedules.periods.biweekly"),
+	withLabel({ id: "once", months: 0 }, "schedules.periods.once"),
 ];
 
 export const periodById = (id) =>
@@ -129,7 +171,7 @@ export function dueDateFor(startAt, periodId, index, anchorDay) {
 export const emptyInstalment = (patch = {}) => ({
 	id: nanoId(),
 	planId: null,
-	// 1-based, and stable: it is what the row is called in the UI («قسط ۳»),
+	// 1-based, and stable: it is what the row is called in the UI ("Instalment 3"),
 	// so it survives editing an earlier instalment's date.
 	index: 1,
 	dueAt: null,
@@ -270,7 +312,7 @@ export function normalizePlan(raw) {
 	const openEnded = Boolean(raw?.openEnded);
 	return {
 		id: String(raw?.id || base.id),
-		title: clampTitle(raw?.title, "بدون عنوان"),
+		title: clampTitle(raw?.title, t("schedules.defaults.planTitle")),
 		categoryId: raw?.categoryId ? String(raw.categoryId) : null,
 		amount: clampAmount(raw?.amount),
 		total: clampAmount(raw?.total),
@@ -390,11 +432,17 @@ export function dayDiff(a, b) {
 }
 
 export const STATUSES = {
-	paid: { id: "paid", label: "پرداخت‌شده", tone: "emerald" },
-	overdue: { id: "overdue", label: "عقب‌افتاده", tone: "rose" },
-	today: { id: "today", label: "امروز", tone: "amber" },
-	soon: { id: "soon", label: "نزدیک", tone: "amber" },
-	upcoming: { id: "upcoming", label: "آینده", tone: "cyan" },
+	paid: withLabel({ id: "paid", tone: "emerald" }, "schedules.status.paid"),
+	overdue: withLabel(
+		{ id: "overdue", tone: "rose" },
+		"schedules.status.overdue",
+	),
+	today: withLabel({ id: "today", tone: "amber" }, "schedules.status.today"),
+	soon: withLabel({ id: "soon", tone: "amber" }, "schedules.status.soon"),
+	upcoming: withLabel(
+		{ id: "upcoming", tone: "cyan" },
+		"schedules.status.upcoming",
+	),
 };
 
 /** `soon` is the window the dashboard and the tab badge count as "needs attention". */
@@ -418,14 +466,14 @@ export function daysOverdue(instalment, now = Date.now()) {
 }
 
 export function dueLabelFa(instalment, now = Date.now(), fa = true) {
-	if (!instalment.dueAt) return "بدون تاریخ";
+	if (!instalment.dueAt) return t("schedules.due.noDate");
 	const diff = dayDiff(now, instalment.dueAt);
 	const n = (v) => (fa ? toFa(v) : String(v));
-	if (diff === 0) return "امروز";
-	if (diff === 1) return "فردا";
-	if (diff === -1) return "دیروز";
-	if (diff < 0) return `${n(-diff)} روز تاخیر`;
-	if (diff <= 30) return `${n(diff)} روز دیگر`;
+	if (diff === 0) return t("schedules.due.today");
+	if (diff === 1) return t("schedules.due.tomorrow");
+	if (diff === -1) return t("schedules.due.yesterday");
+	if (diff < 0) return t("schedules.due.late", { count: -diff, n: n(-diff) });
+	if (diff <= 30) return t("schedules.due.in", { count: diff, n: n(diff) });
 	return jalaliLabel(instalment.dueAt, fa);
 }
 
@@ -517,17 +565,17 @@ export function schedulesStats(plans, instalments, now = Date.now()) {
 /* ------------------------------------------------------- filters / views -- */
 
 export const VIEWS = [
-	{ id: "cards", label: "کارتی" },
-	{ id: "timeline", label: "تایم‌لاین" },
-	{ id: "calendar", label: "تقویم" },
-	{ id: "table", label: "جدولی" },
+	withLabel({ id: "cards" }, "schedules.views.cards"),
+	withLabel({ id: "timeline" }, "schedules.views.timeline"),
+	withLabel({ id: "calendar" }, "schedules.views.calendar"),
+	withLabel({ id: "table" }, "schedules.views.table"),
 ];
 
 export const STATUS_FILTERS = [
-	{ id: "all", label: "همه" },
-	{ id: "unpaid", label: "پرداخت‌نشده" },
-	{ id: "overdue", label: "عقب‌افتاده" },
-	{ id: "paid", label: "پرداخت‌شده" },
+	withLabel({ id: "all" }, "schedules.filters.all"),
+	withLabel({ id: "unpaid" }, "schedules.filters.unpaid"),
+	withLabel({ id: "overdue" }, "schedules.filters.overdue"),
+	withLabel({ id: "paid" }, "schedules.filters.paid"),
 ];
 
 export const emptyFilters = () => ({
@@ -589,12 +637,12 @@ export function filterInstalments(
 }
 
 export const TIMELINE_BUCKETS = [
-	{ id: "overdue", label: "عقب‌افتاده" },
-	{ id: "today", label: "امروز" },
-	{ id: "week", label: "این هفته" },
-	{ id: "month", label: "این ماه" },
-	{ id: "later", label: "آینده" },
-	{ id: "paid", label: "پرداخت‌شده" },
+	withLabel({ id: "overdue" }, "schedules.timeline.overdue"),
+	withLabel({ id: "today" }, "schedules.timeline.today"),
+	withLabel({ id: "week" }, "schedules.timeline.week"),
+	withLabel({ id: "month" }, "schedules.timeline.month"),
+	withLabel({ id: "later" }, "schedules.timeline.later"),
+	withLabel({ id: "paid" }, "schedules.timeline.paid"),
 ];
 
 export function timelineBucket(row, now = Date.now()) {
@@ -703,30 +751,34 @@ export function rollingHorizon(plan, instalments, horizon = 12) {
 /* ------------------------------------------------------------- currency -- */
 
 export const CURRENCIES = [
-	{ id: "toman", label: "تومان" },
-	{ id: "rial", label: "ریال" },
-	{ id: "usd", label: "دلار" },
-	{ id: "eur", label: "یورو" },
+	withLabel({ id: "toman" }, "schedules.currencies.toman"),
+	withLabel({ id: "rial" }, "schedules.currencies.rial"),
+	withLabel({ id: "usd" }, "schedules.currencies.usd"),
+	withLabel({ id: "eur" }, "schedules.currencies.eur"),
 ];
 
 export const currencyLabel = (id) =>
 	CURRENCIES.find((c) => c.id === id)?.label ?? CURRENCIES[0].label;
 
-/** "۱۲٬۵۰۰٬۰۰۰ تومان" — grouped, optionally in Persian digits. */
+/** Persian groups with the Arabic thousands separator; English with a comma. */
+const groupDigits = (n) =>
+	n.toLocaleString("en-US").replace(/,/g, getLocale() === "fa" ? "٬" : ",");
+
+/** "12,500,000 Toman" — grouped, optionally in Persian digits. */
 export function formatAmount(value, { currency = "toman", fa = true } = {}) {
 	const n = clampAmount(value);
-	const grouped = n.toLocaleString("en-US").replace(/,/g, "٬");
+	const grouped = groupDigits(n);
 	const digits = fa ? toFa(grouped) : grouped;
 	return `${digits} ${currencyLabel(currency)}`;
 }
 
 /** Amount without the unit, for table cells that carry the unit in a header. */
 export function formatNumber(value, fa = true) {
-	const grouped = clampAmount(value).toLocaleString("en-US").replace(/,/g, "٬");
+	const grouped = groupDigits(clampAmount(value));
 	return fa ? toFa(grouped) : grouped;
 }
 
-/** Strips grouping so a pasted "۱۲,۵۰۰,۰۰۰" is accepted in the amount box. */
+/** Strips grouping so a pasted Persian-digit "12,500,000" is accepted in the amount box. */
 export function parseAmountInput(text) {
 	const latin = String(text ?? "")
 		.replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d).toString())
@@ -759,10 +811,10 @@ export function parseJsonImport(text) {
 	try {
 		data = JSON.parse(text);
 	} catch {
-		throw new Error("فایل JSON معتبر نیست.");
+		throw new Error(t("schedules.errors.invalidJson"));
 	}
 	if (data?.kind !== EXPORT_KIND) {
-		throw new Error("این فایل خروجی «سررسید» نیست.");
+		throw new Error(t("schedules.errors.notExport"));
 	}
 	const categories = (
 		Array.isArray(data.categories) ? data.categories : []
@@ -820,14 +872,14 @@ export function toCsvExport({ plans = [], instalments = [], categories = [] }) {
 		return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 	};
 	const header = [
-		"طرح",
-		"دسته",
-		"شماره قسط",
-		"تاریخ سررسید",
-		"مبلغ",
-		"وضعیت",
-		"تاریخ پرداخت",
-		"یادداشت",
+		t("schedules.csv.plan"),
+		t("schedules.csv.category"),
+		t("schedules.csv.instalment"),
+		t("schedules.csv.dueDate"),
+		t("schedules.csv.amount"),
+		t("schedules.csv.status"),
+		t("schedules.csv.paidDate"),
+		t("schedules.csv.note"),
 	];
 	const lines = [header.map(cell).join(",")];
 	for (const row of [...instalments].sort(
@@ -842,7 +894,7 @@ export function toCsvExport({ plans = [], instalments = [], categories = [] }) {
 				row.index,
 				jalaliLabel(row.dueAt, false),
 				row.amount,
-				row.paid ? "پرداخت‌شده" : "پرداخت‌نشده",
+				row.paid ? t("schedules.status.paid") : t("schedules.filters.unpaid"),
 				row.paidAt ? jalaliLabel(row.paidAt, false) : "",
 				row.note,
 			]

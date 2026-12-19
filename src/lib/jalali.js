@@ -1,8 +1,8 @@
 // Jalali (Hijri-Shamsi) calendar arithmetic, with no dependencies.
 //
 // `datetime.js` already formats a timestamp for display through Intl, which is
-// enough for a chip that reads "۱۹ مهر". This module exists because the
-// «سررسید» tab needs the other direction and the parts in between: build a
+// enough for a chip that reads "19 Mehr". This module exists because the
+// Schedules tab needs the other direction and the parts in between: build a
 // timestamp from the year/month/day a user picked, lay out a month grid, and
 // add a month to a due date and land on the same day-of-month in the next
 // Jalali month — none of which Intl can do.
@@ -19,24 +19,29 @@
 // Iranian calendar, valid across the range a planner can hold (1178–1634 AP,
 // i.e. 1799–2255 CE).
 
-/** Month names, index 0 = فروردین. */
-export const JALALI_MONTHS = [
-	"فروردین",
-	"اردیبهشت",
-	"خرداد",
-	"تیر",
-	"مرداد",
-	"شهریور",
-	"مهر",
-	"آبان",
-	"آذر",
-	"دی",
-	"بهمن",
-	"اسفند",
-];
+import { t } from "../i18n/index.js";
+import { toFa } from "./datetime.js";
 
-/** Saturday-first, matching how an Iranian calendar is drawn. */
-export const JALALI_WEEKDAYS = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
+// Names are translated data, not constants: `datetime.jalaliMonths` is the
+// Persian month list in Persian and transliterated names (Farvardin, ...) in
+// English. The exports below are array-likes whose items resolve at access
+// time, so a language switch is picked up without reloading.
+const lazyList = (key, size) => {
+	const list = Array.from({ length: size });
+	for (let i = 0; i < size; i += 1) {
+		Object.defineProperty(list, i, {
+			get: () => t(key)[i],
+			enumerable: true,
+		});
+	}
+	return list;
+};
+
+/** Month names, index 0 = Farvardin. */
+export const JALALI_MONTHS = lazyList("datetime.jalaliMonths", 12);
+
+/** Saturday-first short weekday initials, matching how an Iranian calendar is drawn. */
+export const JALALI_WEEKDAYS = lazyList("datetime.jalaliWeekdaysShort", 7);
 
 const div = (a, b) => Math.floor(a / b);
 
@@ -204,7 +209,7 @@ export function jdnToJalali(jdn) {
 /**
  * Jalali parts for a timestamp, read in the user's local time zone.
  *
- * Local, not UTC: a due date is a wall-clock day. A payment due on ۱ آبان is
+ * Local, not UTC: a due date is a wall-clock day. A payment due on 1 Aban is
  * due on that date wherever the user happens to be, and converting through UTC
  * would shift it by one day for anyone east of Greenwich late in the evening.
  */
@@ -239,7 +244,7 @@ export function fromJalali(year, month, day, hours = 0, minutes = 0) {
  * the target month is long enough and clamping to its last day where it is not.
  *
  * Clamping, not spilling: an instalment due on the 31st of each month must
- * fall on ۲۹/۳۰ اسفند, never roll forward into فروردین — that would silently
+ * fall on 29/30 Esfand, never roll forward into Farvardin — that would silently
  * move a payment into the next year and reorder the schedule.
  */
 export function addJalaliMonths(ts, count, { keepDay } = {}) {
@@ -318,7 +323,7 @@ export function jalaliMonthGrid(year, month) {
 	return cells;
 }
 
-/** "۱۴۰۴/۰۷/۲۶" for an input box — Latin digits, so it stays parseable. */
+/** "1404/07/26" for an input box — Latin digits, so it stays parseable. */
 export function jalaliInputValue(ts) {
 	if (!Number.isFinite(ts) || ts <= 0) return "";
 	const parts = toJalali(new Date(ts));
@@ -356,7 +361,7 @@ export const latinDigits = (text) =>
 	String(text ?? "").replace(/[۰-۹٠-٩]/g, (d) => FA_TO_LATIN[d] ?? d);
 
 /**
- * Parses "1404/07/26", "1404-7-26" or "۱۴۰۴/۷/۲۶" into a timestamp.
+ * Parses "1404/07/26", "1404-7-26" or Persian-digit "1404/7/26" into a timestamp.
  * Returns null on anything it cannot read, so a half-typed box is not an error.
  */
 export function parseJalaliInput(text, hours = 0, minutes = 0) {
@@ -373,18 +378,18 @@ export function parseJalaliInput(text, hours = 0, minutes = 0) {
 	return fromJalali(year, month, day, hours, minutes);
 }
 
-/** "۲۶ مهر ۱۴۰۴" — the long label used on cards and rows. */
+/** "26 Mehr 1404" — the long label used on cards and rows. */
 export function jalaliLabel(ts, fa = true) {
 	if (!Number.isFinite(ts) || ts <= 0) return "—";
 	const parts = toJalali(new Date(ts));
 	if (!parts) return "—";
 	const text = `${parts.day} ${JALALI_MONTHS[parts.month - 1]} ${parts.year}`;
-	return fa ? text.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[+d]) : text;
+	return fa ? toFa(text) : text;
 }
 
 export const jalaliMonthLabel = (year, month, fa = true) => {
 	const text = `${JALALI_MONTHS[month - 1]} ${year}`;
-	return fa ? text.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[+d]) : text;
+	return fa ? toFa(text) : text;
 };
 
 /** Today's Jalali parts — the calendar's initial position. */

@@ -1,4 +1,4 @@
-// Durable store for «سررسید» plans, their instalments and their categories, in
+// Durable store for Schedules plans, their instalments and their categories, in
 // its own IndexedDB database (`devtab-schedules`).
 //
 // A separate database from `devtab-tasks` rather than extra object stores in
@@ -16,7 +16,7 @@
 //
 // Unencrypted, like the task store: these rows are counted and summed by the
 // dashboard, and a locked vault would mean a tab that cannot total its own
-// instalments. The encrypted backup in «تنظیمات» still covers them.
+// instalments. The encrypted backup in Settings still covers them.
 
 const DB_NAME = "devtab-schedules";
 const DB_VERSION = 1;
@@ -187,7 +187,7 @@ export const schedulesDb = {
 		await this.markSeeded();
 	},
 
-	/** Full wipe, including the seed marker, so «بازنشانی» starts fresh. */
+	/** Full wipe, including the seed marker, so "reset" starts fresh. */
 	async clear() {
 		await tx([...ALL_DATA, S_META], "readwrite", (pick) => {
 			for (const store of [...ALL_DATA, S_META]) pick(store).clear();
