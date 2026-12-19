@@ -1,3 +1,5 @@
+import { t } from "../i18n/index.js";
+
 // Encrypted-at-rest store for the chat transcript, in IndexedDB.
 //
 // Two key modes, picked by the user:
@@ -257,7 +259,7 @@ export const vault = {
 	/** Re-encrypts whatever is stored under a passphrase-derived key. */
 	async enablePassphrase(passphrase) {
 		if (!passphrase || passphrase.length < 4) {
-			throw new Error("رمز عبور باید حداقل ۴ کاراکتر باشد.");
+			throw new Error(t("sync.crypto.shortPassword"));
 		}
 		const history = await this.loadHistory();
 

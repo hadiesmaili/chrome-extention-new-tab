@@ -1,0 +1,44 @@
+{
+	"backup": {
+		"encrypted": "This backup is encrypted — a password is required",
+		"unreadable": "The backup file could not be read — its content is not valid JSON",
+		"notBackup": "This file is not a DevTab backup",
+		"tooNew": "This backup was made with a newer version of DevTab. Update the extension first."
+	},
+	"crypto": {
+		"shortPassword": "The password must be at least 4 characters.",
+		"unreadable": "The backup file is unreadable or corrupted.",
+		"notValid": "This file is not a valid DevTab backup.",
+		"tooNew": "This file was made with a newer version of DevTab.",
+		"wrongPassword": "The password is wrong or the file has been tampered with."
+	},
+	"gist": {
+		"noToken": "First enter and save a GitHub token in this card",
+		"tokenRejected": "The GitHub token was rejected. It may have expired or been revoked — create a new one.",
+		"forbidden": "Access denied. Make sure the token has the “gist” scope and is still active.",
+		"requestFailed": "GitHub request failed ({status}){detail}"
+	},
+	"drive": {
+		"extensionOnly": "Google Drive backup only works inside the Chrome extension",
+		"authFailed": "Could not connect to the Google account. Make sure you are signed in to Chrome with that account and the OAuth client ID in the manifest is correct.",
+		"requestFailed": "Google Drive request failed ({status}){detail}"
+	},
+	"folder": {
+		"unsupported": "This browser does not support choosing a folder",
+		"none": "No folder has been chosen yet",
+		"denied": "Folder access was not granted — press the button again"
+	},
+	"cloud": {
+		"extensionOnly": "Cloud sync only works inside the Chrome extension",
+		"overQuota": "Your data is {size} KB, which exceeds Google's shared {quota} KB quota. Remove some old notes or tasks."
+	},
+	"extras": {
+		"clipsSkipped_other": "{count} clipboard images were larger than the backup allowance",
+		"clipsSkipped_one": "A clipboard image was larger than the backup allowance",
+		"clipsReadFailed": "The clipboard history could not be read",
+		"wallpaperTooBig": "The lock screen photo was larger than the backup allowance",
+		"wallpaperReadFailed": "The lock screen photo could not be read",
+		"clipsRestoreFailed": "The clipboard history could not be restored",
+		"wallpaperRestoreFailed": "The lock screen photo could not be restored"
+	}
+}

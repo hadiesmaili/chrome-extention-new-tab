@@ -1,0 +1,11 @@
+{
+	"noOptions": "گزینه‌ای نیست",
+	"close": "بستن",
+	"datePicker": {
+		"choose": "انتخاب تاریخ",
+		"prevMonth": "ماه قبل",
+		"nextMonth": "ماه بعد",
+		"today": "امروز",
+		"clear": "پاک کردن"
+	}
+}

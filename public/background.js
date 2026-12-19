@@ -8,7 +8,7 @@ const DB_NAME = "devtab-tasks";
 const TASKS_STORE = "tasks";
 const REMINDER_PREFIX = "devtab-task:";
 
-// «سررسید» keeps its own database; see src/lib/schedulesdb.js. The worker only
+// the Schedules tab keeps its own database; see src/lib/schedulesdb.js. The worker only
 // ever reads from it, so it never opens it with a version number — upgrades are
 // the page's job, and a worker that bumped the version could race the page.
 const SCHEDULES_DB = "devtab-schedules";
@@ -176,19 +176,56 @@ function readSchedule(store, id) {
 	});
 }
 
-/** Grouped amount with the Persian thousands separator, matching the UI. */
-function formatAmount(value) {
-	const n = Number(value);
-	if (!Number.isFinite(n) || n <= 0) return "";
-	return n.toLocaleString("en-US").replace(/,/g, "٬");
+/**
+ * This file is copied raw into the build and cannot import src/i18n, so the
+ * few notification strings live here. The language is `settings.locale` from
+ * the persisted app state; anything but "fa" falls back to English.
+ */
+const STRINGS = {
+	en: {
+		today: "Today",
+		tomorrow: "Tomorrow",
+		overdue: (n) => `${n} days overdue`,
+		inDays: (n) => `in ${n} days`,
+		dueTitle: (title) => `Due: ${title}`,
+		taskReminder: "Task reminder",
+		currency: { toman: "Toman", rial: "Rial", usd: "USD", eur: "EUR" },
+		thousands: ",",
+	},
+	fa: {
+		today: "\u0627\u0645\u0631\u0648\u0632",
+		tomorrow: "\u0641\u0631\u062f\u0627",
+		overdue: (n) => `${n} \u0631\u0648\u0632 \u062a\u0627\u062e\u06cc\u0631`,
+		inDays: (n) => `${n} \u0631\u0648\u0632 \u062f\u06cc\u06af\u0631`,
+		dueTitle: (title) => `\u0633\u0631\u0631\u0633\u06cc\u062f: ${title}`,
+		taskReminder:
+			"\u06cc\u0627\u062f\u0622\u0648\u0631\u06cc \u062a\u0633\u06a9",
+		currency: {
+			toman: "\u062a\u0648\u0645\u0627\u0646",
+			rial: "\u0631\u06cc\u0627\u0644",
+			usd: "\u062f\u0644\u0627\u0631",
+			eur: "\u06cc\u0648\u0631\u0648",
+		},
+		thousands: "\u066c",
+	},
+};
+
+async function readStrings() {
+	try {
+		const got = await chrome.storage.local.get("devtab:state");
+		const locale = got["devtab:state"]?.settings?.locale;
+		return locale === "fa" ? STRINGS.fa : STRINGS.en;
+	} catch {
+		return STRINGS.en;
+	}
 }
 
-const CURRENCY_LABELS = {
-	toman: "تومان",
-	rial: "ریال",
-	usd: "دلار",
-	eur: "یورو",
-};
+/** Grouped amount with the locale's thousands separator, matching the UI. */
+function formatAmount(value, strings) {
+	const n = Number(value);
+	if (!Number.isFinite(n) || n <= 0) return "";
+	return n.toLocaleString("en-US").replace(/,/g, strings.thousands);
+}
 
 /**
  * Notifies for one due-date alarm.
@@ -217,8 +254,9 @@ async function showDueNotification(alarmName) {
 	});
 	if (!allowed) return;
 
-	const amount = formatAmount(instalment.amount);
-	const unit = CURRENCY_LABELS[plan.currency] ?? CURRENCY_LABELS.toman;
+	const strings = await readStrings();
+	const amount = formatAmount(instalment.amount, strings);
+	const unit = strings.currency[plan.currency] ?? strings.currency.toman;
 	const days = Math.round(
 		(new Date(instalment.dueAt).setHours(0, 0, 0, 0) -
 			new Date().setHours(0, 0, 0, 0)) /
@@ -226,17 +264,17 @@ async function showDueNotification(alarmName) {
 	);
 	const when =
 		days === 0
-			? "امروز"
+			? strings.today
 			: days === 1
-				? "فردا"
+				? strings.tomorrow
 				: days < 0
-					? `${-days} روز تاخیر`
-					: `${days} روز دیگر`;
+					? strings.overdue(-days)
+					: strings.inDays(days);
 
 	await chrome.notifications.create({
 		type: "basic",
 		iconUrl: chrome.runtime.getURL("icons/icon-128.png"),
-		title: `سررسید: ${plan.title}`,
+		title: strings.dueTitle(plan.title),
 		message: amount ? `${amount} ${unit} — ${when}` : when,
 		priority: 2,
 	});
@@ -283,7 +321,7 @@ function registerAlarmListener() {
 			await chrome.notifications.create({
 				type: "basic",
 				iconUrl: chrome.runtime.getURL("icons/icon-128.png"),
-				title: "یادآوری تسک",
+				title: (await readStrings()).taskReminder,
 				message: task.title,
 				priority: 2,
 			});

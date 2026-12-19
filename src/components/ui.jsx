@@ -10,6 +10,7 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { useT } from "../i18n/react";
 import { toFa } from "../lib/datetime";
 import {
 	fromJalali,
@@ -678,6 +679,7 @@ export function Select({
 	"aria-label": ariaLabel,
 	...rest
 }) {
+	const t = useT();
 	const [open, setOpen] = useState(false);
 	const [activeIndex, setActiveIndex] = useState(-1);
 	const [rect, setRect] = useState(null);
@@ -870,7 +872,7 @@ export function Select({
 				} ${className}`}
 				{...rest}
 			>
-				<span className="truncate text-right flex-1">
+				<span className="truncate text-start flex-1">
 					{selected?.label ?? ""}
 				</span>
 				<Icons.chevron
@@ -908,7 +910,7 @@ export function Select({
 									disabled={option.disabled}
 									onClick={() => commit(index)}
 									onMouseEnter={() => setActiveIndex(index)}
-									className={`w-full text-right text-xs px-2.5 py-2 rounded-lg transition truncate disabled:opacity-40 ${
+									className={`w-full text-start text-xs px-2.5 py-2 rounded-lg transition truncate disabled:opacity-40 ${
 										isSelected
 											? "bg-primary text-onPrimary font-bold"
 											: isActive
@@ -922,7 +924,7 @@ export function Select({
 						})}
 						{!options.length && (
 							<p className="text-[11px] text-fgSubtle text-center py-2">
-								گزینه‌ای نیست
+								{t("common.noOptions")}
 							</p>
 						)}
 					</div>,
@@ -1010,7 +1012,7 @@ export const Switch = ({ checked, onChange, label, hint }) => (
 			/>
 			<span
 				className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${
-					checked ? "right-[1.375rem]" : "right-0.5"
+					checked ? "start-[1.375rem]" : "start-0.5"
 				}`}
 			/>
 		</span>
@@ -1031,7 +1033,7 @@ const STICKY_PREFIX = "devtab:ui:";
 const STICKY_EVENT = "devtab:sticky";
 
 /* Writes one of these values from outside the component that owns it — the
-   lock screen's «افزودن لینک» tile selecting the «ویجت‌ها» section of settings,
+   lock screen's "Add link" tile selecting the Widgets section of settings,
    say. The event is what makes a mounted `useStickyState` on the same key pick
    the change up: `storage` only fires in *other* tabs, so this one needs its
    own notification. */
@@ -1102,6 +1104,7 @@ const MODAL_WIDTHS = { md: "max-w-md", lg: "max-w-2xl", xl: "max-w-4xl" };
 const MODAL_SPRING = { type: "spring", visualDuration: 0.3, bounce: 0.2 };
 
 export function Modal({ open, title, onClose, children, footer, size = "md" }) {
+	const t = useT();
 	useEffect(() => {
 		if (!open) return;
 		const onKey = (e) => e.key === "Escape" && onClose();
@@ -1142,7 +1145,7 @@ export function Modal({ open, title, onClose, children, footer, size = "md" }) {
 									type="button"
 									onClick={onClose}
 									className="text-fgMuted hover:text-fg transition p-1 rounded-lg"
-									aria-label="بستن"
+									aria-label={t("common.close")}
 								>
 									<Icons.close />
 								</button>
@@ -1179,22 +1182,58 @@ export const Field = ({ label, children, hint }) => (
 /* ------------------------------------------------------ jalali date picker -- */
 
 // Saturday-first columns, keyed by weekday name because the initials repeat.
-// Exported so the «سررسید» month grid draws the same header in the same order.
+// `label` is a getter so it follows the active language.
+// Exported so the Schedules month grid draws the same header in the same order.
 export const WEEKDAY_COLUMNS = [
-	{ id: "sat", label: JALALI_WEEKDAYS[0] },
-	{ id: "sun", label: JALALI_WEEKDAYS[1] },
-	{ id: "mon", label: JALALI_WEEKDAYS[2] },
-	{ id: "tue", label: JALALI_WEEKDAYS[3] },
-	{ id: "wed", label: JALALI_WEEKDAYS[4] },
-	{ id: "thu", label: JALALI_WEEKDAYS[5] },
-	{ id: "fri", label: JALALI_WEEKDAYS[6] },
+	{
+		id: "sat",
+		get label() {
+			return JALALI_WEEKDAYS[0];
+		},
+	},
+	{
+		id: "sun",
+		get label() {
+			return JALALI_WEEKDAYS[1];
+		},
+	},
+	{
+		id: "mon",
+		get label() {
+			return JALALI_WEEKDAYS[2];
+		},
+	},
+	{
+		id: "tue",
+		get label() {
+			return JALALI_WEEKDAYS[3];
+		},
+	},
+	{
+		id: "wed",
+		get label() {
+			return JALALI_WEEKDAYS[4];
+		},
+	},
+	{
+		id: "thu",
+		get label() {
+			return JALALI_WEEKDAYS[5];
+		},
+	},
+	{
+		id: "fri",
+		get label() {
+			return JALALI_WEEKDAYS[6];
+		},
+	},
 ];
 
 /**
  * A Jalali day picker.
  *
  * Built rather than borrowed because `<input type="date">` only speaks
- * Gregorian: an Iranian user planning instalments thinks in ۱۴۰۴/۰۷/۲۶, and
+ * Gregorian: an Iranian user planning instalments thinks in Jalali dates (1404/07/26), and
  * asking them to convert every due date by hand is the one thing this tab
  * cannot do. The text box accepts a typed date (Persian or Latin digits) and
  * the grid is there for picking; both go through `lib/jalali.js`, so neither
@@ -1206,10 +1245,11 @@ export function JalaliDatePicker({
 	value,
 	onChange,
 	fa = true,
-	placeholder = "۱۴۰۴/۰۷/۲۶",
+	placeholder,
 	clearable = true,
 	id,
 }) {
+	const t = useT();
 	const [open, setOpen] = useState(false);
 	const [text, setText] = useState(() => jalaliInputValue(value));
 	// Which month the grid is showing — independent of the selection, so paging
@@ -1285,7 +1325,7 @@ export function JalaliDatePicker({
 							setOpen(false);
 						}
 					}}
-					placeholder={placeholder}
+					placeholder={placeholder ?? toFa("1404/07/26")}
 					inputMode="numeric"
 					dir="ltr"
 					className="w-full bg-canvas border border-borderDark text-xs text-fg rounded-xl px-3 py-2.5 text-center focus:outline-none focus:border-primary placeholder:text-fgSubtle transition"
@@ -1294,7 +1334,7 @@ export function JalaliDatePicker({
 					type="button"
 					onClick={() => setOpen((v) => !v)}
 					className="shrink-0 w-10 h-10 rounded-xl bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
-					aria-label="انتخاب تاریخ"
+					aria-label={t("common.datePicker.choose")}
 					aria-expanded={open}
 				>
 					<Icons.calendar className="w-4 h-4" />
@@ -1309,7 +1349,7 @@ export function JalaliDatePicker({
 							type="button"
 							onClick={() => step(-1)}
 							className="w-8 h-8 rounded-lg bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
-							aria-label="ماه قبل"
+							aria-label={t("common.datePicker.prevMonth")}
 						>
 							<Icons.chevron className="w-4 h-4 rotate-90" />
 						</button>
@@ -1320,13 +1360,13 @@ export function JalaliDatePicker({
 							type="button"
 							onClick={() => step(1)}
 							className="w-8 h-8 rounded-lg bg-elevated border border-borderDark text-fgBody hover:text-fg transition flex items-center justify-center"
-							aria-label="ماه بعد"
+							aria-label={t("common.datePicker.nextMonth")}
 						>
 							<Icons.chevron className="w-4 h-4 -rotate-90" />
 						</button>
 					</div>
 
-					{/* Weekday initials are not unique (ش and س both appear), so the
+					{/* Weekday initials are not unique (two columns can share a letter), so the
 					    column name — not the letter — is the key. */}
 					<div className="grid grid-cols-7 gap-1 pb-1">
 						{WEEKDAY_COLUMNS.map((column) => (
@@ -1383,7 +1423,7 @@ export function JalaliDatePicker({
 								setOpen(false);
 							}}
 						>
-							امروز
+							{t("common.datePicker.today")}
 						</Button>
 						{clearable && (
 							<Button
@@ -1395,7 +1435,7 @@ export function JalaliDatePicker({
 									setOpen(false);
 								}}
 							>
-								پاک کردن
+								{t("common.datePicker.clear")}
 							</Button>
 						)}
 					</div>

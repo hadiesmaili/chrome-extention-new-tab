@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setLocale } from "../src/i18n/index.js";
 import {
 	errorMessage,
 	HttpOllamaTransport,
@@ -17,6 +18,8 @@ function streamFrom(chunks) {
 		},
 	});
 }
+
+setLocale("fa");
 
 test("normalizes scheme and trailing slash while rejecting unsafe protocols", () => {
 	assert.equal(

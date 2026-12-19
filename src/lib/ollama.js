@@ -1,15 +1,17 @@
 // HTTP transport for a local Ollama server.
 //
 // Ported from the ollama-chrome-agent prototype: same NDJSON streaming contract
-// and the same endpoint hardening, with messages translated to Persian to match
-// the rest of DevTab.
+// and the same endpoint hardening, with user-facing messages routed through the
+// i18n layer.
+
+import { t } from "../i18n/index.js";
 
 export const DEFAULT_ENDPOINT = "http://localhost:11434";
 
-export const DEFAULT_SYSTEM_PROMPT = `تو یک دستیار برنامه‌نویسی محلی و دقیق هستی.
-همیشه به همان زبانی پاسخ بده که کاربر نوشته است؛ اگر فارسی نوشت، فارسی روان و طبیعی بنویس.
-کوتاه و دقیق باش مگر اینکه کاربر توضیح بیشتری بخواهد.
-قطعه‌کدها را همیشه داخل بلوک \`\`\` قرار بده.`;
+export const DEFAULT_SYSTEM_PROMPT = `You are a precise local programming assistant.
+Always reply in the same language the user writes in; if they write Persian, answer in fluent, natural Persian.
+Be concise and exact unless the user asks for more detail.
+Always put code snippets inside \`\`\` blocks.`;
 
 export class OllamaError extends Error {
 	constructor(message, code, options) {
@@ -23,16 +25,13 @@ export class OllamaError extends Error {
 export function normalizeEndpoint(input) {
 	const raw = String(input ?? "").trim();
 	if (!raw)
-		throw new OllamaError(
-			"نشانی سرور Ollama را وارد کنید.",
-			"INVALID_ENDPOINT",
-		);
+		throw new OllamaError(t("ai.ollama.endpointRequired"), "INVALID_ENDPOINT");
 	const candidate = /^[a-z][a-z\d+.-]*:\/\//i.test(raw) ? raw : `http://${raw}`;
 	let url;
 	try {
 		url = new URL(candidate);
 	} catch (cause) {
-		throw new OllamaError("نشانی واردشده معتبر نیست.", "INVALID_ENDPOINT", {
+		throw new OllamaError(t("ai.ollama.endpointInvalid"), "INVALID_ENDPOINT", {
 			cause,
 		});
 	}
@@ -44,10 +43,7 @@ export function normalizeEndpoint(input) {
 		url.search ||
 		url.hash
 	) {
-		throw new OllamaError(
-			"از یک نشانی http:// یا https:// بدون نام کاربری، رمز یا پارامتر استفاده کنید.",
-			"INVALID_ENDPOINT",
-		);
+		throw new OllamaError(t("ai.ollama.endpointFormat"), "INVALID_ENDPOINT");
 	}
 	const path = url.pathname.replace(/\/+$/, "");
 	return `${url.origin}${path === "/" ? "" : path}`;
@@ -56,12 +52,12 @@ export function normalizeEndpoint(input) {
 export function errorMessage(error, endpoint = DEFAULT_ENDPOINT) {
 	if (error instanceof OllamaError) return error.message;
 	if (error instanceof DOMException && error.name === "AbortError")
-		return "درخواست متوقف شد.";
+		return t("ai.ollama.aborted");
 	if (error instanceof TypeError)
-		return `اتصال به Ollama روی ${endpoint} برقرار نشد. بررسی کنید که سرور در حال اجرا و در دسترس باشد.`;
+		return t("ai.ollama.connectFailed", { endpoint });
 	if (error instanceof Error && error.name === "TimeoutError")
-		return "Ollama در زمان مورد انتظار پاسخ نداد.";
-	return "Ollama در دسترس نیست. نشانی و وضعیت سرور را بررسی کنید.";
+		return t("ai.ollama.timeout");
+	return t("ai.ollama.unavailable");
 }
 
 async function request(url, init = {}, timeoutMs = 15_000) {
@@ -78,10 +74,10 @@ async function request(url, init = {}, timeoutMs = 15_000) {
 		if (!response.ok) {
 			const detail =
 				response.status === 403
-					? "Ollama درخواست را رد کرد. مقدار OLLAMA_ORIGINS و دسترسی نشانی را بررسی کنید."
+					? t("ai.ollama.http403")
 					: response.status === 404
-						? "نشانی Ollama پیدا نشد. آدرس سرور را بررسی کنید."
-						: `Ollama کد HTTP ${response.status} برگرداند.`;
+						? t("ai.ollama.http404")
+						: t("ai.ollama.httpStatus", { status: response.status });
 			throw new OllamaError(detail, `HTTP_${response.status}`);
 		}
 		return response;
@@ -90,17 +86,15 @@ async function request(url, init = {}, timeoutMs = 15_000) {
 			controller.signal.reason instanceof DOMException &&
 			controller.signal.reason.name === "TimeoutError"
 		) {
-			throw new OllamaError(
-				"Ollama در زمان مورد انتظار پاسخ نداد.",
-				"TIMEOUT",
-				{ cause: error },
-			);
+			throw new OllamaError(t("ai.ollama.timeout"), "TIMEOUT", {
+				cause: error,
+			});
 		}
 		if (external?.aborted) throw error;
 		if (error instanceof OllamaError) throw error;
 		if (error instanceof TypeError) {
 			throw new OllamaError(
-				`اتصال به Ollama روی ${new URL(url).origin} برقرار نشد. اگر مرورگر خطای CORS می‌دهد، متغیر OLLAMA_ORIGINS را تنظیم کنید.`,
+				t("ai.ollama.connectCors", { endpoint: new URL(url).origin }),
 				"CONNECTION",
 				{ cause: error },
 			);
@@ -128,11 +122,9 @@ export async function* parseNdjson(body, signal) {
 		try {
 			return JSON.parse(line);
 		} catch (cause) {
-			throw new OllamaError(
-				"پاسخ استریم Ollama معتبر نیست.",
-				"INVALID_STREAM",
-				{ cause },
-			);
+			throw new OllamaError(t("ai.ollama.invalidStream"), "INVALID_STREAM", {
+				cause,
+			});
 		}
 	};
 
@@ -180,10 +172,7 @@ export class HttpOllamaTransport {
 		const response = await request(`${base}/api/tags`, { signal });
 		const data = await response.json();
 		if (!Array.isArray(data.models))
-			throw new OllamaError(
-				"فهرست مدل‌های Ollama قابل خواندن نیست.",
-				"INVALID_RESPONSE",
-			);
+			throw new OllamaError(t("ai.ollama.invalidModels"), "INVALID_RESPONSE");
 		return data.models;
 	}
 
@@ -207,16 +196,13 @@ export class HttpOllamaTransport {
 			return;
 		}
 		if (!response.body) {
-			yield { type: "error", message: "Ollama هیچ استریمی برنگرداند." };
+			yield { type: "error", message: t("ai.ollama.noStream") };
 			return;
 		}
 		try {
 			for await (const raw of parseNdjson(response.body, signal)) {
 				if (!raw || typeof raw !== "object")
-					throw new OllamaError(
-						"پاسخ استریم Ollama معتبر نیست.",
-						"INVALID_STREAM",
-					);
+					throw new OllamaError(t("ai.ollama.invalidStream"), "INVALID_STREAM");
 				if (typeof raw.error === "string")
 					throw new OllamaError(raw.error, "OLLAMA_ERROR");
 				if (typeof raw.message?.thinking === "string" && raw.message.thinking)

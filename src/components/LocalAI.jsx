@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useChat } from "../chat";
+import { useT } from "../i18n/react";
 import { toFa } from "../lib/datetime";
 import {
 	DEFAULT_ENDPOINT,
@@ -43,6 +44,7 @@ export function splitAnswer(text) {
 }
 
 function CodeBlock({ lang, value }) {
+	const t = useT();
 	const toast = useToast();
 	return (
 		<div className="my-2 rounded-xl border border-borderDark bg-canvas overflow-hidden">
@@ -53,11 +55,11 @@ function CodeBlock({ lang, value }) {
 					className="text-[10px] text-fgMuted hover:text-brand transition flex items-center gap-1"
 					onClick={async () => {
 						await copyToClipboard(value);
-						toast("قطعه کد کپی شد");
+						toast(t("ai.local.codeCopied"));
 					}}
 				>
 					<Icons.copy className="w-3 h-3" />
-					کپی
+					{t("ai.local.copy")}
 				</button>
 			</div>
 			<pre className="code-font text-[11px] leading-relaxed p-3 overflow-x-auto text-fgBody">
@@ -89,13 +91,14 @@ const Answer = ({ text }) => (
 /* -------------------------------------------------------------- message -- */
 
 function Message({ message, streaming, showThinking, userInitials }) {
+	const t = useT();
 	const isUser = message.role === "user";
 	const [open, setOpen] = useState(showThinking);
 
 	useEffect(() => setOpen(showThinking), [showThinking]);
 
-	// RTL: a normal row starts on the right, so the user sits there and the
-	// assistant row is reversed over to the left.
+	// A normal row starts at the reading-start edge, so the user sits there and
+	// the assistant row is reversed over to the opposite side.
 	return (
 		<article className={`flex gap-2.5 ${isUser ? "" : "flex-row-reverse"}`}>
 			<div
@@ -121,7 +124,9 @@ function Message({ message, streaming, showThinking, userInitials }) {
 							<span
 								className={`w-1.5 h-1.5 rounded-full bg-amber-400 ${streaming ? "animate-pulse" : ""}`}
 							/>
-							{streaming ? "در حال فکر کردن…" : "تفکر مدل"}
+							{streaming
+								? t("ai.local.thinkingNow")
+								: t("ai.local.modelThinking")}
 						</summary>
 						<div className="px-3 pb-2.5 text-[11px] text-warnSoft/70 leading-relaxed whitespace-pre-wrap max-h-56 overflow-y-auto">
 							{message.thinking}
@@ -168,27 +173,27 @@ function Message({ message, streaming, showThinking, userInitials }) {
 
 const STATUS = {
 	disconnected: {
-		label: "قطع",
+		labelKey: "ai.local.status.disconnected",
 		cls: "bg-slate-500/15 text-fgMuted border-slate-500/30",
 		dot: "bg-slate-500",
 	},
 	connecting: {
-		label: "در حال اتصال",
+		labelKey: "ai.local.status.connecting",
 		cls: "bg-amber-500/15 text-warnSoft border-amber-500/30",
 		dot: "bg-amber-400 animate-pulse",
 	},
 	connected: {
-		label: "متصل",
+		labelKey: "ai.local.status.connected",
 		cls: "bg-emerald-500/15 text-brandSoft border-emerald-500/30",
 		dot: "bg-emerald-400",
 	},
 	streaming: {
-		label: "در حال پاسخ",
+		labelKey: "ai.local.status.streaming",
 		cls: "bg-emerald-500/15 text-brandSoft border-emerald-500/30",
 		dot: "bg-emerald-400 animate-pulse",
 	},
 	error: {
-		label: "خطا",
+		labelKey: "ai.local.status.error",
 		cls: "bg-rose-500/15 text-dangerSoft border-rose-500/30",
 		dot: "bg-rose-500",
 	},
@@ -197,6 +202,7 @@ const STATUS = {
 /* ----------------------------------------------------------- lock screen -- */
 
 function LockScreen({ onUnlock, toast }) {
+	const t = useT();
 	const [value, setValue] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState(null);
@@ -209,9 +215,9 @@ function LockScreen({ onUnlock, toast }) {
 		setBusy(false);
 		if (ok) {
 			setValue("");
-			toast("گفت‌وگوها باز شد");
+			toast(t("ai.local.unlocked"));
 		} else {
-			setError("رمز عبور نادرست است.");
+			setError(t("ai.local.wrongPassword"));
 		}
 	};
 
@@ -221,11 +227,11 @@ function LockScreen({ onUnlock, toast }) {
 				<div className="w-14 h-14 mx-auto rounded-3xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-brand">
 					<Icons.lock className="w-6 h-6" />
 				</div>
-				<h2 className="text-base font-bold text-fg">گفت‌وگوها قفل است</h2>
+				<h2 className="text-base font-bold text-fg">
+					{t("ai.local.lockedTitle")}
+				</h2>
 				<p className="text-xs text-fgMuted leading-relaxed">
-					تاریخچهٔ چت شما روی دیسک با رمز عبورتان رمزنگاری شده است. رمز در هیچ
-					جایی ذخیره نمی‌شود، بنابراین بدون آن هیچ‌کس — از جمله خود DevTab —
-					نمی‌تواند این گفت‌وگوها را بخواند.
+					{t("ai.local.lockedBody")}
 				</p>
 				<Input
 					type="password"
@@ -234,7 +240,7 @@ function LockScreen({ onUnlock, toast }) {
 					value={value}
 					onChange={(e) => setValue(e.target.value)}
 					onKeyDown={(e) => e.key === "Enter" && tryUnlock()}
-					placeholder="رمز عبور"
+					placeholder={t("ai.local.password")}
 				/>
 				{error && (
 					<p className="text-[11px] text-dangerSoft bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
@@ -247,11 +253,9 @@ function LockScreen({ onUnlock, toast }) {
 					onClick={tryUnlock}
 					disabled={busy || !value}
 				>
-					{busy ? "در حال بازگشایی…" : "بازکردن قفل"}
+					{busy ? t("ai.local.unlocking") : t("ai.local.unlock")}
 				</Button>
-				<p className="text-[10px] text-fgSubtle">
-					یک بار در هر اجرای مرورگر لازم است.
-				</p>
+				<p className="text-[10px] text-fgSubtle">{t("ai.local.onceHint")}</p>
 			</Card>
 		</div>
 	);
@@ -260,6 +264,7 @@ function LockScreen({ onUnlock, toast }) {
 /* ------------------------------------------------------------------ tab -- */
 
 export default function LocalAI() {
+	const t = useT();
 	const { state, update } = useStore();
 	const toast = useToast();
 	const cfg = state.ollama;
@@ -323,10 +328,10 @@ export default function LocalAI() {
 		const res = await send(value);
 		if (res?.ok === false) {
 			if (res.reason === "disconnected") {
-				toast("ابتدا اتصال به Ollama را برقرار کنید", "error");
+				toast(t("ai.local.connectFirst"), "error");
 				openSettings();
 			} else if (res.reason === "no-model") {
-				toast("یک مدل Ollama نصب و انتخاب کنید", "error");
+				toast(t("ai.local.pickModel"), "error");
 			}
 			return;
 		}
@@ -354,10 +359,10 @@ export default function LocalAI() {
 		try {
 			if (wantPassphrase) {
 				await enablePassphrase(pass);
-				toast("گفت‌وگوها با رمز عبور قفل شدند");
+				toast(t("ai.local.passphraseOn"));
 			} else {
 				await disablePassphrase();
-				toast("قفل رمز عبور برداشته شد");
+				toast(t("ai.local.passphraseOff"));
 			}
 			setPass("");
 		} catch (err) {
@@ -377,7 +382,7 @@ export default function LocalAI() {
 				temperature: form.temperature,
 			});
 			setSettingsOpen(false);
-			toast("تنظیمات ذخیره شد");
+			toast(t("ai.local.saved"));
 			await connect(endpoint);
 		} catch (err) {
 			setFeedback({ ok: false, text: errorMessage(err) });
@@ -402,7 +407,7 @@ export default function LocalAI() {
 						</div>
 						<div className="min-w-0">
 							<h2 className="text-sm font-bold text-fg truncate">
-								هوش لوکال — Ollama
+								{t("ai.local.title")}
 							</h2>
 							<p className="text-[11px] text-fgMuted truncate" dir="ltr">
 								{cfg.endpoint}
@@ -412,7 +417,7 @@ export default function LocalAI() {
 							className={`text-[10px]  px-2 py-0.5 rounded-full border flex items-center gap-1.5 shrink-0 ${s.cls}`}
 						>
 							<span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
-							{s.label}
+							{t(s.labelKey)}
 						</span>
 					</div>
 
@@ -422,7 +427,7 @@ export default function LocalAI() {
 							disabled={!models.length}
 							onChange={(e) => {
 								setCfg({ model: e.target.value });
-								log(`مدل انتخاب شد: ${e.target.value}`);
+								log(t("ai.local.modelSelected", { model: e.target.value }));
 							}}
 							className="w-40 py-1.5"
 						>
@@ -433,14 +438,14 @@ export default function LocalAI() {
 									</option>
 								))
 							) : (
-								<option value="">مدلی در دسترس نیست</option>
+								<option value="">{t("ai.local.noModels")}</option>
 							)}
 						</Select>
 						<Button
 							className="px-2.5 py-1.5"
 							onClick={() => connect()}
 							disabled={status === "connecting"}
-							title="اتصال دوباره و بارگذاری مدل‌ها"
+							title={t("ai.local.reconnect")}
 						>
 							<Icons.refresh
 								className={`w-3.5 h-3.5 ${status === "connecting" ? "animate-spin" : ""}`}
@@ -452,12 +457,12 @@ export default function LocalAI() {
 							disabled={!history.length && !busy}
 						>
 							<Icons.plus className="w-3.5 h-3.5" />
-							<span className="hidden sm:inline">جدید</span>
+							<span className="hidden sm:inline">{t("ai.local.new")}</span>
 						</Button>
 						<Button
 							className="px-2.5 py-1.5"
 							onClick={openSettings}
-							title="تنظیمات Ollama"
+							title={t("ai.local.settingsTitle")}
 						>
 							<Icons.gear className="w-3.5 h-3.5" />
 						</Button>
@@ -475,17 +480,16 @@ export default function LocalAI() {
 								✳
 							</div>
 							<h3 className="text-base font-bold text-fg">
-								یک گفت‌وگوی تازه شروع کنید
+								{t("ai.local.emptyTitle")}
 							</h3>
 							<p className="text-xs text-fgMuted max-w-sm leading-relaxed">
-								پیام‌ها مستقیماً به سرور Ollama روی دستگاه خودتان فرستاده می‌شوند؛
-								هیچ داده‌ای از مرورگر خارج نمی‌شود.
+								{t("ai.local.emptyBody")}
 							</p>
 							<div className="flex flex-wrap items-center justify-center gap-2 pt-1">
 								{[
-									"این تابع جاوااسکریپت را بازنویسی کن و بهینه‌اش کن.",
-									"تفاوت useMemo و useCallback را کوتاه توضیح بده.",
-									"یک رجکس برای اعتبارسنجی ایمیل بنویس.",
+									t("ai.local.suggestion1"),
+									t("ai.local.suggestion2"),
+									t("ai.local.suggestion3"),
 								].map((p) => (
 									<button
 										key={p}
@@ -521,14 +525,14 @@ export default function LocalAI() {
 					<div className="border-t border-borderDark/60 bg-canvas/60 px-4 sm:px-5 py-2 max-h-32 overflow-y-auto">
 						<div className="flex items-center justify-between pb-1">
 							<span className="text-[11px] font-bold text-fgMuted">
-								گزارش رویدادها
+								{t("ai.local.eventLog")}
 							</span>
 							<button
 								type="button"
 								className="text-[11px] text-fgSubtle hover:text-danger transition"
 								onClick={clearEvents}
 							>
-								پاک‌کردن
+								{t("ai.local.clear")}
 							</button>
 						</div>
 						<ol className="space-y-0.5">
@@ -541,7 +545,9 @@ export default function LocalAI() {
 								</li>
 							))}
 							{events.length === 0 && (
-								<li className="text-[10px] text-fgSubtle">رویدادی ثبت نشده.</li>
+								<li className="text-[10px] text-fgSubtle">
+									{t("ai.local.noEvents")}
+								</li>
 							)}
 						</ol>
 					</div>
@@ -556,9 +562,9 @@ export default function LocalAI() {
 							<button
 								type="button"
 								onClick={stop}
-								className="mr-auto px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-dangerSoft hover:bg-rose-500/20 transition"
+								className="ms-auto px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-dangerSoft hover:bg-rose-500/20 transition"
 							>
-								توقف
+								{t("ai.local.stop")}
 							</button>
 						</div>
 					)}
@@ -578,7 +584,7 @@ export default function LocalAI() {
 							rows={1}
 							value={draft}
 							dir="auto"
-							placeholder="پیام خود را بنویسید… (Enter ارسال، Shift+Enter خط جدید)"
+							placeholder={t("ai.local.composerPlaceholder")}
 							onChange={(e) => {
 								setDraft(e.target.value);
 								e.target.style.height = "auto";
@@ -601,22 +607,20 @@ export default function LocalAI() {
 							type="submit"
 							className="w-10 h-10 p-0 shrink-0 rounded-2xl"
 							disabled={busy || !draft.trim()}
-							title="ارسال"
+							title={t("ai.local.send")}
 						>
 							<Icons.arrow className="w-4 h-4 rotate-90" />
 						</Button>
 					</form>
 
 					<div className="flex items-center justify-between text-[10px] text-fgSubtle">
-						<span>
-							پردازش روی سرور Ollama شما انجام می‌شود — بدون ارسال به اینترنت
-						</span>
+						<span>{t("ai.local.privacyNote")}</span>
 						<button
 							type="button"
 							onClick={() => setCfg({ showEvents: !cfg.showEvents })}
 							className="hover:text-fgBody transition"
 						>
-							{cfg.showEvents ? "بستن گزارش" : "گزارش رویدادها"}
+							{cfg.showEvents ? t("ai.local.hideLog") : t("ai.local.eventLog")}
 						</button>
 					</div>
 				</div>
@@ -624,15 +628,15 @@ export default function LocalAI() {
 
 			<Modal
 				open={settingsOpen}
-				title="تنظیمات Ollama"
+				title={t("ai.local.settingsTitle")}
 				onClose={() => setSettingsOpen(false)}
 				footer={
 					<>
 						<Button onClick={() => connect(form?.endpoint)}>
-							آزمایش اتصال
+							{t("ai.local.testConnection")}
 						</Button>
 						<Button variant="primary" onClick={saveSettings}>
-							ذخیره و اتصال
+							{t("ai.local.saveConnect")}
 						</Button>
 					</>
 				}
@@ -640,8 +644,8 @@ export default function LocalAI() {
 				{form && (
 					<>
 						<Field
-							label="نشانی سرور Ollama"
-							hint="نمونه: http://192.168.1.5:11434"
+							label={t("ai.local.endpointLabel")}
+							hint={t("ai.local.endpointHint")}
 						>
 							<Input
 								dir="ltr"
@@ -669,8 +673,10 @@ export default function LocalAI() {
 						)}
 
 						<Field
-							label={`دمای پاسخ: ${toFa(form.temperature.toFixed(1))}`}
-							hint="کمتر = دقیق‌تر، بیشتر = خلاقانه‌تر"
+							label={t("ai.local.temperature", {
+								value: toFa(form.temperature.toFixed(1)),
+							})}
+							hint={t("ai.local.temperatureHint")}
 						>
 							<input
 								type="range"
@@ -686,15 +692,15 @@ export default function LocalAI() {
 						</Field>
 
 						<Switch
-							label="نمایش خودکار تفکر مدل"
-							hint="متن تفکر جدا از پاسخ نهایی باز نمایش داده می‌شود."
+							label={t("ai.local.autoThinking")}
+							hint={t("ai.local.autoThinkingHint")}
 							checked={form.showThinking}
 							onChange={(v) => setForm({ ...form, showThinking: v })}
 						/>
 
 						<Field
-							label="دستور سیستمی"
-							hint="همراه هر گفت‌وگو به مدل فرستاده می‌شود."
+							label={t("ai.local.systemPrompt")}
+							hint={t("ai.local.systemPromptHint")}
 						>
 							<textarea
 								rows={6}
@@ -707,66 +713,61 @@ export default function LocalAI() {
 						</Field>
 
 						<p className="text-[10px] text-fgSubtle leading-relaxed">
-							اگر Ollama درخواست را با خطای CORS رد کرد، سرور را با{" "}
+							{t("ai.local.corsPre")}{" "}
 							<code className="  text-fgMuted">
 								OLLAMA_ORIGINS=chrome-extension://*
 							</code>{" "}
-							اجرا کنید.
+							{t("ai.local.corsPost")}
 						</p>
 
 						<div className="pt-3 mt-1 border-t border-borderDark/60 space-y-2.5">
 							<h4 className="text-xs font-bold text-fg flex items-center gap-1.5">
 								<Icons.lock className="w-3.5 h-3.5 text-brand" />
-								حریم خصوصی گفت‌وگوها
+								{t("ai.local.privacyTitle")}
 							</h4>
 
 							{keyMode === "device" ? (
 								<>
 									<p className="text-[11px] text-fgMuted leading-relaxed">
-										تاریخچه در IndexedDB و به‌صورت رمزنگاری‌شده (
-										<span className=" ">AES-256-GCM</span>) ذخیره می‌شود. کلید
-										فعلی روی همین دستگاه ساخته شده و قابل استخراج نیست، پس با
-										خواندن فایل‌های پروفایل نمی‌توان آن را بیرون کشید — اما کدی که
-										داخل خود اکستنشن اجرا شود می‌تواند رمزگشایی کند.
+										{t("ai.local.deviceKeyBody", { algo: "AES-256-GCM" })}
 									</p>
 									<p className="text-[11px] text-warnSoft bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2 leading-relaxed">
-										برای اینکه <b>هیچ‌کس جز خودتان</b> نتواند بخواند، یک رمز عبور
-										بگذارید. کلید از روی رمز ساخته می‌شود و هرگز روی دیسک نوشته
-										نمی‌شود.
+										{t("ai.local.setPassPre")}{" "}
+										<b>{t("ai.local.setPassBold")}</b>{" "}
+										{t("ai.local.setPassPost")}
 									</p>
 									<Input
 										type="password"
 										dir="ltr"
 										value={pass}
 										onChange={(e) => setPass(e.target.value)}
-										placeholder="رمز عبور تازه (حداقل ۴ کاراکتر)"
+										placeholder={t("ai.local.newPassword")}
 									/>
 									<Button
 										className="w-full"
 										onClick={() => togglePassphrase(true)}
 										disabled={passBusy || pass.length < 4}
 									>
-										{passBusy ? "در حال رمزنگاری…" : "فعال‌کردن قفل رمز عبور"}
+										{passBusy
+											? t("ai.local.encrypting")
+											: t("ai.local.enableLock")}
 									</Button>
 								</>
 							) : (
 								<>
 									<p className="text-[11px] text-fgMuted leading-relaxed">
-										تاریخچه با کلید مشتق‌شده از رمز عبور شما (
-										<span className=" ">PBKDF2-SHA256</span>) رمز شده و رمز
-										هیچ‌جا ذخیره نشده است. در هر اجرای تازهٔ مرورگر یک بار باید
-										قفل را باز کنید.
+										{t("ai.local.passKeyBody", { algo: "PBKDF2-SHA256" })}
 									</p>
 									<div className="grid grid-cols-2 gap-2">
 										<Button onClick={lockNow} disabled={passBusy}>
-											قفل‌کردن همین حالا
+											{t("ai.local.lockNow")}
 										</Button>
 										<Button
 											variant="danger"
 											onClick={() => togglePassphrase(false)}
 											disabled={passBusy}
 										>
-											برداشتن قفل
+											{t("ai.local.removeLock")}
 										</Button>
 									</div>
 								</>

@@ -1,8 +1,8 @@
 // The parts of a profile that are not JSON.
 //
 // `buildPayload` in the sync codec carries everything that lives in the store
-// or in one of the two IndexedDB databases behind «تمرکز» and «سررسید». Two
-// things are left over, and both are binary: the «کلیپ‌بورد» history, whose
+// or in one of the two IndexedDB databases behind the Focus and Schedules tabs. Two
+// things are left over, and both are binary: the Clipboard history, whose
 // image clips are Blobs, and the photo the lock screen is wearing, which is a
 // single Blob in a database of its own.
 //
@@ -15,6 +15,7 @@
 // Blobs become base64 because the envelope is JSON. That costs a third more
 // bytes than the Blob itself, which is what the budget below is for.
 
+import { t } from "../i18n/index.js";
 import { clipboardDb } from "./clipboarddb.js";
 import { fromB64, toB64 } from "./crypto.js";
 import { loadLockWallpaper, saveLockWallpaper } from "./lockscreen.js";
@@ -134,21 +135,20 @@ export async function collectExtras() {
 	try {
 		const { clips, skipped } = await collectClipboard();
 		extras.clipboard = { clips, skipped };
-		if (skipped)
-			notes.push(`${skipped} تصویر کلیپ‌بورد بزرگ‌تر از سهم پشتیبان بود`);
+		if (skipped) notes.push(t("sync.extras.clipsSkipped", { count: skipped }));
 	} catch {
-		notes.push("تاریخچهٔ کلیپ‌بورد خوانده نشد");
+		notes.push(t("sync.extras.clipsReadFailed"));
 	}
 
 	try {
 		const blob = await loadLockWallpaper();
 		if (blob && blob.size > WALLPAPER_MAX_BYTES) {
-			notes.push("عکس لاک‌اسکرین بزرگ‌تر از سهم پشتیبان بود");
+			notes.push(t("sync.extras.wallpaperTooBig"));
 		} else if (blob) {
 			extras.wallpaper = await blobToRecord(blob);
 		}
 	} catch {
-		notes.push("عکس لاک‌اسکرین خوانده نشد");
+		notes.push(t("sync.extras.wallpaperReadFailed"));
 	}
 
 	return { extras, notes };
@@ -175,7 +175,7 @@ export async function applyExtras(extras) {
 			await clipboardDb.clear();
 			if (clips.length) await clipboardDb.putMany(clips);
 		} catch {
-			notes.push("تاریخچهٔ کلیپ‌بورد بازیابی نشد");
+			notes.push(t("sync.extras.clipsRestoreFailed"));
 		}
 	}
 
@@ -185,9 +185,9 @@ export async function applyExtras(extras) {
 			// `saveLockWallpaper` rebuilds the localStorage preview itself, which
 			// is what the next tab paints before React mounts.
 			if (blob) await saveLockWallpaper(blob);
-			else notes.push("عکس لاک‌اسکرین بازیابی نشد");
+			else notes.push(t("sync.extras.wallpaperRestoreFailed"));
 		} catch {
-			notes.push("عکس لاک‌اسکرین بازیابی نشد");
+			notes.push(t("sync.extras.wallpaperRestoreFailed"));
 		}
 	}
 

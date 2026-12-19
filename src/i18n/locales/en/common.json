@@ -1,0 +1,11 @@
+{
+	"noOptions": "No options",
+	"close": "Close",
+	"datePicker": {
+		"choose": "Choose a date",
+		"prevMonth": "Previous month",
+		"nextMonth": "Next month",
+		"today": "Today",
+		"clear": "Clear"
+	}
+}

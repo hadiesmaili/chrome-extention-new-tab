@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 // Password-protected backup files (.he-tlg).
 //
 // Key derivation: PBKDF2-SHA256, 310k iterations, 16-byte random salt.
@@ -51,7 +52,7 @@ async function deriveKey(password, salt, iterations) {
 /** Encrypts `data` (any JSON-serialisable value) into .he-tlg file text. */
 export async function encryptBackup(data, password) {
 	if (!password || password.length < 4)
-		throw new Error("رمز عبور باید حداقل ۴ کاراکتر باشد.");
+		throw new Error(t("sync.crypto.shortPassword"));
 	const salt = crypto.getRandomValues(new Uint8Array(16));
 	const iv = crypto.getRandomValues(new Uint8Array(12));
 	const key = await deriveKey(password, salt, ITERATIONS);
@@ -89,12 +90,10 @@ export async function decryptBackup(fileText, password) {
 	try {
 		env = JSON.parse(fileText);
 	} catch {
-		throw new Error("فایل پشتیبان خوانا نیست یا خراب شده است.");
+		throw new Error(t("sync.crypto.unreadable"));
 	}
-	if (env?.magic !== MAGIC)
-		throw new Error("این فایل یک پشتیبان معتبر DevTab نیست.");
-	if (env.v > VERSION)
-		throw new Error("این فایل با نسخه جدیدتری از DevTab ساخته شده است.");
+	if (env?.magic !== MAGIC) throw new Error(t("sync.crypto.notValid"));
+	if (env.v > VERSION) throw new Error(t("sync.crypto.tooNew"));
 
 	const salt = fromB64(env.kdf.salt);
 	const iv = fromB64(env.iv);
@@ -107,7 +106,7 @@ export async function decryptBackup(fileText, password) {
 			fromB64(env.data),
 		);
 	} catch {
-		throw new Error("رمز عبور نادرست است یا فایل دستکاری شده.");
+		throw new Error(t("sync.crypto.wrongPassword"));
 	}
 	return JSON.parse(dec.decode(plain));
 }

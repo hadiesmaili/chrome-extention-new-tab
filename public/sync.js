@@ -3,7 +3,7 @@
 // It builds the envelope itself instead of asking a tab for one: a new-tab
 // page only exists while the user is looking at it, so a job that needed the
 // React app would never fire on a browser that is simply open. The state comes
-// from local storage and the tasks and «سررسید» rows from IndexedDB, which is
+// from local storage and the tasks and Schedules rows from IndexedDB, which is
 // the same data the page would have handed over.
 //
 // The wire format is imported, not copied — see `synccodec.js`.

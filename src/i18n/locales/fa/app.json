@@ -1,0 +1,15 @@
+{
+	"tabs": {
+		"dashboard": "داشبورد",
+		"focus": "تمرکز",
+		"notes": "یادداشت‌ها",
+		"tools": "ابزارهای فوری",
+		"schedules": "سررسید",
+		"bookmarks": "مدیریت تب‌ها",
+		"settings": "تنظیمات",
+		"localai": "هوش لوکال"
+	},
+	"lockSaveFailed": "ذخیرهٔ وضعیت قفل ناموفق بود",
+	"attention_other": "{count} سررسید نیازمند توجه",
+	"lockPage": "قفل صفحه"
+}

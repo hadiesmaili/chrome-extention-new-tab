@@ -13,6 +13,7 @@
 // browser restart, so every read path has to be able to ask for it again —
 // the same shape as the wallpaper folder in `lib/lockscreen.js`.
 
+import { t } from "../i18n/index.js";
 import {
 	BACKUP_FILE_NAME,
 	readBackup,
@@ -53,8 +54,7 @@ function openHandleDb() {
  * would put a second permission prompt in the middle of the first restore.
  */
 export async function pickBackupFolder() {
-	if (!supportsFolderBackup)
-		throw new Error("این مرورگر از انتخاب پوشه پشتیبانی نمی‌کند");
+	if (!supportsFolderBackup) throw new Error(t("sync.folder.unsupported"));
 	const handle = await window.showDirectoryPicker({
 		id: "devtab-backup-folder",
 		mode: "readwrite",
@@ -114,10 +114,9 @@ export async function ensureBackupPermission(handle, interactive = false) {
 }
 
 async function requireGranted(handle, interactive) {
-	if (!handle) throw new Error("هنوز پوشه‌ای انتخاب نشده است");
+	if (!handle) throw new Error(t("sync.folder.none"));
 	const state = await ensureBackupPermission(handle, interactive);
-	if (state !== "granted")
-		throw new Error("دسترسی به پوشه داده نشد — دوباره روی دکمه بزنید");
+	if (state !== "granted") throw new Error(t("sync.folder.denied"));
 }
 
 /* -------------------------------------------------------------- file -- */

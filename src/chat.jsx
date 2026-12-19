@@ -7,6 +7,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useT } from "./i18n/react";
 import { pad2 } from "./lib/datetime";
 import {
 	DEFAULT_SYSTEM_PROMPT,
@@ -40,6 +41,7 @@ export const useChat = () => {
 };
 
 export function ChatProvider({ children }) {
+	const t = useT();
 	const { state, update } = useStore();
 	const cfg = state.ollama;
 
@@ -203,13 +205,13 @@ export function ChatProvider({ children }) {
 				return false;
 			}
 			setStatus("connecting");
-			setFeedback({ ok: null, text: "در حال آزمایش ارتباط با Ollama…" });
-			log(`اتصال به ${endpoint}`);
+			setFeedback({ ok: null, text: t("ai.chat.testing") });
+			log(t("ai.chat.logConnecting", { endpoint }));
 			try {
 				const allowed = await requestEndpointPermission(endpoint);
 				if (!allowed) {
 					throw new OllamaError(
-						"دسترسی شبکه برای این میزبان داده نشد. برای اتصال به یک سرور در شبکهٔ محلی، اجازه را تأیید کنید.",
+						t("ai.chat.permissionDenied"),
 						"PERMISSION_DENIED",
 					);
 				}
@@ -225,23 +227,30 @@ export function ChatProvider({ children }) {
 				setFeedback({
 					ok: true,
 					text: list.length
-						? `اتصال موفق بود؛ ${list.length} مدل در دسترس است.`
-						: "اتصال برقرار شد، اما هیچ مدلی نصب نشده است.",
+						? t("ai.chat.connectedModels", { count: list.length })
+						: t("ai.chat.connectedNoModels"),
 				});
-				log(`متصل شد${list.length ? ` · ${list.length} مدل` : ""}`);
+				log(
+					list.length
+						? t("ai.chat.logConnectedModels", { count: list.length })
+						: t("ai.chat.logConnected"),
+				);
 				return true;
 			} catch (err) {
 				const text = errorMessage(err, endpoint);
 				setStatus("error");
 				setFeedback({ ok: false, text });
 				log(
-					`خطا ${err instanceof OllamaError ? err.code : "CONNECTION"}: ${text}`,
+					t("ai.chat.logError", {
+						code: err instanceof OllamaError ? err.code : "CONNECTION",
+						text,
+					}),
 					true,
 				);
 				return false;
 			}
 		},
-		[cfg.model, setCfg, log, transport],
+		[cfg.model, setCfg, log, transport, t],
 	);
 
 	// Verify the saved endpoint once per page load.
@@ -279,7 +288,7 @@ export function ChatProvider({ children }) {
 			const controller = new AbortController();
 			abortRef.current = controller;
 			setStreamId(replyId);
-			setStage("در حال فکر کردن…");
+			setStage(t("ai.chat.stageThinking"));
 			setStatus("streaming");
 			log("POST /api/chat");
 
@@ -326,14 +335,18 @@ export function ChatProvider({ children }) {
 						dirty = true;
 						if (!sawThinking) {
 							sawThinking = true;
-							log("در حال تفکر…");
+							log(t("ai.chat.logThinking"));
 						}
 					} else if (ev.type === "content") {
 						content += ev.text;
 						dirty = true;
-						setStage("در حال تولید پاسخ…");
+						setStage(t("ai.chat.stageGenerating"));
 					} else if (ev.type === "complete") {
-						log(`پاسخ کامل شد${ev.evalCount ? ` · ${ev.evalCount} توکن` : ""}`);
+						log(
+							ev.evalCount
+								? t("ai.chat.logCompleteTokens", { count: ev.evalCount })
+								: t("ai.chat.logComplete"),
+						);
 					} else if (ev.type === "error") {
 						throw new OllamaError(ev.message, "CHAT_ERROR");
 					}
@@ -341,7 +354,7 @@ export function ChatProvider({ children }) {
 			} catch (err) {
 				if (!controller.signal.aborted) {
 					failure = errorMessage(err, endpointRef.current);
-					log(`خطا: ${failure}`, true);
+					log(t("ai.chat.logFailure", { failure }), true);
 					setStatus("error");
 				}
 			} finally {
@@ -376,20 +389,21 @@ export function ChatProvider({ children }) {
 			commit,
 			log,
 			transport,
+			t,
 		],
 	);
 
 	const stop = useCallback(() => {
 		if (!abortRef.current) return;
 		abortRef.current.abort();
-		log("تولید پاسخ توسط کاربر متوقف شد");
-	}, [log]);
+		log(t("ai.chat.logStopped"));
+	}, [log, t]);
 
 	const newChat = useCallback(() => {
 		stop();
 		commit([]);
-		log("گفت‌وگوی تازه آغاز شد");
-	}, [stop, commit, log]);
+		log(t("ai.chat.logNewChat"));
+	}, [stop, commit, log, t]);
 
 	// Abort only when the page itself goes away — not when the chat tab is left.
 	useEffect(() => () => abortRef.current?.abort(), []);

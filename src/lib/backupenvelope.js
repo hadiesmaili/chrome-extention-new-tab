@@ -25,6 +25,7 @@
 // `readBackup` tells the two apart from the bytes rather than from a setting,
 // because the machine restoring may not be the machine that chose.
 
+import { t } from "../i18n/index.js";
 import { decryptBackup, encryptBackup, isEncryptedBackup } from "./crypto.js";
 import { buildPayload } from "./synccodec.js";
 
@@ -60,7 +61,7 @@ export function buildEnvelope({ state, tasks, schedules, extras = null }) {
  */
 export class BackupLockedError extends Error {
 	constructor() {
-		super("این پشتیبان رمزنگاری شده است — رمز عبور لازم است");
+		super(t("sync.backup.encrypted"));
 		this.name = "BackupLockedError";
 		this.locked = true;
 	}
@@ -94,14 +95,12 @@ export function parseEnvelope(text) {
 	try {
 		envelope = typeof text === "string" ? JSON.parse(text) : text;
 	} catch {
-		throw new Error("فایل پشتیبان خوانده نشد — محتوای آن JSON معتبر نیست");
+		throw new Error(t("sync.backup.unreadable"));
 	}
 	if (!envelope || typeof envelope !== "object" || !envelope.data)
-		throw new Error("این فایل یک پشتیبان DevTab نیست");
+		throw new Error(t("sync.backup.notBackup"));
 	if (envelope.version > BACKUP_VERSION)
-		throw new Error(
-			"این پشتیبان با نسخهٔ تازه‌تری از DevTab ساخته شده است. اول افزونه را به‌روز کنید.",
-		);
+		throw new Error(t("sync.backup.tooNew"));
 	return {
 		payload: envelope.data,
 		extras: envelope.extras ?? null,

@@ -17,6 +17,7 @@
 // that are not scarce here, and a readable file is one the user can recover by
 // hand from a Drive takeout if this code ever stops working.
 
+import { t } from "../i18n/index.js";
 import {
 	BACKUP_FILE_NAME,
 	readBackup,
@@ -38,8 +39,7 @@ const DRIVE_UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 const LAST_DRIVE_KEY = "devtab:drive:last";
 
 function requireDrive() {
-	if (!canDriveBackup)
-		throw new Error("پشتیبان‌گیری در گوگل درایو فقط داخل افزونهٔ کروم کار می‌کند");
+	if (!canDriveBackup) throw new Error(t("sync.drive.extensionOnly"));
 }
 
 /* -------------------------------------------------------------- auth -- */
@@ -59,12 +59,10 @@ export function getToken({ interactive = true } = {}) {
 			if (failure || !token) {
 				// Chrome's own message is in English and usually says only
 				// "OAuth2 not granted or revoked", which tells the user nothing
-				// actionable, so the interactive failure gets a Persian one.
+				// actionable, so the interactive failure gets a clearer one.
 				reject(
 					interactive
-						? new Error(
-								"اتصال به حساب گوگل انجام نشد. مطمئن شوید در کروم با همان حساب وارد شده‌اید و شناسهٔ OAuth در مانیفست درست است.",
-							)
+						? new Error(t("sync.drive.authFailed"))
 						: new Error(failure?.message ?? "no cached token"),
 				);
 				return;
@@ -142,7 +140,10 @@ async function driveFetch(url, init = {}, { retry = true } = {}) {
 	if (!response.ok) {
 		const body = await response.text().catch(() => "");
 		throw new Error(
-			`درخواست گوگل درایو ناموفق بود (${response.status})${body ? `: ${body.slice(0, 200)}` : ""}`,
+			t("sync.drive.requestFailed", {
+				status: response.status,
+				detail: body ? `: ${body.slice(0, 200)}` : "",
+			}),
 		);
 	}
 	return response;

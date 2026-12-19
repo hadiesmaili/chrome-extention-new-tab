@@ -12,6 +12,7 @@
 // vault and its transcript stay out of the envelope exactly as they do for
 // every other cloud path.
 
+import { t } from "../i18n/index.js";
 import {
 	BACKUP_FILE_NAME,
 	readBackup,
@@ -142,8 +143,7 @@ export async function hasGistToken() {
 
 async function github(path, init = {}) {
 	const token = await getGistToken();
-	if (!token)
-		throw new Error("ابتدا توکن گیت‌هاب را در همین کارت وارد و ذخیره کنید");
+	if (!token) throw new Error(t("sync.gist.noToken"));
 
 	const response = await fetch(`${GITHUB_API}${path}`, {
 		...init,
@@ -155,18 +155,16 @@ async function github(path, init = {}) {
 		},
 	});
 
-	if (response.status === 401)
-		throw new Error(
-			"توکن گیت‌هاب پذیرفته نشد. ممکن است منقضی یا باطل شده باشد — یک توکن تازه بسازید.",
-		);
+	if (response.status === 401) throw new Error(t("sync.gist.tokenRejected"));
 	if (response.status === 403 || response.status === 404)
-		throw new Error(
-			"دسترسی رد شد. مطمئن شوید توکن دامنهٔ «gist» را دارد و هنوز فعال است.",
-		);
+		throw new Error(t("sync.gist.forbidden"));
 	if (!response.ok) {
 		const body = await response.text().catch(() => "");
 		throw new Error(
-			`درخواست گیت‌هاب ناموفق بود (${response.status})${body ? `: ${body.slice(0, 200)}` : ""}`,
+			t("sync.gist.requestFailed", {
+				status: response.status,
+				detail: body ? `: ${body.slice(0, 200)}` : "",
+			}),
 		);
 	}
 	return response;

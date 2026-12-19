@@ -6,6 +6,7 @@
 // (`public/sync.js`), so a push can happen with no tab open — these functions
 // are what the Settings panel calls for a push or pull on demand.
 
+import { t } from "../i18n/index.js";
 import {
 	buildPayload,
 	chunkKey,
@@ -31,8 +32,7 @@ const LAST_SYNC_KEY = "devtab:sync:last";
 const AUTO_SYNC_KEY = "devtab:sync:auto";
 
 function requireSync() {
-	if (!canCloudSync)
-		throw new Error("همگام‌سازی ابری فقط داخل افزونهٔ کروم کار می‌کند");
+	if (!canCloudSync) throw new Error(t("sync.cloud.extensionOnly"));
 }
 
 /* ----------------------------------------------------------------- push -- */
@@ -55,9 +55,10 @@ export async function pushToCloud({ state, tasks, schedules }) {
 	// failing before touching storage leaves the previous sync intact.
 	if (totalBytes > SYNC_QUOTA_BYTES) {
 		throw new Error(
-			`حجم داده‌ها ${Math.round(totalBytes / 1024)} کیلوبایت است و از سهمیهٔ ${Math.round(
-				SYNC_QUOTA_BYTES / 1024,
-			)} کیلوبایتی فضای مشترک گوگل بیشتر است. یادداشت‌ها یا تسک‌های قدیمی را کم کنید.`,
+			t("sync.cloud.overQuota", {
+				size: Math.round(totalBytes / 1024),
+				quota: Math.round(SYNC_QUOTA_BYTES / 1024),
+			}),
 		);
 	}
 

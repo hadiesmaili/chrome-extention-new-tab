@@ -1,0 +1,16 @@
+{
+	"tabs": {
+		"dashboard": "Dashboard",
+		"focus": "Focus",
+		"notes": "Notes",
+		"tools": "Quick tools",
+		"schedules": "Schedules",
+		"bookmarks": "Tab manager",
+		"settings": "Settings",
+		"localai": "Local AI"
+	},
+	"lockSaveFailed": "Could not save the lock state",
+	"attention_other": "{count} schedules need attention",
+	"attention_one": "1 schedule needs attention",
+	"lockPage": "Lock page"
+}

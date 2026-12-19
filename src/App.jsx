@@ -15,6 +15,7 @@ import {
 	writeStickyState,
 } from "./components/ui";
 import Welcome from "./components/Welcome";
+import { useT } from "./i18n/react";
 import { toFa } from "./lib/datetime";
 import { applyAppFont } from "./lib/fonts";
 import {
@@ -33,35 +34,35 @@ import { TasksProvider } from "./tasks";
 const TABS = [
 	{
 		id: "dashboard",
-		label: "داشبورد",
+		labelKey: "app.tabs.dashboard",
 		key: "1",
 		icon: Icons.grid,
 		Panel: Dashboard,
 	},
 	{
 		id: "focus",
-		label: "تمرکز",
+		labelKey: "app.tabs.focus",
 		key: "2",
 		icon: Icons.timer,
 		Panel: Focus,
 	},
 	{
 		id: "notes",
-		label: "یادداشت‌ها",
+		labelKey: "app.tabs.notes",
 		key: "3",
 		icon: Icons.note,
 		Panel: Notes,
 	},
 	{
 		id: "tools",
-		label: "ابزارهای فوری",
+		labelKey: "app.tabs.tools",
 		key: "4",
 		icon: Icons.bolt,
 		Panel: Tools,
 	},
 	{
 		id: "schedules",
-		label: "سررسید",
+		labelKey: "app.tabs.schedules",
 		key: "5",
 		icon: Icons.calendar,
 		Panel: Schedules,
@@ -70,21 +71,21 @@ const TABS = [
 	},
 	{
 		id: "bookmarks",
-		label: "مدیریت تب‌ها",
+		labelKey: "app.tabs.bookmarks",
 		key: "6",
 		icon: Icons.bookmark,
 		Panel: Bookmarks,
 	},
 	// {
 	// 	id: "localai",
-	// 	label: "هوش لوکال",
+	// 	labelKey: "app.tabs.localai",
 	// 	key: "6",
 	// 	icon: Icons.spark,
 	// 	Panel: LocalAI,
 	// },
 	{
 		id: "settings",
-		label: "تنظیمات",
+		labelKey: "app.tabs.settings",
 		key: "7",
 		icon: Icons.gear,
 		Panel: Settings,
@@ -94,7 +95,8 @@ const TABS = [
 function Shell() {
 	const { state, setSettings } = useStore();
 	const toast = useToast();
-	// Overdue + near-due instalments, shown as a count on the «سررسید» tab so a
+	const t = useT();
+	// Overdue + near-due instalments, shown as a count on the Schedules tab so a
 	// missed payment is visible from any other tab.
 	const { stats: scheduleStats } = useSchedules();
 	const scheduleAttention = scheduleStats.attentionCount;
@@ -141,8 +143,9 @@ function Shell() {
 		writeShellSync({
 			theme: state.settings.theme,
 			appFont: state.settings.appFont,
+			locale: state.settings.locale,
 		});
-	}, [state.settings.theme, state.settings.appFont]);
+	}, [state.settings.theme, state.settings.appFont, state.settings.locale]);
 
 	/* And what the pre-React lock backdrop reads. Written from here rather than
 	   from the lock screen, which is only mounted while the tab is locked and so
@@ -198,10 +201,10 @@ function Shell() {
 				setLocked(next);
 			} catch (error) {
 				console.error("Unable to save the shared lock state", error);
-				toast("ذخیرهٔ وضعیت قفل ناموفق بود", "error");
+				toast(t("app.lockSaveFailed"), "error");
 			}
 		},
-		[toast],
+		[toast, t],
 	);
 
 	const go = useCallback(
@@ -213,9 +216,9 @@ function Shell() {
 		[setSettings],
 	);
 
-	/* Where the lock screen's «افزودن لینک» tile goes. The lock screen has no
-	   editing of its own, so the tile unlocks, opens «تنظیمات» and selects the
-	   «ویجت‌ها» section — `writeStickyState` is what picks that section, whether
+	/* Where the lock screen's "Add link" tile goes. The lock screen has no
+	   editing of its own, so the tile unlocks, opens Settings and selects the
+	   Widgets section — `writeStickyState` is what picks that section, whether
 	   the settings tab is being mounted now or was already the active one. */
 	const openWidgetSettings = useCallback(() => {
 		writeStickyState("settings:section", "widgets");
@@ -236,7 +239,7 @@ function Shell() {
 		return () => window.removeEventListener("keydown", onKey);
 	}, [go]);
 
-	const Panel = TABS.find((t) => t.id === active).Panel;
+	const Panel = TABS.find((tab) => tab.id === active).Panel;
 
 	return (
 		<>
@@ -268,15 +271,15 @@ function Shell() {
 					{/* Six tabs no longer fit with labels at `md`, so the labels appear a
             breakpoint later and the rail scrolls below that. */}
 					<nav className="flex items-center min-w-0 bg-surface border border-borderDark rounded-full p-1 gap-x-1 shadow-inner text-xs sm:text-sm font-medium overflow-x-auto">
-						{TABS.map((t) => {
-							const on = active === t.id;
-							const Icon = t.icon;
-							const count = t.badge === "schedules" ? scheduleAttention : 0;
+						{TABS.map((tab) => {
+							const on = active === tab.id;
+							const Icon = tab.icon;
+							const count = tab.badge === "schedules" ? scheduleAttention : 0;
 							return (
 								<button
-									key={t.id}
+									key={tab.id}
 									type="button"
-									onClick={() => go(t.id)}
+									onClick={() => go(tab.id)}
 									aria-current={on ? "page" : undefined}
 									className={`relative flex items-center h-11 gap-1.5 px-3 sm:px-4 py-1.5 rounded-full transition whitespace-nowrap ${
 										on
@@ -285,17 +288,17 @@ function Shell() {
 									}`}
 								>
 									<Icon className="w-4 h-4 shrink-0" />
-									<span className="hidden lg:inline">{t.label}</span>
+									<span className="hidden lg:inline">{t(tab.labelKey)}</span>
 									{/* Overdue and near-due count. Sits on the icon rather than
 									    after the label, which is hidden below `lg`. */}
 									{count > 0 && (
 										<span
-											className={`absolute top-1 left-1 min-w-[1.05rem] h-[1.05rem] px-1 rounded-full text-[9px] font-bold flex items-center justify-center ${
+											className={`absolute top-1 start-1 min-w-[1.05rem] h-[1.05rem] px-1 rounded-full text-[9px] font-bold flex items-center justify-center ${
 												on
 													? "bg-emerald-950 text-emerald-300"
 													: "bg-rose-500 text-white"
 											}`}
-											title={`${count} سررسید نیازمند توجه`}
+											title={t("app.attention", { count })}
 										>
 											{faDigits ? toFa(count) : count}
 										</span>
@@ -317,13 +320,13 @@ function Shell() {
 					<div className="flex items-center gap-2.5 shrink-0">
 						{/* <div className="hidden lg:flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 text-brand text-xs px-3 py-1 rounded-full font-medium">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>{isExtension ? "کلاینت لوکال (آفلاین)" : "حالت توسعه"}</span>
+            <span>{isExtension ? "Local client (offline)" : "Development mode"}</span>
           </div> */}
 						<button
 							type="button"
 							className="w-9 h-9 rounded-full bg-surface border border-borderDark flex items-center justify-center text-fgBody hover:text-fg hover:border-slate-500 transition"
-							title="قفل صفحه"
-							aria-label="قفل صفحه"
+							title={t("app.lockPage")}
+							aria-label={t("app.lockPage")}
 							onClick={() => setGlobalLock(true)}
 						>
 							<Icons.lock className="w-4 h-4" />
@@ -332,7 +335,7 @@ function Shell() {
             type="button"
             className="w-9 h-9 rounded-full bg-gradient-to-tr from-emerald-500 to-cyan-500 p-0.5"
             onClick={() => go('settings')}
-            title="پروفایل توسعه‌دهنده"
+            title="Developer profile"
           >
             <span className="w-full h-full rounded-full bg-surface flex items-center justify-center text-[11px] font-bold text-fg">
               {initials}

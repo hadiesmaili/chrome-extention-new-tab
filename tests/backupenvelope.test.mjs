@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setLocale } from "../src/i18n/index.js";
 import {
 	BACKUP_FILE_NAME,
 	BACKUP_VERSION,
@@ -22,6 +23,8 @@ const profile = {
 	tasks: { tasks: [{ id: "t1", title: "چای" }], labels: [] },
 	schedules: { plans: [], instalments: [], categories: [] },
 };
+
+setLocale("fa");
 
 test("a built envelope survives a round trip through JSON", () => {
 	const text = JSON.stringify(buildEnvelope(profile));

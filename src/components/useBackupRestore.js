@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { t } from "../i18n/index.js";
 import { applyExtras } from "../lib/backupextras";
 import { decryptBackup, isEncryptedBackup } from "../lib/crypto";
 import { fromLegacyTasks } from "../lib/tasks";
@@ -21,7 +22,7 @@ export async function openBackupText(text, password = "") {
 	let parsed;
 	if (isEncryptedBackup(text)) {
 		if (!password) {
-			const err = new Error("این پشتیبان رمزنگاری شده است — رمز عبور لازم است");
+			const err = new Error(t("sync.backup.encrypted"));
 			err.locked = true;
 			throw err;
 		}
@@ -30,14 +31,14 @@ export async function openBackupText(text, password = "") {
 		try {
 			parsed = JSON.parse(text);
 		} catch {
-			throw new Error("فایل پشتیبان خوانده نشد — محتوای آن JSON معتبر نیست");
+			throw new Error(t("sync.backup.unreadable"));
 		}
 	}
 	if (!parsed || typeof parsed !== "object")
-		throw new Error("این فایل یک پشتیبان DevTab نیست");
+		throw new Error(t("sync.backup.notBackup"));
 	const payload = parsed.data ?? parsed;
 	if (!payload.state && !payload.settings)
-		throw new Error("این فایل یک پشتیبان DevTab نیست");
+		throw new Error(t("sync.backup.notBackup"));
 	return { payload, extras: parsed.extras ?? payload.extras ?? null };
 }
 
@@ -78,7 +79,7 @@ export function useBackupRestore() {
 					priorities: current.priorities,
 				});
 			}
-			// Absent from a backup taken before «سررسید» existed, in which case the
+			// Absent from a backup taken before the Schedules tab existed, in which case the
 			// schedules already in this profile are left untouched.
 			if (payload.schedules) await replaceSchedules(payload.schedules);
 			// Also absent from an older backup, in which case the clipboard and
