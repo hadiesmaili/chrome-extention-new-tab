@@ -1,0 +1,127 @@
+name: Release
+
+# Pushing a tag like v2.10.0 builds the extension and publishes a GitHub
+# Release with:
+#   devtab-<v>-chrome.zip    unpacked build for "Load unpacked" (developer mode)
+#   devtab-<v>-chrome.crx    signed Chrome package (needs the CRX_PRIVATE_KEY secret)
+#   devtab-<v>-firefox.xpi   Firefox package (AMO-signed when AMO_* secrets exist)
+#   SHA256SUMS.txt           checksums of the above
+#
+# Create the tag with `pnpm release <patch|minor|major>`.
+# "Run workflow" (workflow_dispatch) builds the same files as artifacts,
+# without publishing a release — useful for testing.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check version matches tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: node scripts/check-version.mjs "${GITHUB_REF_NAME}"
+
+      - name: Lint
+        run: pnpm check:ci
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build Chrome
+        run: pnpm build:vite
+
+      - name: Package Chrome (zip + crx)
+        env:
+          CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
+          CHROME_BIN: /usr/bin/google-chrome
+        run: |
+          # Without the secret, only the zip is produced (with a warning).
+          if [ -n "$CRX_PRIVATE_KEY" ]; then export REQUIRE_CRX=1; fi
+          xvfb-run -a node scripts/pack-crx.mjs
+
+      - name: Build Firefox (xpi)
+        run: node scripts/build-firefox.mjs
+
+      - name: Sign Firefox add-on with AMO (optional)
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        if: env.AMO_JWT_ISSUER != '' && env.AMO_JWT_SECRET != ''
+        run: |
+          # "unlisted" signs for self-distribution without a public AMO listing.
+          npx --yes web-ext@8 sign \
+            --source-dir dist-firefox \
+            --artifacts-dir web-ext-artifacts \
+            --channel unlisted \
+            --api-key "$AMO_JWT_ISSUER" \
+            --api-secret "$AMO_JWT_SECRET"
+          signed=$(ls web-ext-artifacts/*.xpi | head -1)
+          version=$(node -p "require('./package.json').version")
+          mv "$signed" "release/devtab-${version}-firefox.xpi"
+
+      - name: Checksums
+        working-directory: release
+        run: sha256sum devtab-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: devtab-${{ github.ref_name }}
+          path: release/*
+
+      - name: Write release notes header
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          cat > release-notes.md <<EOF
+          ## Downloads
+
+          | File | For | How to install |
+          | --- | --- | --- |
+          | \`devtab-${v}-chrome.zip\` | Chrome, Edge, Brave (developer mode) | Unzip → \`chrome://extensions\` → enable **Developer mode** → **Load unpacked** → select the folder |
+          | \`devtab-${v}-chrome.crx\` | Chromium-based browsers | Signed package with the fixed extension ID; most browsers only allow it via policy, so prefer the zip |
+          | \`devtab-${v}-firefox.xpi\` | Firefox 127+ | \`about:addons\` → ⚙ → **Install Add-on From File…** (unsigned builds: \`about:debugging\` → **Load Temporary Add-on**) |
+
+          Updating: unzip the new zip over the same folder and press ↻ on the DevTab card. Your data is kept.
+          Verify downloads with \`SHA256SUMS.txt\`.
+          EOF
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: DevTab ${{ github.ref_name }}
+          body_path: release-notes.md
+          generate_release_notes: true
+          fail_on_unmatched_files: false
+          files: |
+            release/devtab-*-chrome.zip
+            release/devtab-*-firefox.xpi
+            release/SHA256SUMS.txt
+            release/devtab-*-chrome.crx

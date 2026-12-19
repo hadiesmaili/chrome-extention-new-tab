@@ -97,7 +97,10 @@ const html = readFileSync(resolve(out, "index.html"), "utf8");
 if (!html.includes("shim.js")) {
 	writeFileSync(
 		resolve(out, "index.html"),
-		html.replace(/<head([^>]*)>/i, '<head$1>\n\t<script src="shim.js"></script>'),
+		html.replace(
+			/<head([^>]*)>/i,
+			'<head$1>\n\t<script src="shim.js"></script>',
+		),
 	);
 }
 
@@ -126,7 +129,7 @@ if (!background.includes("./shim.js")) {
  */
 const releases = resolve(root, "release");
 mkdirSync(releases, { recursive: true });
-const xpi = resolve(releases, `devtab-${manifest.version}.xpi`);
+const xpi = resolve(releases, `devtab-${manifest.version}-firefox.xpi`);
 rmSync(xpi, { force: true });
 
 const zipBin = ["/usr/bin/zip", "/bin/zip"].find((p) => existsSync(p));
@@ -152,4 +155,6 @@ if (zipBin) {
 
 console.log(`firefox build ready: ${out}`);
 console.log(`packed ${xpi}`);
-console.log("load it with about:debugging ← This Firefox ← Load Temporary Add-on");
+console.log(
+	"load it with about:debugging ← This Firefox ← Load Temporary Add-on",
+);
