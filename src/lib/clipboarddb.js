@@ -1,4 +1,4 @@
-// Durable store for the «کلیپ‌بورد» history, in its own IndexedDB database
+// Durable store for the Clipboard history, in its own IndexedDB database
 // (`devtab-clipboard`).
 //
 // IndexedDB rather than chrome.storage or localStorage because a clip can be
@@ -8,7 +8,7 @@
 // once on mount and filter in memory, the same call the tasks store makes.
 //
 // Deliberately unencrypted and never synced — this is a scratch buffer, and
-// the «تنظیمات» backup does not carry it.
+// the Settings backup does not carry it.
 
 const DB_NAME = "devtab-clipboard";
 const DB_VERSION = 1;

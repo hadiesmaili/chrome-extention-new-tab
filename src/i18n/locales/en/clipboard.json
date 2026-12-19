@@ -1,0 +1,92 @@
+{
+	"shape": {
+		"empty": "Empty",
+		"link": "Link",
+		"email": "Email",
+		"color": "Color",
+		"lines_one": "{count} line",
+		"lines_other": "{count} lines",
+		"chars_one": "{count} char",
+		"chars_other": "{count} chars"
+	},
+	"filters": {
+		"all": "All",
+		"text": "Text",
+		"image": "Images",
+		"pinned": "Pinned"
+	},
+	"ago": {
+		"now": "Just now",
+		"minutes_one": "{n} minute ago",
+		"minutes_other": "{n} minutes ago",
+		"hours_one": "{n} hour ago",
+		"hours_other": "{n} hours ago",
+		"days_one": "{n} day ago",
+		"days_other": "{n} days ago"
+	},
+	"card": {
+		"imageLabel": "Image {name}",
+		"emptyText": "Empty text",
+		"copyLabel": "Copy {label}",
+		"image": "Image",
+		"pin": "Pinned",
+		"pinLabel": "Pin {label}",
+		"unpinLabel": "Unpin {label}",
+		"downloadLabel": "Download {label}",
+		"removeLabel": "Delete {label}"
+	},
+	"notices": {
+		"loadFailed": "Could not read the clipboard history.",
+		"saveFailed": "Could not save to the history — is browser storage full?",
+		"textTooLarge": "This text is larger than the history allows.",
+		"imageTooLarge": "This image is larger than the history allows.",
+		"decodeFailed": "{name}: could not decode the image.",
+		"nothingToRead": "The clipboard was empty or had nothing readable.",
+		"readDenied": "The browser did not allow reading the clipboard directly — click this page and press Ctrl+V.",
+		"imageCopyDenied": "The browser refused to copy the image — use its download button instead.",
+		"dismiss": "Dismiss warning"
+	},
+	"toasts": {
+		"textAdded": "Text added to the history",
+		"imageAdded": "Image added to the history",
+		"imagesAdded_one": "{n} image added",
+		"imagesAdded_other": "{n} images added",
+		"itemsRead_one": "{n} item read from the clipboard",
+		"itemsRead_other": "{n} items read from the clipboard",
+		"textCopied": "Text copied",
+		"copyFailed": "Copy failed",
+		"imageCopied": "Image copied",
+		"cleared_one": "{n} item cleared",
+		"cleared_other": "{n} items cleared"
+	},
+	"live": {
+		"textCopied": "Text placed on the clipboard",
+		"imageCopied": "Image placed on the clipboard",
+		"imageCopyFailed": "Could not copy the image",
+		"removed": "Item deleted",
+		"cleared": "Unpinned items cleared"
+	},
+	"add": {
+		"title": "Add to history",
+		"subtitle": "Ctrl+V on this page, drag in an image, or type a note",
+		"read": "Read from clipboard",
+		"placeholder": "Type or paste text here — you can also drop an image onto this box",
+		"textLabel": "New text for the history",
+		"summary_one": "{n} item • {size}",
+		"summary_other": "{n} items • {size}",
+		"addText": "Add text"
+	},
+	"history": {
+		"title": "History",
+		"subtitle": "Click or press Enter on an item to put it back on the clipboard",
+		"clearLoose": "Clear unpinned",
+		"filterLegend": "Filter by type",
+		"searchPlaceholder": "Search texts and image names…",
+		"searchLabel": "Search history",
+		"keys": "Keys: move with the arrow keys, copy with Enter or Space, delete with Delete, pin with P.",
+		"loading": "Reading history…",
+		"noMatch": "Nothing matches this filter.",
+		"empty": "The history is empty — paste some text or an image with Ctrl+V.",
+		"listLabel": "Clipboard history"
+	}
+}

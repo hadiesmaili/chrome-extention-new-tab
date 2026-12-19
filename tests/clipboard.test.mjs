@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setLocale } from "../src/i18n/index.js";
 import {
 	clipKey,
 	clipPreview,
@@ -41,6 +42,7 @@ test("previews fold whitespace and stop at the limit", () => {
 });
 
 test("the badge names what the text looks like", () => {
+	setLocale("fa");
 	assert.equal(clipShape("https://example.com/x"), "لینک");
 	assert.equal(clipShape("dev@example.com"), "ایمیل");
 	assert.equal(clipShape('{"a":1}'), "JSON");
@@ -48,6 +50,9 @@ test("the badge names what the text looks like", () => {
 	assert.equal(clipShape("a\nb\nc"), "3 خط");
 	assert.equal(clipShape("abcd"), "4 نویسه");
 	assert.equal(clipShape("   "), "خالی");
+	setLocale("en");
+	assert.equal(clipShape("abcd"), "4 chars");
+	assert.equal(clipShape("a\nb"), "2 lines");
 });
 
 test("search looks at text and at image names, case-insensitively", () => {

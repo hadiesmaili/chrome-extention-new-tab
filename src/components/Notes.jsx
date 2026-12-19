@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useI18n, useT } from "../i18n/react";
 import { relativeFa, toFa } from "../lib/datetime";
 import {
 	addLabel,
@@ -79,37 +80,37 @@ const state = (cmd) => {
 const HIGHLIGHTS = [
 	{
 		key: "emerald",
-		label: "سبز",
+		labelKey: "notes.highlights.emerald",
 		css: "rgba(52, 211, 153, 0.30)",
 		dot: "bg-emerald-400",
 	},
 	{
 		key: "cyan",
-		label: "فیروزه‌ای",
+		labelKey: "notes.highlights.cyan",
 		css: "rgba(34, 211, 238, 0.30)",
 		dot: "bg-cyan-400",
 	},
 	{
 		key: "blue",
-		label: "آبی",
+		labelKey: "notes.highlights.blue",
 		css: "rgba(96, 165, 250, 0.30)",
 		dot: "bg-blue-400",
 	},
 	{
 		key: "amber",
-		label: "کهربایی",
+		labelKey: "notes.highlights.amber",
 		css: "rgba(251, 191, 36, 0.32)",
 		dot: "bg-amber-400",
 	},
 	{
 		key: "rose",
-		label: "سرخ",
+		labelKey: "notes.highlights.rose",
 		css: "rgba(251, 113, 133, 0.30)",
 		dot: "bg-rose-400",
 	},
 	{
 		key: "purple",
-		label: "بنفش",
+		labelKey: "notes.highlights.purple",
 		css: "rgba(192, 132, 252, 0.30)",
 		dot: "bg-purple-400",
 	},
@@ -161,32 +162,36 @@ const IconButton = ({ label, onClick, on = false, tone = "", children }) => (
 
 /* -------------------------------------------------------- colour picker -- */
 
-const ColorRow = ({ value, onPick, className = "" }) => (
-	<div className={`flex items-center gap-1.5 flex-wrap ${className}`}>
-		{NOTE_COLORS.map((c) => (
-			<button
-				key={c.key}
-				type="button"
-				onClick={(e) => {
-					e.stopPropagation();
-					onPick(c.key);
-				}}
-				title={c.label}
-				aria-label={c.label}
-				aria-pressed={value === c.key}
-				className={`w-5 h-5 rounded-full border-2 transition ${c.dot} ${
-					value === c.key
-						? "border-fg scale-110"
-						: "border-transparent hover:scale-110"
-				}`}
-			/>
-		))}
-	</div>
-);
+const ColorRow = ({ value, onPick, className = "" }) => {
+	const t = useT();
+	return (
+		<div className={`flex items-center gap-1.5 flex-wrap ${className}`}>
+			{NOTE_COLORS.map((c) => (
+				<button
+					key={c.key}
+					type="button"
+					onClick={(e) => {
+						e.stopPropagation();
+						onPick(c.key);
+					}}
+					title={t(c.labelKey)}
+					aria-label={t(c.labelKey)}
+					aria-pressed={value === c.key}
+					className={`w-5 h-5 rounded-full border-2 transition ${c.dot} ${
+						value === c.key
+							? "border-fg scale-110"
+							: "border-transparent hover:scale-110"
+					}`}
+				/>
+			))}
+		</div>
+	);
+};
 
 /* ------------------------------------------------------------ label chip -- */
 
 const LabelChip = ({ label, count, on, onClick, onRemove }) => {
+	const t = useT();
 	const color = noteColor(label.color);
 	return (
 		<span
@@ -210,9 +215,9 @@ const LabelChip = ({ label, count, on, onClick, onRemove }) => {
 				<button
 					type="button"
 					onClick={onRemove}
-					title={`حذف برچسب ${label.name}`}
-					aria-label={`حذف برچسب ${label.name}`}
-					className="pl-1.5 pr-1 text-fgSubtle hover:text-danger transition"
+					title={t("notes.labels.removeLabel", { name: label.name })}
+					aria-label={t("notes.labels.removeLabel", { name: label.name })}
+					className="ps-1.5 pe-1 text-fgSubtle hover:text-danger transition"
 				>
 					<Icons.close className="w-3 h-3" />
 				</button>
@@ -243,6 +248,7 @@ function NoteCard({
 	onDragEnter,
 	onDragEnd,
 }) {
+	const t = useT();
 	const color = noteColor(note.color);
 	const title = noteTitle(note);
 	const preview = notePreview(note);
@@ -271,14 +277,14 @@ function NoteCard({
 				if (selectMode) onToggleSelect();
 				else onOpen();
 			}}
-			className={`group relative text-right rounded-2xl border p-3.5 flex flex-col gap-2 cursor-pointer transition hover:-translate-y-0.5 hover:shadow-bento focus:outline-none focus:ring-2 focus:ring-primary/50 ${
+			className={`group relative text-start rounded-2xl border p-3.5 flex flex-col gap-2 cursor-pointer transition hover:-translate-y-0.5 hover:shadow-bento focus:outline-none focus:ring-2 focus:ring-primary/50 ${
 				selected ? "ring-2 ring-primary" : ""
 			} ${dragging ? "opacity-40" : ""}`}
 			style={{ backgroundColor: color.bg, borderColor: color.border }}
 		>
 			{selectMode && (
 				<span
-					className={`absolute top-2 left-2 w-5 h-5 rounded-md border flex items-center justify-center ${
+					className={`absolute top-2 start-2 w-5 h-5 rounded-md border flex items-center justify-center ${
 						selected
 							? "bg-primary border-primary text-onPrimary"
 							: "bg-canvas/70 border-borderDark"
@@ -293,11 +299,15 @@ function NoteCard({
 					className="flex-1 min-w-0 text-[13px] font-bold text-fg line-clamp-2 break-words"
 					dir={noteDir(note.dir)}
 				>
-					{title || <span className="text-fgSubtle font-normal">بی‌عنوان</span>}
+					{title || (
+						<span className="text-fgSubtle font-normal">
+							{t("notes.card.untitled")}
+						</span>
+					)}
 				</h4>
 				{!selectMode && (
 					<IconButton
-						label={note.pinned ? "برداشتن سنجاق" : "سنجاق‌کردن"}
+						label={t(note.pinned ? "notes.card.unpin" : "notes.card.pin")}
 						on={note.pinned}
 						onClick={onPin}
 					>
@@ -337,10 +347,12 @@ function NoteCard({
 					))}
 					{items.length > (compact ? 3 : 6) && (
 						<li className="text-[10px] text-fgSubtle">
-							{fa
-								? toFa(items.length - (compact ? 3 : 6))
-								: items.length - (compact ? 3 : 6)}{" "}
-							مورد دیگر
+							{t("notes.card.moreItems", {
+								count: items.length - (compact ? 3 : 6),
+								n: fa
+									? toFa(items.length - (compact ? 3 : 6))
+									: items.length - (compact ? 3 : 6),
+							})}
 						</li>
 					)}
 				</ul>
@@ -382,17 +394,19 @@ function NoteCard({
 				    always reachable by keyboard through `focus-within`. */}
 				{!selectMode && (
 					<div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition">
-						<IconButton label="رنگ پس‌زمینه" onClick={onColor}>
+						<IconButton label={t("notes.card.color")} onClick={onColor}>
 							<span
 								className="w-3.5 h-3.5 rounded-full border border-borderDark"
 								style={{ backgroundColor: color.border }}
 							/>
 						</IconButton>
-						<IconButton label="رونوشت" onClick={onDuplicate}>
+						<IconButton label={t("notes.card.duplicate")} onClick={onDuplicate}>
 							<Icons.copy className="w-3.5 h-3.5" />
 						</IconButton>
 						<IconButton
-							label={note.archived ? "بازگرداندن" : "بایگانی"}
+							label={t(
+								note.archived ? "notes.card.restore" : "notes.card.archive",
+							)}
 							onClick={onArchive}
 						>
 							{note.archived ? (
@@ -401,7 +415,11 @@ function NoteCard({
 								<Icons.archive className="w-3.5 h-3.5" />
 							)}
 						</IconButton>
-						<IconButton label="حذف" tone="hover:text-danger" onClick={onDelete}>
+						<IconButton
+							label={t("notes.card.delete")}
+							tone="hover:text-danger"
+							onClick={onDelete}
+						>
 							<Icons.trash className="w-3.5 h-3.5" />
 						</IconButton>
 					</div>
@@ -426,6 +444,7 @@ function NoteEditor({
 	onAddLabel,
 	onToggleLabel,
 }) {
+	const t = useT();
 	const editorRef = useRef(null);
 	const saveTimer = useRef(null);
 	const pending = useRef(false);
@@ -552,18 +571,18 @@ function NoteEditor({
 		<Modal
 			open
 			size="lg"
-			title={noteTitle(note) || "یادداشت"}
+			title={noteTitle(note) || t("notes.editor.title")}
 			onClose={onClose}
 			footer={
 				<>
-					<span className="mr-auto text-[10px] text-fgSubtle">
+					<span className="me-auto text-[10px] text-fgSubtle">
 						{dirty
-							? "در حال ذخیره…"
+							? t("notes.editor.saving")
 							: note.updatedAt
-								? `ویرایش ${relativeFa(note.updatedAt)}`
-								: "ذخیرهٔ خودکار"}
+								? t("notes.editor.edited", { when: relativeFa(note.updatedAt) })
+								: t("notes.editor.autosave")}
 					</span>
-					<Button onClick={onClose}>بستن</Button>
+					<Button onClick={onClose}>{t("notes.editor.close")}</Button>
 				</>
 			}
 		>
@@ -573,14 +592,14 @@ function NoteEditor({
 				<Divider />
 				<ToolButton
 					on={note.pinned}
-					label={note.pinned ? "برداشتن سنجاق" : "سنجاق‌کردن"}
+					label={t(note.pinned ? "notes.card.unpin" : "notes.card.pin")}
 					onClick={() => flushThen({ pinned: !note.pinned })}
 				>
 					<Icons.bookmark className="w-3.5 h-3.5" />
 				</ToolButton>
 				<ToolButton
 					on={note.checklist}
-					label="حالت فهرست کارها"
+					label={t("notes.editor.checklistMode")}
 					onClick={() => flushThen({ checklist: !note.checklist })}
 				>
 					<Icons.listBullet className="w-3.5 h-3.5" />
@@ -590,7 +609,7 @@ function NoteEditor({
 			<Input
 				value={note.title}
 				onChange={(e) => flushThen({ title: e.target.value })}
-				placeholder="عنوان (خالی بماند، سطر اول متن عنوان می‌شود)"
+				placeholder={t("notes.editor.titlePlaceholder")}
 				dir={dir}
 				className="text-[13px] font-bold"
 			/>
@@ -623,11 +642,11 @@ function NoteEditor({
 					<Input
 						value={labelDraft}
 						onChange={(e) => setLabelDraft(e.target.value)}
-						placeholder="برچسب تازه…"
+						placeholder={t("notes.editor.newLabel")}
 						className="text-[11px] py-1.5"
 					/>
 					<Button type="submit" className="px-3 py-1.5 text-[11px]">
-						افزودن
+						{t("notes.editor.addLabel")}
 					</Button>
 				</form>
 			</div>
@@ -638,11 +657,11 @@ function NoteEditor({
 					value={note.font}
 					onChange={(e) => flushThen({ font: e.target.value })}
 					className="text-[11px] py-1.5"
-					title="فونت یادداشت"
+					title={t("notes.editor.font")}
 				>
 					{NOTE_FONTS.map((f) => (
 						<option key={f.key} value={f.key}>
-							{f.label}
+							{t(f.labelKey)}
 						</option>
 					))}
 				</Select>
@@ -650,25 +669,26 @@ function NoteEditor({
 					value={note.size}
 					onChange={(e) => flushThen({ size: e.target.value })}
 					className="text-[11px] py-1.5"
-					title="اندازهٔ متن"
+					title={t("notes.editor.size")}
 				>
 					{NOTE_SIZES.map((s) => (
 						<option key={s.key} value={s.key}>
-							{s.label}
+							{t(s.labelKey)}
 						</option>
 					))}
 				</Select>
 				<div className="flex items-center gap-1 shrink-0">
 					<ToolButton
 						on={dir === "rtl"}
-						label="راست‌به‌چپ"
+						label={t("notes.editor.rtl")}
 						onClick={() => flushThen({ dir: "rtl" })}
 					>
+						{/* A glyph that is itself the right-to-left mark; not translatable UI text. */}
 						<span className="font-bold">ع</span>
 					</ToolButton>
 					<ToolButton
 						on={dir === "ltr"}
-						label="چپ‌به‌راست"
+						label={t("notes.editor.ltr")}
 						onClick={() => flushThen({ dir: "ltr" })}
 					>
 						<span className="font-bold">A</span>
@@ -680,28 +700,28 @@ function NoteEditor({
 			<div className="flex items-center flex-wrap gap-1">
 				<ToolButton
 					on={marks.bold}
-					label="درشت (Ctrl+B)"
+					label={t("notes.editor.bold")}
 					onClick={() => exec("bold")}
 				>
 					<span className="font-black">B</span>
 				</ToolButton>
 				<ToolButton
 					on={marks.italic}
-					label="کج (Ctrl+I)"
+					label={t("notes.editor.italic")}
 					onClick={() => exec("italic")}
 				>
 					<span className="italic font-serif">I</span>
 				</ToolButton>
 				<ToolButton
 					on={marks.underline}
-					label="زیرخط (Ctrl+U)"
+					label={t("notes.editor.underline")}
 					onClick={() => exec("underline")}
 				>
 					<span className="underline">U</span>
 				</ToolButton>
 				<ToolButton
 					on={marks.strikeThrough}
-					label="خط روی متن"
+					label={t("notes.editor.strike")}
 					onClick={() => exec("strikeThrough")}
 				>
 					<span className="line-through">S</span>
@@ -711,14 +731,14 @@ function NoteEditor({
 
 				<ToolButton
 					on={marks.insertUnorderedList}
-					label="فهرست نقطه‌ای"
+					label={t("notes.editor.bullets")}
 					onClick={() => exec("insertUnorderedList")}
 				>
 					<Icons.listBullet className="w-3.5 h-3.5" />
 				</ToolButton>
 				<ToolButton
 					on={marks.insertOrderedList}
-					label="فهرست شماره‌دار"
+					label={t("notes.editor.numbers")}
 					onClick={() => exec("insertOrderedList")}
 				>
 					<Icons.listNumber className="w-3.5 h-3.5" />
@@ -728,21 +748,21 @@ function NoteEditor({
 
 				<ToolButton
 					on={marks.justifyRight}
-					label="راست‌چین"
+					label={t("notes.editor.alignRight")}
 					onClick={() => exec("justifyRight")}
 				>
 					<Icons.alignRight className="w-3.5 h-3.5" />
 				</ToolButton>
 				<ToolButton
 					on={marks.justifyCenter}
-					label="وسط‌چین"
+					label={t("notes.editor.alignCenter")}
 					onClick={() => exec("justifyCenter")}
 				>
 					<Icons.alignCenter className="w-3.5 h-3.5" />
 				</ToolButton>
 				<ToolButton
 					on={marks.justifyLeft}
-					label="چپ‌چین"
+					label={t("notes.editor.alignLeft")}
 					onClick={() => exec("justifyLeft")}
 				>
 					<Icons.alignLeft className="w-3.5 h-3.5" />
@@ -753,14 +773,14 @@ function NoteEditor({
 				{HIGHLIGHTS.map((h) => (
 					<ToolButton
 						key={h.key}
-						label={`هایلایت ${h.label}`}
+						label={t("notes.editor.highlight", { color: t(h.labelKey) })}
 						onClick={() => exec("hiliteColor", h.css)}
 					>
 						<span className={`w-3 h-3 rounded-full ${h.dot}`} />
 					</ToolButton>
 				))}
 				<ToolButton
-					label="حذف هایلایت"
+					label={t("notes.editor.clearHighlight")}
 					onClick={() => exec("hiliteColor", "transparent")}
 				>
 					<span className="w-3 h-3 rounded-full border border-borderDark" />
@@ -769,7 +789,7 @@ function NoteEditor({
 				<Divider />
 
 				<ToolButton
-					label="پاک‌کردن قالب‌بندی"
+					label={t("notes.editor.clearFormat")}
 					onClick={() => exec("removeFormat")}
 				>
 					<Icons.eraser className="w-3.5 h-3.5" />
@@ -787,13 +807,13 @@ function NoteEditor({
 				role="textbox"
 				tabIndex={0}
 				aria-multiline="true"
-				aria-label="متن یادداشت"
+				aria-label={t("notes.editor.body")}
 				dir={dir}
-				data-placeholder={
+				data-placeholder={t(
 					note.checklist
-						? "هر سطر یک مورد از فهرست کارها است…"
-						: "هر چیزی که به ذهنتان می‌رسد اینجا بنویسید…"
-				}
+						? "notes.editor.placeholderChecklist"
+						: "notes.editor.placeholder",
+				)}
 				onInput={queueSave}
 				onBlur={() => {
 					clearTimeout(saveTimer.current);
@@ -806,9 +826,7 @@ function NoteEditor({
 				className="rich-note min-h-[14rem] max-h-[50vh] overflow-y-auto bg-canvas border border-borderDark rounded-2xl px-3.5 py-3 text-fgBody leading-relaxed focus:outline-none focus:border-primary transition"
 				style={{ fontFamily: fontCss(note.font), fontSize: sizeCss(note.size) }}
 			/>
-			<p className="text-[10px] text-fgSubtle">
-				تصاویر و اسکریپت در چسباندن حذف می‌شوند.
-			</p>
+			<p className="text-[10px] text-fgSubtle">{t("notes.editor.pasteNote")}</p>
 		</Modal>
 	);
 }
@@ -817,6 +835,7 @@ function NoteEditor({
 
 /** The dashed "+" card. Typing here creates a note without the modal. */
 function QuickAdd({ onCreate, compact }) {
+	const t = useT();
 	const [text, setText] = useState("");
 	const [open, setOpen] = useState(false);
 
@@ -838,7 +857,7 @@ function QuickAdd({ onCreate, compact }) {
 				}`}
 			>
 				<Icons.plus className="w-5 h-5" />
-				<span className="text-[11px]">یادداشت تازه</span>
+				<span className="text-[11px]">{t("notes.quickAdd.new")}</span>
 			</button>
 		);
 
@@ -868,7 +887,7 @@ function QuickAdd({ onCreate, compact }) {
 				}}
 				onBlur={() => commit()}
 				dir="auto"
-				placeholder="بنویسید… (Enter ذخیره، Shift+Enter سطر تازه)"
+				placeholder={t("notes.quickAdd.placeholder")}
 				className="flex-1 w-full bg-transparent text-[12px] text-fgBody placeholder:text-fgSubtle resize-none focus:outline-none leading-relaxed"
 			/>
 			<div className="flex items-center justify-end gap-2">
@@ -881,7 +900,7 @@ function QuickAdd({ onCreate, compact }) {
 						commit(true);
 					}}
 				>
-					ویرایشگر کامل
+					{t("notes.quickAdd.fullEditor")}
 				</Button>
 				<Button
 					variant="primary"
@@ -891,7 +910,7 @@ function QuickAdd({ onCreate, compact }) {
 						commit();
 					}}
 				>
-					ذخیره
+					{t("notes.quickAdd.save")}
 				</Button>
 			</div>
 		</div>
@@ -901,6 +920,7 @@ function QuickAdd({ onCreate, compact }) {
 /* ------------------------------------------------------------------ tab -- */
 
 export default function Notes() {
+	const { t } = useI18n();
 	const { state: store, update } = useStore();
 	const toast = useToast();
 	const board = store.noteBoard;
@@ -973,7 +993,12 @@ export default function Notes() {
 			return next;
 		});
 		if (!created) {
-			toast(`بیشتر از ${fa ? toFa(MAX_NOTES) : MAX_NOTES} یادداشت نمی‌شود`);
+			toast(
+				t("notes.toasts.maxNotes", {
+					count: MAX_NOTES,
+					n: fa ? toFa(MAX_NOTES) : MAX_NOTES,
+				}),
+			);
 			return;
 		}
 		if (openEditor) setOpenId(created.id);
@@ -992,8 +1017,8 @@ export default function Notes() {
 		const at = board.order.indexOf(id);
 		setBoard((prev) => removeNote(prev, id));
 		setOpenId((prev) => (prev === id ? null : prev));
-		toast("یادداشت حذف شد", {
-			label: "بازگردانی",
+		toast(t("notes.toasts.deleted"), {
+			label: t("notes.toasts.undo"),
 			onClick: () => setBoard((prev) => restoreNote(prev, note, at)),
 		});
 	};
@@ -1005,7 +1030,7 @@ export default function Notes() {
 			made = note;
 			return next;
 		});
-		toast(made ? "رونوشت ساخته شد" : "ظرفیت یادداشت‌ها پر است");
+		toast(t(made ? "notes.toasts.duplicated" : "notes.toasts.full"));
 	};
 
 	const addBoardLabel = (name, attachTo) => {
@@ -1016,7 +1041,7 @@ export default function Notes() {
 			if (!label) return prev;
 			return attachTo ? labelNotes(next, [attachTo], label.id) : next;
 		});
-		if (!made) toast("برچسب ساخته نشد؛ ظرفیت برچسب‌ها پر است");
+		if (!made) toast(t("notes.toasts.labelsFull"));
 	};
 
 	/* ------------------------------------------------------------- bulk */
@@ -1040,7 +1065,7 @@ export default function Notes() {
 
 	const bulkArchive = (on) => {
 		setBoard((prev) => archiveNotes(prev, selected, on));
-		toast(on ? "به بایگانی رفت" : "از بایگانی برگشت");
+		toast(t(on ? "notes.toasts.archived" : "notes.toasts.unarchived"));
 		clearSelection();
 	};
 
@@ -1054,14 +1079,17 @@ export default function Notes() {
 		// so it is the one action that asks first.
 		const ids = selected;
 		setConfirm({
-			title: "حذف یادداشت‌های انتخاب‌شده؟",
-			body: `${fa ? toFa(ids.length) : ids.length} یادداشت برای همیشه حذف می‌شود و بازگشت‌پذیر نیست. اگر لازمشان دارید، اول از «تنظیمات» یک پشتیبان بگیرید.`,
-			confirmLabel: "بله، حذف شوند",
+			title: t("notes.bulkDelete.title"),
+			body: t("notes.bulkDelete.body", {
+				count: ids.length,
+				n: fa ? toFa(ids.length) : ids.length,
+			}),
+			confirmLabel: t("notes.bulkDelete.confirm"),
 			onConfirm: () => {
 				setBoard((prev) => removeNotes(prev, ids));
 				clearSelection();
 				setConfirm(null);
-				toast("یادداشت‌ها حذف شدند");
+				toast(t("notes.toasts.bulkDeleted"));
 			},
 		});
 	};
@@ -1097,7 +1125,9 @@ export default function Notes() {
 		onColor: () => setColorForId(note.id),
 		onArchive: () => {
 			setBoard((prev) => archiveNotes(prev, [note.id], !note.archived));
-			toast(note.archived ? "از بایگانی برگشت" : "به بایگانی رفت");
+			toast(
+				t(note.archived ? "notes.toasts.unarchived" : "notes.toasts.archived"),
+			);
 		},
 		onDuplicate: () => duplicate(note.id),
 		onDelete: () => destroy(note.id),
@@ -1119,23 +1149,23 @@ export default function Notes() {
 			<Card className="p-4 lg:p-5 space-y-3">
 				<div className="flex items-center gap-2 flex-wrap">
 					<div className="relative flex-1 min-w-[12rem]">
-						<Icons.filter className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-fgSubtle pointer-events-none" />
+						<Icons.filter className="w-3.5 h-3.5 absolute start-3 top-1/2 -translate-y-1/2 text-fgSubtle pointer-events-none" />
 						<Input
 							value={query}
 							onChange={(e) => setQuery(e.target.value)}
-							placeholder="جست‌وجو در یادداشت‌ها و برچسب‌ها…"
-							className="pr-9 text-[12px]"
+							placeholder={t("notes.toolbar.search")}
+							className="ps-9 text-[12px]"
 						/>
 					</div>
 					<Select
 						value={sort}
 						onChange={(e) => setSort(e.target.value)}
 						className="text-[11px] py-1.5 w-auto"
-						title="ترتیب"
+						title={t("notes.toolbar.sort")}
 					>
 						{SORTS.map((s) => (
 							<option key={s.key} value={s.key}>
-								{s.label}
+								{t(s.labelKey)}
 							</option>
 						))}
 					</Select>
@@ -1143,18 +1173,26 @@ export default function Notes() {
 						value={view}
 						onChange={(e) => setView(e.target.value)}
 						className="text-[11px] py-1.5 w-auto"
-						title="چیدمان"
+						title={t("notes.toolbar.layout")}
 					>
 						{VIEWS.map((v) => (
 							<option key={v.key} value={v.key}>
-								{v.label}
+								{t(v.labelKey)}
 							</option>
 						))}
 					</Select>
 					<div className="flex items-center gap-1 bg-canvas border border-borderDark rounded-full p-0.5 shrink-0">
 						{[
-							{ key: "board", label: "تخته", count: counts.active },
-							{ key: "archive", label: "بایگانی", count: counts.archived },
+							{
+								key: "board",
+								label: t("notes.toolbar.board"),
+								count: counts.active,
+							},
+							{
+								key: "archive",
+								label: t("notes.toolbar.archive"),
+								count: counts.archived,
+							},
 						].map((s) => (
 							<button
 								key={s.key}
@@ -1179,7 +1217,7 @@ export default function Notes() {
 						onClick={() => setLabelsOpen(true)}
 					>
 						<Icons.tag className="w-3.5 h-3.5" />
-						<span>برچسب‌ها</span>
+						<span>{t("notes.toolbar.labels")}</span>
 					</Button>
 				</div>
 
@@ -1194,7 +1232,7 @@ export default function Notes() {
 									: "border-emerald-500/50 bg-emerald-500/15 text-brandSoft font-bold"
 							}`}
 						>
-							همه
+							{t("notes.toolbar.all")}
 						</button>
 						{board.labels.map((l) => (
 							<LabelChip
@@ -1216,7 +1254,10 @@ export default function Notes() {
 			{selectMode && (
 				<Card className="p-3 flex items-center gap-2 flex-wrap sticky top-2 z-20">
 					<span className="text-[11px] font-bold text-fg">
-						{fa ? toFa(selected.length) : selected.length} انتخاب‌شده
+						{t("notes.bulk.selected", {
+							count: selected.length,
+							n: fa ? toFa(selected.length) : selected.length,
+						})}
 					</span>
 					<Divider />
 					<ColorRow value={null} onPick={bulkColor} />
@@ -1227,13 +1268,13 @@ export default function Notes() {
 								className="px-2.5 py-1 text-[10px]"
 								onClick={() => bulkPin(true)}
 							>
-								سنجاق
+								{t("notes.bulk.pin")}
 							</Button>
 							<Button
 								className="px-2.5 py-1 text-[10px]"
 								onClick={() => bulkPin(false)}
 							>
-								برداشتن سنجاق
+								{t("notes.bulk.unpin")}
 							</Button>
 						</>
 					)}
@@ -1241,16 +1282,16 @@ export default function Notes() {
 						className="px-2.5 py-1 text-[10px]"
 						onClick={() => bulkArchive(!archived)}
 					>
-						{archived ? "بازگرداندن" : "بایگانی"}
+						{t(archived ? "notes.card.restore" : "notes.card.archive")}
 					</Button>
 					{board.labels.length > 0 && (
 						<Select
 							value=""
 							onChange={(e) => e.target.value && bulkLabel(e.target.value)}
 							className="text-[10px] py-1 w-auto"
-							title="افزودن برچسب"
+							title={t("notes.bulk.addLabel")}
 						>
-							<option value="">افزودن برچسب…</option>
+							<option value="">{t("notes.bulk.addLabelOption")}</option>
 							{board.labels.map((l) => (
 								<option key={l.id} value={l.id}>
 									{l.name}
@@ -1263,13 +1304,13 @@ export default function Notes() {
 						className="px-2.5 py-1 text-[10px]"
 						onClick={bulkDelete}
 					>
-						حذف
+						{t("notes.card.delete")}
 					</Button>
 					<Button
-						className="px-2.5 py-1 text-[10px] mr-auto"
+						className="px-2.5 py-1 text-[10px] ms-auto"
 						onClick={clearSelection}
 					>
-						انصراف
+						{t("notes.bulk.cancel")}
 					</Button>
 				</Card>
 			)}
@@ -1278,7 +1319,7 @@ export default function Notes() {
 				<section className="space-y-2.5">
 					<h3 className="flex items-center gap-1.5 text-[11px] font-bold text-fgMuted">
 						<Icons.bookmark className="w-3.5 h-3.5" />
-						سنجاق‌شده
+						{t("notes.sections.pinned")}
 					</h3>
 					<div className={gridClass}>
 						{pinned.map((note) => (
@@ -1290,7 +1331,9 @@ export default function Notes() {
 
 			<section className="space-y-2.5">
 				{pinned.length > 0 && (
-					<h3 className="text-[11px] font-bold text-fgMuted">بقیه</h3>
+					<h3 className="text-[11px] font-bold text-fgMuted">
+						{t("notes.sections.others")}
+					</h3>
 				)}
 				<div className={gridClass}>
 					{/* The quick-add sits first on the board, and is absent from the
@@ -1303,10 +1346,10 @@ export default function Notes() {
 				{rest.length === 0 && pinned.length === 0 && (
 					<p className="text-xs text-fgSubtle text-center py-6">
 						{archived
-							? "بایگانی خالی است."
+							? t("notes.empty.archive")
 							: query || labelFilter
-								? "یادداشتی با این جست‌وجو پیدا نشد."
-								: "هنوز یادداشتی ندارید؛ از کارت «یادداشت تازه» شروع کنید."}
+								? t("notes.empty.noMatch")
+								: t("notes.empty.board")}
 					</p>
 				)}
 			</section>
@@ -1336,7 +1379,7 @@ export default function Notes() {
 			<Modal
 				open={Boolean(colorTarget)}
 				size="sm"
-				title="رنگ پس‌زمینه"
+				title={t("notes.card.color")}
 				onClose={() => setColorForId(null)}
 			>
 				<ColorRow
@@ -1352,9 +1395,13 @@ export default function Notes() {
 			{/* Label management: rename, recolour, delete. */}
 			<Modal
 				open={labelsOpen}
-				title="برچسب‌ها"
+				title={t("notes.labels.title")}
 				onClose={() => setLabelsOpen(false)}
-				footer={<Button onClick={() => setLabelsOpen(false)}>بستن</Button>}
+				footer={
+					<Button onClick={() => setLabelsOpen(false)}>
+						{t("notes.editor.close")}
+					</Button>
+				}
 			>
 				<form
 					onSubmit={(e) => {
@@ -1369,7 +1416,7 @@ export default function Notes() {
 					<Input
 						value={labelDraft}
 						onChange={(e) => setLabelDraft(e.target.value)}
-						placeholder="نام برچسب تازه"
+						placeholder={t("notes.labels.newName")}
 						className="text-[12px]"
 					/>
 					<div className="flex items-center justify-between gap-2">
@@ -1379,13 +1426,13 @@ export default function Notes() {
 							variant="primary"
 							className="px-3 py-1.5 text-[11px]"
 						>
-							افزودن
+							{t("notes.editor.addLabel")}
 						</Button>
 					</div>
 				</form>
 
 				{board.labels.length === 0 ? (
-					<p className="text-xs text-fgSubtle">هنوز برچسبی نساخته‌اید.</p>
+					<p className="text-xs text-fgSubtle">{t("notes.labels.none")}</p>
 				) : (
 					<ul className="space-y-2">
 						{board.labels.map((l) => (
@@ -1406,13 +1453,13 @@ export default function Notes() {
 									}
 								/>
 								<IconButton
-									label={`حذف برچسب ${l.name}`}
+									label={t("notes.labels.removeLabel", { name: l.name })}
 									tone="hover:text-danger"
 									onClick={() =>
 										setConfirm({
-											title: "حذف برچسب؟",
-											body: `برچسب «${l.name}» از همهٔ یادداشت‌هایی که دارند برداشته می‌شود. خود یادداشت‌ها حذف نمی‌شوند.`,
-											confirmLabel: "بله، حذف شود",
+											title: t("notes.labels.deleteTitle"),
+											body: t("notes.labels.deleteBody", { name: l.name }),
+											confirmLabel: t("notes.labels.deleteConfirm"),
 											onConfirm: () => {
 												setBoard((prev) => removeLabel(prev, l.id));
 												setConfirm(null);
@@ -1435,9 +1482,11 @@ export default function Notes() {
 				onClose={() => setConfirm(null)}
 				footer={
 					<>
-						<Button onClick={() => setConfirm(null)}>انصراف</Button>
+						<Button onClick={() => setConfirm(null)}>
+							{t("notes.bulk.cancel")}
+						</Button>
 						<Button variant="danger" onClick={() => confirm?.onConfirm()}>
-							{confirm?.confirmLabel ?? "تأیید"}
+							{confirm?.confirmLabel ?? t("notes.confirm.ok")}
 						</Button>
 					</>
 				}

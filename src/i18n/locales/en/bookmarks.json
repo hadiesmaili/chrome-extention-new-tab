@@ -1,0 +1,58 @@
+{
+	"title": "Tabs & bookmarks",
+	"subtitle": "Open tabs, bookmarks and top sites, with search and bulk actions",
+	"noMatch": "Nothing matches this search.",
+	"panel": {
+		"refresh": "Refresh",
+		"locked": "Locked",
+		"grant": "Grant access",
+		"clearSearch": "Clear search"
+	},
+	"link": {
+		"copyUrl": "Copy URL",
+		"copied": "URL copied"
+	},
+	"tabs": {
+		"closed_one": "{n} tab closed",
+		"closed_other": "{n} tabs closed",
+		"noDuplicates": "No duplicate tabs",
+		"duplicatesClosed_one": "{n} duplicate tab closed",
+		"duplicatesClosed_other": "{n} duplicate tabs closed",
+		"search": "Search open tabs…",
+		"selectAllTitle": "Select all",
+		"deselectAllTitle": "Deselect all",
+		"selectAll": "Select all",
+		"deselectAll": "Deselect",
+		"closeSelectedTitle": "Close selected tabs",
+		"closeSelected": "Close ({n})",
+		"closeDuplicatesTitle": "Close duplicate tabs",
+		"duplicates": "Duplicates ({n})",
+		"empty": "No open tabs.",
+		"select": "Select tab",
+		"deselect": "Deselect"
+	},
+	"panels": {
+		"tabs": {
+			"title": "Open browser tabs",
+			"hint": "Showing open tabs requires permission to access tabs.",
+			"count_one": "{n} tab",
+			"count_other": "{n} tabs"
+		},
+		"bookmarks": {
+			"title": "Recent browser bookmarks",
+			"hint": "Reading Chrome bookmarks requires permission.",
+			"count_one": "{n} bookmark",
+			"count_other": "{n} bookmarks",
+			"search": "Search bookmarks…",
+			"empty": "No bookmarks found."
+		},
+		"top": {
+			"title": "Top sites",
+			"hint": "Showing top sites requires permission.",
+			"count_one": "{n} site",
+			"count_other": "{n} sites",
+			"search": "Search top sites…",
+			"empty": "Nothing found."
+		}
+	}
+}

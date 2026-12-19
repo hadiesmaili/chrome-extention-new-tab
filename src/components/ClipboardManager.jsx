@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "../i18n/react";
 import { isExtension, requestPermission } from "../lib/browser";
 import {
 	clipKey,
@@ -47,10 +48,10 @@ const SNIFF_BYTES = 16;
 const CLIPBOARD_IMAGE_MIME = "image/png";
 
 const FILTERS = [
-	{ key: "all", label: "همه", icon: Icons.grid },
-	{ key: "text", label: "متن", icon: Icons.note },
-	{ key: "image", label: "تصویر", icon: Icons.image },
-	{ key: "pinned", label: "سنجاق‌شده", icon: Icons.pin },
+	{ key: "all", labelKey: "clipboard.filters.all", icon: Icons.grid },
+	{ key: "text", labelKey: "clipboard.filters.text", icon: Icons.note },
+	{ key: "image", labelKey: "clipboard.filters.image", icon: Icons.image },
+	{ key: "pinned", labelKey: "clipboard.filters.pinned", icon: Icons.pin },
 ];
 
 const FILTER_KEYS = FILTERS.map((f) => f.key);
@@ -59,24 +60,26 @@ const num = (v, fa) => (fa ? toFa(String(v)) : String(v));
 
 /** Relative age, which is what a scratch buffer is actually read by — an
     absolute timestamp on a clip from four minutes ago says nothing. */
-function ago(timestamp, fa) {
+function ago(timestamp, fa, t) {
 	const seconds = Math.max(0, Math.round((Date.now() - timestamp) / 1000));
-	if (seconds < 60) return "همین حالا";
+	if (seconds < 60) return t("clipboard.ago.now");
 	const minutes = Math.round(seconds / 60);
-	if (minutes < 60) return `${num(minutes, fa)} دقیقه پیش`;
+	if (minutes < 60)
+		return t("clipboard.ago.minutes", { count: minutes, n: num(minutes, fa) });
 	const hours = Math.round(minutes / 60);
-	if (hours < 24) return `${num(hours, fa)} ساعت پیش`;
+	if (hours < 24)
+		return t("clipboard.ago.hours", { count: hours, n: num(hours, fa) });
 	const days = Math.round(hours / 24);
-	return `${num(days, fa)} روز پیش`;
+	return t("clipboard.ago.days", { count: days, n: num(days, fa) });
 }
 
 /* ----------------------------------------------------------------- card -- */
 
-function ClipCard({ clip, index, fa, onCopy, onPin, onRemove, onDownload }) {
+function ClipCard({ clip, index, fa, t, onCopy, onPin, onRemove, onDownload }) {
 	const isImage = clip.kind === "image";
 	const label = isImage
-		? `تصویر ${clip.name}`
-		: clipPreview(clip.text, 60) || "متن خالی";
+		? t("clipboard.card.imageLabel", { name: clip.name })
+		: clipPreview(clip.text, 60) || t("clipboard.card.emptyText");
 
 	return (
 		<motion.li
@@ -99,7 +102,7 @@ function ClipCard({ clip, index, fa, onCopy, onPin, onRemove, onDownload }) {
 				type="button"
 				data-clip-primary={index}
 				onClick={() => onCopy(clip)}
-				aria-label={`کپی ${label}`}
+				aria-label={t("clipboard.card.copyLabel", { label })}
 				className="text-start p-3 pb-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
 			>
 				<span className="flex items-center gap-1.5 mb-2">
@@ -109,16 +112,16 @@ function ClipCard({ clip, index, fa, onCopy, onPin, onRemove, onDownload }) {
 						) : (
 							<Icons.note className="w-3 h-3" />
 						)}
-						{isImage ? "تصویر" : clipShape(clip.text)}
+						{isImage ? t("clipboard.card.image") : clipShape(clip.text)}
 					</span>
 					{clip.pinned && (
 						<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-brand border border-emerald-500/30">
 							<Icons.pin className="w-3 h-3" />
-							سنجاق
+							{t("clipboard.card.pin")}
 						</span>
 					)}
 					<span className="ms-auto text-[10px] text-fgSubtle">
-						{ago(clip.createdAt, fa)}
+						{ago(clip.createdAt, fa, t)}
 					</span>
 				</span>
 
@@ -155,7 +158,12 @@ function ClipCard({ clip, index, fa, onCopy, onPin, onRemove, onDownload }) {
 					type="button"
 					onClick={() => onPin(clip)}
 					aria-pressed={Boolean(clip.pinned)}
-					aria-label={`${clip.pinned ? "برداشتن سنجاق" : "سنجاق کردن"} ${label}`}
+					aria-label={t(
+						clip.pinned
+							? "clipboard.card.unpinLabel"
+							: "clipboard.card.pinLabel",
+						{ label },
+					)}
 					className={`p-1.5 rounded-lg transition ${
 						clip.pinned
 							? "bg-emerald-500/15 text-brand"
@@ -168,7 +176,7 @@ function ClipCard({ clip, index, fa, onCopy, onPin, onRemove, onDownload }) {
 					<button
 						type="button"
 						onClick={() => onDownload(clip)}
-						aria-label={`دانلود ${label}`}
+						aria-label={t("clipboard.card.downloadLabel", { label })}
 						className="p-1.5 rounded-lg bg-elevated text-fgMuted hover:text-fgBody transition"
 					>
 						<Icons.download className="w-3.5 h-3.5" />
@@ -177,7 +185,7 @@ function ClipCard({ clip, index, fa, onCopy, onPin, onRemove, onDownload }) {
 				<button
 					type="button"
 					onClick={() => onRemove(clip)}
-					aria-label={`حذف ${label}`}
+					aria-label={t("clipboard.card.removeLabel", { label })}
 					className="ms-auto p-1.5 rounded-lg bg-elevated text-fgMuted hover:text-danger transition"
 				>
 					<Icons.trash className="w-3.5 h-3.5" />
@@ -191,6 +199,7 @@ function ClipCard({ clip, index, fa, onCopy, onPin, onRemove, onDownload }) {
 
 export default function ClipboardManager() {
 	const { state } = useStore();
+	const { t, isRtl } = useI18n();
 	const toast = useToast();
 	const fa = state.settings.faDigits;
 
@@ -240,6 +249,7 @@ export default function ClipboardManager() {
 
 	/* ------------------------------------------------------------- load -- */
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: load once; `t` is only used for an error message and must not trigger a reload on language change
 	useEffect(() => {
 		let alive = true;
 		(async () => {
@@ -252,7 +262,7 @@ export default function ClipboardManager() {
 				if (drop.length) clipboardDb.removeMany(drop.map((clip) => clip.id));
 				setClips(keep);
 			} catch {
-				if (alive) setNotice("تاریخچه کلیپ‌بورد خوانده نشد.");
+				if (alive) setNotice(t("clipboard.notices.loadFailed"));
 			} finally {
 				if (alive) setLoaded(true);
 			}
@@ -266,24 +276,27 @@ export default function ClipboardManager() {
 
 	/** Adds a clip, replacing an identical one rather than duplicating it, and
 	    prunes whatever the new row pushed over the ceiling. */
-	const addClip = useCallback(async (clip) => {
-		const key = clip.key;
-		let dropped = [];
-		setClips((prev) => {
-			const without = prev.filter((row) => row.key !== key);
-			const { keep, drop } = pruneClips([clip, ...without]);
-			dropped = drop;
-			return keep;
-		});
-		try {
-			await clipboardDb.put(clip);
-			if (dropped.length)
-				await clipboardDb.removeMany(dropped.map((item) => item.id));
-		} catch {
-			setNotice("ذخیره در تاریخچه ممکن نشد — فضای مرورگر پر است؟");
-		}
-		return clip;
-	}, []);
+	const addClip = useCallback(
+		async (clip) => {
+			const key = clip.key;
+			let dropped = [];
+			setClips((prev) => {
+				const without = prev.filter((row) => row.key !== key);
+				const { keep, drop } = pruneClips([clip, ...without]);
+				dropped = drop;
+				return keep;
+			});
+			try {
+				await clipboardDb.put(clip);
+				if (dropped.length)
+					await clipboardDb.removeMany(dropped.map((item) => item.id));
+			} catch {
+				setNotice(t("clipboard.notices.saveFailed"));
+			}
+			return clip;
+		},
+		[t],
+	);
 
 	const addText = useCallback(
 		async (text, { silent = false } = {}) => {
@@ -291,7 +304,7 @@ export default function ClipboardManager() {
 			if (!value.trim()) return false;
 			const size = new Blob([value]).size;
 			if (size > MAX_ONE_CLIP_BYTES) {
-				setNotice("این متن برای تاریخچه بزرگ‌تر از حد مجاز است.");
+				setNotice(t("clipboard.notices.textTooLarge"));
 				return false;
 			}
 			const clip = {
@@ -306,18 +319,18 @@ export default function ClipboardManager() {
 			clip.key = clipKey(clip);
 			await addClip(clip);
 			if (!silent) {
-				toast("متن به تاریخچه اضافه شد");
-				setLive("متن به تاریخچه اضافه شد");
+				toast(t("clipboard.toasts.textAdded"));
+				setLive(t("clipboard.toasts.textAdded"));
 			}
 			return true;
 		},
-		[addClip, toast],
+		[addClip, toast, t],
 	);
 
 	const addImage = useCallback(
 		async (blob, name = "clipboard.png") => {
 			if (blob.size > MAX_ONE_CLIP_BYTES) {
-				setNotice("این تصویر بزرگ‌تر از حد مجاز تاریخچه است.");
+				setNotice(t("clipboard.notices.imageTooLarge"));
 				return false;
 			}
 			const head = new Uint8Array(
@@ -365,17 +378,17 @@ export default function ClipboardManager() {
 				};
 				clip.key = clipKey({ ...clip, bytes });
 				await addClip(clip);
-				setLive("تصویر به تاریخچه اضافه شد");
+				setLive(t("clipboard.toasts.imageAdded"));
 				return true;
 			} catch {
-				setNotice(`${name}: تصویر رمزگشایی نشد.`);
+				setNotice(t("clipboard.notices.decodeFailed", { name }));
 				return false;
 			} finally {
 				releaseCanvas(canvas);
 				closeImage(source);
 			}
 		},
-		[addClip],
+		[addClip, t],
 	);
 
 	/* ------------------------------------------------------------ input -- */
@@ -386,9 +399,15 @@ export default function ClipboardManager() {
 			for (const file of files) {
 				if (await addImage(file, file.name || "clipboard.png")) added++;
 			}
-			if (added) toast(`${num(added, fa)} تصویر اضافه شد`);
+			if (added)
+				toast(
+					t("clipboard.toasts.imagesAdded", {
+						count: added,
+						n: num(added, fa),
+					}),
+				);
 		},
-		[addImage, toast, fa],
+		[addImage, toast, fa, t],
 	);
 
 	// A paste anywhere in the tool is captured, which is the one input path
@@ -450,13 +469,13 @@ export default function ClipboardManager() {
 				}
 			}
 			if (added) {
-				toast(`${num(added, fa)} مورد از کلیپ‌بورد خوانده شد`);
+				toast(
+					t("clipboard.toasts.itemsRead", { count: added, n: num(added, fa) }),
+				);
 				setNotice("");
-			} else setNotice("کلیپ‌بورد خالی بود یا محتوای قابل خواندن نداشت.");
+			} else setNotice(t("clipboard.notices.nothingToRead"));
 		} catch {
-			setNotice(
-				"مرورگر اجازه خواندن مستقیم کلیپ‌بورد را نداد — همین صفحه را کلیک کنید و Ctrl+V بزنید.",
-			);
+			setNotice(t("clipboard.notices.readDenied"));
 		}
 	};
 
@@ -466,8 +485,12 @@ export default function ClipboardManager() {
 		async (clip) => {
 			if (clip.kind === "text") {
 				const ok = await copyToClipboard(clip.text);
-				toast(ok ? "متن کپی شد" : "کپی ممکن نشد");
-				setLive(ok ? "متن در کلیپ‌بورد قرار گرفت" : "کپی ممکن نشد");
+				toast(
+					t(ok ? "clipboard.toasts.textCopied" : "clipboard.toasts.copyFailed"),
+				);
+				setLive(
+					t(ok ? "clipboard.live.textCopied" : "clipboard.toasts.copyFailed"),
+				);
 				return;
 			}
 			try {
@@ -494,16 +517,14 @@ export default function ClipboardManager() {
 				await navigator.clipboard.write([
 					new ClipboardItem({ [CLIPBOARD_IMAGE_MIME]: blob }),
 				]);
-				toast("تصویر کپی شد");
-				setLive("تصویر در کلیپ‌بورد قرار گرفت");
+				toast(t("clipboard.toasts.imageCopied"));
+				setLive(t("clipboard.live.imageCopied"));
 			} catch {
-				setNotice(
-					"کپی تصویر را مرورگر رد کرد — از دکمه دانلود همان مورد استفاده کنید.",
-				);
-				setLive("کپی تصویر ممکن نشد");
+				setNotice(t("clipboard.notices.imageCopyDenied"));
+				setLive(t("clipboard.live.imageCopyFailed"));
 			}
 		},
-		[toast],
+		[toast, t],
 	);
 
 	const togglePin = useCallback(async (clip) => {
@@ -518,9 +539,9 @@ export default function ClipboardManager() {
 			setClips((prev) => prev.filter((row) => row.id !== clip.id));
 			forgetUrl(clip.id);
 			await clipboardDb.remove(clip.id);
-			setLive("مورد حذف شد");
+			setLive(t("clipboard.live.removed"));
 		},
-		[forgetUrl],
+		[forgetUrl, t],
 	);
 
 	const downloadClip = useCallback((clip) => {
@@ -534,8 +555,13 @@ export default function ClipboardManager() {
 		setClips((prev) => prev.filter((clip) => clip.pinned));
 		for (const clip of doomed) forgetUrl(clip.id);
 		await clipboardDb.removeMany(doomed.map((clip) => clip.id));
-		toast(`${num(doomed.length, fa)} مورد پاک شد`);
-		setLive("موارد سنجاق‌نشده پاک شدند");
+		toast(
+			t("clipboard.toasts.cleared", {
+				count: doomed.length,
+				n: num(doomed.length, fa),
+			}),
+		);
+		setLive(t("clipboard.live.cleared"));
 	};
 
 	/* -------------------------------------------------------- keyboard -- */
@@ -550,8 +576,8 @@ export default function ClipboardManager() {
 	 *
 	 * Focus itself is what moves — each card's body is a real button, so Enter
 	 * and Space already copy without any handling here, and a screen reader
-	 * reads the card it lands on. The page is RTL, so the horizontal arrows are
-	 * mirrored: ArrowLeft advances.
+	 * reads the card it lands on. In a right-to-left layout the horizontal
+	 * arrows are mirrored: ArrowLeft advances there, ArrowRight otherwise.
 	 */
 	const onListKeyDown = (event) => {
 		const buttons = Array.from(
@@ -561,6 +587,8 @@ export default function ClipboardManager() {
 		// Focus always sits on a card's own button, so its index in that list is
 		// the index of the clip the keystroke is about.
 		const at = buttons.indexOf(document.activeElement);
+		const forwardKey = isRtl ? "ArrowLeft" : "ArrowRight";
+		const backKey = isRtl ? "ArrowRight" : "ArrowLeft";
 		const focusAt = (index) => {
 			event.preventDefault();
 			buttons[Math.max(0, Math.min(buttons.length - 1, index))]?.focus();
@@ -568,11 +596,11 @@ export default function ClipboardManager() {
 
 		switch (event.key) {
 			case "ArrowDown":
-			case "ArrowLeft":
+			case forwardKey:
 				focusAt(at < 0 ? 0 : at + 1);
 				break;
 			case "ArrowUp":
-			case "ArrowRight":
+			case backKey:
 				focusAt(at < 0 ? 0 : at - 1);
 				break;
 			case "Home":
@@ -628,12 +656,12 @@ export default function ClipboardManager() {
 			<Card className="p-5 space-y-4">
 				<CardHead
 					icon={<Icons.clipboard className="w-4 h-4" />}
-					title="افزودن به تاریخچه"
-					subtitle="Ctrl+V در همین صفحه، کشیدن تصویر، یا نوشتن یادداشت"
+					title={t("clipboard.add.title")}
+					subtitle={t("clipboard.add.subtitle")}
 					aside={
 						<Button onClick={readClipboard}>
 							<Icons.download className="w-3.5 h-3.5" />
-							خواندن از کلیپ‌بورد
+							{t("clipboard.add.read")}
 						</Button>
 					}
 				/>
@@ -667,12 +695,16 @@ export default function ClipboardManager() {
 						rows={3}
 						value={draft}
 						onChange={(e) => setDraft(e.target.value)}
-						placeholder="متن را اینجا بنویسید یا بچسبانید — تصویر را هم می‌توانید روی همین کادر رها کنید"
-						aria-label="متن تازه برای تاریخچه"
+						placeholder={t("clipboard.add.placeholder")}
+						aria-label={t("clipboard.add.textLabel")}
 					/>
 					<div className="flex items-center justify-between gap-2">
 						<span className="text-[11px] text-fgMuted">
-							{num(counts.all, fa)} مورد • {formatBytes(totalBytes)}
+							{t("clipboard.add.summary", {
+								count: counts.all,
+								n: num(counts.all, fa),
+								size: formatBytes(totalBytes),
+							})}
 						</span>
 						<Button
 							variant="primary"
@@ -682,7 +714,7 @@ export default function ClipboardManager() {
 							}}
 						>
 							<Icons.plus className="w-3.5 h-3.5" />
-							افزودن متن
+							{t("clipboard.add.addText")}
 						</Button>
 					</div>
 				</div>
@@ -695,7 +727,7 @@ export default function ClipboardManager() {
 						<button
 							type="button"
 							onClick={() => setNotice("")}
-							aria-label="بستن هشدار"
+							aria-label={t("clipboard.notices.dismiss")}
 							className="p-1.5 rounded-lg bg-elevated text-fgMuted hover:text-fgBody shrink-0"
 						>
 							<Icons.close className="w-3.5 h-3.5" />
@@ -707,13 +739,13 @@ export default function ClipboardManager() {
 			<Card className="p-5 space-y-4">
 				<CardHead
 					icon={<Icons.grid className="w-4 h-4" />}
-					title="تاریخچه"
-					subtitle="کلیک یا Enter روی هر مورد، آن را دوباره در کلیپ‌بورد می‌گذارد"
+					title={t("clipboard.history.title")}
+					subtitle={t("clipboard.history.subtitle")}
 					aside={
 						counts.all > counts.pinned && (
 							<Button variant="danger" onClick={clearLoose}>
 								<Icons.eraser className="w-3.5 h-3.5" />
-								پاک کردن سنجاق‌نشده‌ها
+								{t("clipboard.history.clearLoose")}
 							</Button>
 						)
 					}
@@ -721,7 +753,9 @@ export default function ClipboardManager() {
 
 				<div className="flex flex-col sm:flex-row gap-2">
 					<fieldset className="flex gap-1 p-1 rounded-2xl bg-canvas border border-borderDark overflow-x-auto">
-						<legend className="sr-only">فیلتر نوع</legend>
+						<legend className="sr-only">
+							{t("clipboard.history.filterLegend")}
+						</legend>
 						{FILTERS.map((item) => {
 							const on = item.key === filter;
 							const Icon = item.icon;
@@ -738,7 +772,7 @@ export default function ClipboardManager() {
 									}`}
 								>
 									<Icon className="w-3.5 h-3.5" />
-									{item.label}
+									{t(item.labelKey)}
 									<span className="text-[10px] opacity-70">
 										{num(counts[item.key], fa)}
 									</span>
@@ -749,26 +783,25 @@ export default function ClipboardManager() {
 					<Input
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
-						placeholder="جست‌وجو در متن‌ها و نام تصویرها…"
-						aria-label="جست‌وجو در تاریخچه"
+						placeholder={t("clipboard.history.searchPlaceholder")}
+						aria-label={t("clipboard.history.searchLabel")}
 						className="flex-1"
 					/>
 				</div>
 
 				<p className="text-[11px] text-fgMuted" id="clipboard-keys">
-					کلیدها: جابه‌جایی با کلیدهای جهت‌دار، کپی با Enter یا Space، حذف با
-					Delete و سنجاق با P.
+					{t("clipboard.history.keys")}
 				</p>
 
 				{!loaded ? (
 					<p className="text-xs text-fgMuted text-center py-6">
-						در حال خواندن تاریخچه…
+						{t("clipboard.history.loading")}
 					</p>
 				) : rows.length === 0 ? (
 					<p className="text-xs text-fgMuted text-center py-6">
 						{counts.all
-							? "موردی با این فیلتر پیدا نشد."
-							: "تاریخچه خالی است — یک متن یا تصویر را با Ctrl+V بچسبانید."}
+							? t("clipboard.history.noMatch")
+							: t("clipboard.history.empty")}
 					</p>
 				) : (
 					// A plain list, not a listbox: each card holds its own buttons,
@@ -778,7 +811,7 @@ export default function ClipboardManager() {
 						ref={listRef}
 						onKeyDown={onListKeyDown}
 						aria-describedby="clipboard-keys"
-						aria-label="تاریخچه کلیپ‌بورد"
+						aria-label={t("clipboard.history.listLabel")}
 						className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 list-none p-0 m-0"
 					>
 						<AnimatePresence initial={false}>
@@ -788,6 +821,7 @@ export default function ClipboardManager() {
 									clip={clip}
 									index={index}
 									fa={fa}
+									t={t}
 									onCopy={copyClip}
 									onPin={togglePin}
 									onRemove={removeClip}

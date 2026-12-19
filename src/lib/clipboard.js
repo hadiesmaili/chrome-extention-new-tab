@@ -1,6 +1,8 @@
-// Pure helpers for the «کلیپ‌بورد» tool — the parts with no DOM and no
+// Pure helpers for the Clipboard tool — the parts with no DOM and no
 // IndexedDB in them, so they can be unit tested under node. The storage lives
 // in `clipboarddb.js` and the browser APIs live in the component.
+
+import { t } from "../i18n/index.js";
 
 /** Hard ceilings for the history. An unpinned clip past either of these is
     dropped oldest-first; a pinned one is never dropped, which is the whole
@@ -55,13 +57,16 @@ export function clipPreview(text, limit = 160) {
 /** Rough shape of a text clip, used for the little badge on the card. */
 export function clipShape(text) {
 	const value = String(text ?? "").trim();
-	if (!value) return "خالی";
-	if (/^https?:\/\/\S+$/i.test(value)) return "لینک";
-	if (/^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(value)) return "ایمیل";
+	if (!value) return t("clipboard.shape.empty");
+	if (/^https?:\/\/\S+$/i.test(value)) return t("clipboard.shape.link");
+	if (/^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(value))
+		return t("clipboard.shape.email");
 	if (/^[{[]/.test(value) && /[}\]]$/.test(value)) return "JSON";
-	if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)) return "رنگ";
-	if (value.includes("\n")) return `${value.split("\n").length} خط`;
-	return `${value.length} نویسه`;
+	if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value))
+		return t("clipboard.shape.color");
+	if (value.includes("\n"))
+		return t("clipboard.shape.lines", { count: value.split("\n").length });
+	return t("clipboard.shape.chars", { count: value.length });
 }
 
 /* -------------------------------------------------------------- search -- */

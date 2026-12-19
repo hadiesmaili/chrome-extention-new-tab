@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useT } from "../i18n/react";
 import {
 	closeTabs,
 	faviconUrl,
@@ -49,6 +50,7 @@ function LivePanel({
 	count,
 	toolbar,
 }) {
+	const t = useT();
 	const [granted, setGranted] = useState(false);
 	const [items, setItems] = useState([]);
 	const [loading, setLoading] = useState(false);
@@ -96,14 +98,16 @@ function LivePanel({
 							type="button"
 							onClick={refresh}
 							className="text-fgSubtle hover:text-fg transition"
-							title="بازخوانی"
+							title={t("bookmarks.panel.refresh")}
 						>
 							<Icons.refresh
 								className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
 							/>
 						</button>
 					) : (
-						<span className="text-[10px] text-fgSubtle">قفل</span>
+						<span className="text-[10px] text-fgSubtle">
+							{t("bookmarks.panel.locked")}
+						</span>
 					)}
 				</div>
 			</div>
@@ -119,7 +123,7 @@ function LivePanel({
 						onClick={grant}
 						disabled={!isExtension}
 					>
-						اجازه دسترسی
+						{t("bookmarks.panel.grant")}
 					</Button>
 				</div>
 			) : (
@@ -133,6 +137,8 @@ function LivePanel({
 
 /** Search box plus any bulk buttons, shown above a panel's scroll area. */
 function PanelToolbar({ query, onQuery, placeholder, children }) {
+	const t = useT();
+	const clearLabel = t("bookmarks.panel.clearSearch");
 	return (
 		<div className="flex flex-col gap-2 shrink-0">
 			<div className="relative">
@@ -147,7 +153,7 @@ function PanelToolbar({ query, onQuery, placeholder, children }) {
 					<button
 						type="button"
 						onClick={() => onQuery("")}
-						title="پاک کردن جست‌وجو"
+						title={clearLabel}
 						className="absolute end-2 top-1/2 -translate-y-1/2 text-fgSubtle hover:text-fg transition"
 					>
 						<Icons.close className="w-3 h-3" />
@@ -179,7 +185,7 @@ const PillBtn = ({ onClick, title, tone = "default", disabled, children }) => (
 );
 
 const ScrollArea = ({ children }) => (
-	<div className="space-y-2 overflow-y-auto flex-1 min-h-0 pl-1">
+	<div className="space-y-2 overflow-y-auto flex-1 min-h-0 ps-1">
 		{children}
 	</div>
 );
@@ -190,72 +196,77 @@ const EmptyNote = ({ children }) => (
 	</p>
 );
 
-const LinkRow = ({ url, title, subtitle, onCopy }) => (
-	<div className="group relative">
-		<button
-			type="button"
-			onClick={() => openUrl(url)}
-			className="w-full text-right p-2.5 rounded-xl bg-surface hover:bg-elevated border border-borderDark transition flex items-center gap-2.5"
-		>
-			<img
-				src={faviconUrl(url, 32)}
-				alt=""
-				width={16}
-				height={16}
-				className="w-4 h-4 shrink-0 rounded"
-				onError={(e) => {
-					e.currentTarget.style.visibility = "hidden";
-				}}
-			/>
-			<span className="min-w-0 flex-1">
-				<span className="block text-xs font-semibold text-fg truncate">
-					{title}
+const LinkRow = ({ url, title, subtitle, onCopy }) => {
+	const t = useT();
+	const copyLabel = t("bookmarks.link.copyUrl");
+	return (
+		<div className="group relative">
+			<button
+				type="button"
+				onClick={() => openUrl(url)}
+				className="w-full text-start p-2.5 rounded-xl bg-surface hover:bg-elevated border border-borderDark transition flex items-center gap-2.5"
+			>
+				<img
+					src={faviconUrl(url, 32)}
+					alt=""
+					width={16}
+					height={16}
+					className="w-4 h-4 shrink-0 rounded"
+					onError={(e) => {
+						e.currentTarget.style.visibility = "hidden";
+					}}
+				/>
+				<span className="min-w-0 flex-1">
+					<span className="block text-xs font-semibold text-fg truncate">
+						{title}
+					</span>
+					<span className="block text-[10px] text-fgMuted truncate" dir="ltr">
+						{subtitle ?? hostOf(url)}
+					</span>
 				</span>
-				<span className="block text-[10px] text-fgMuted truncate" dir="ltr">
-					{subtitle ?? hostOf(url)}
-				</span>
-			</span>
-		</button>
-		<button
-			type="button"
-			onClick={onCopy}
-			title="کپی آدرس"
-			className="absolute left-2 top-1/2 -translate-y-1/2 text-fgSubtle hover:text-brand opacity-0 group-hover:opacity-100 transition"
-		>
-			<Icons.copy className="w-3.5 h-3.5" />
-		</button>
-	</div>
-);
+			</button>
+			<button
+				type="button"
+				onClick={onCopy}
+				title={copyLabel}
+				className="absolute end-2 top-1/2 -translate-y-1/2 text-fgSubtle hover:text-brand opacity-0 group-hover:opacity-100 transition"
+			>
+				<Icons.copy className="w-3.5 h-3.5" />
+			</button>
+		</div>
+	);
+};
 
 /* ------------------------------------------------------------ tabs panel -- */
 
 /**
  * Open tabs with multi-select, bulk close, duplicate cleanup and copy.
- * Clicking a row focuses its tab; the checkbox on the right selects it, so
+ * Clicking a row focuses its tab; the checkbox at the start of the row selects it, so
  * selecting never navigates away from the page.
  */
 function OpenTabsBody({ items, refresh, fa, toast }) {
+	const t = useT();
 	const [query, setQuery] = useState("");
 	const [selected, setSelected] = useState([]);
 
 	const visible = useMemo(
-		() => items.filter((t) => matches(query, t.title, t.url)),
+		() => items.filter((tab) => matches(query, tab.title, tab.url)),
 		[items, query],
 	);
 
 	// A tab closed elsewhere must not stay selected, so the selection is pruned
 	// against the rows that actually came back.
 	const liveSelected = useMemo(
-		() => selected.filter((id) => items.some((t) => t.id === id)),
+		() => selected.filter((id) => items.some((tab) => tab.id === id)),
 		[selected, items],
 	);
 
 	// Keep the first tab of each URL; every later one is a duplicate.
 	const duplicates = useMemo(() => {
 		const seen = new Set();
-		return items.filter((t) => {
-			if (seen.has(t.url)) return true;
-			seen.add(t.url);
+		return items.filter((tab) => {
+			if (seen.has(tab.url)) return true;
+			seen.add(tab.url);
 			return false;
 		});
 	}, [items]);
@@ -266,10 +277,10 @@ function OpenTabsBody({ items, refresh, fa, toast }) {
 		);
 
 	const allVisibleSelected =
-		visible.length > 0 && visible.every((t) => liveSelected.includes(t.id));
+		visible.length > 0 && visible.every((tab) => liveSelected.includes(tab.id));
 
 	const toggleAllVisible = () =>
-		setSelected(allVisibleSelected ? [] : visible.map((t) => t.id));
+		setSelected(allVisibleSelected ? [] : visible.map((tab) => tab.id));
 
 	const closeSelected = async () => {
 		if (liveSelected.length === 0) return;
@@ -277,16 +288,16 @@ function OpenTabsBody({ items, refresh, fa, toast }) {
 		await closeTabs(liveSelected);
 		setSelected([]);
 		await refresh();
-		toast(`${num(n, fa)} تب بسته شد`);
+		toast(t("bookmarks.tabs.closed", { count: n, n: num(n, fa) }));
 	};
 
 	const closeDuplicates = async () => {
-		if (duplicates.length === 0) return toast("تب تکراری نیست");
+		if (duplicates.length === 0) return toast(t("bookmarks.tabs.noDuplicates"));
 		const n = duplicates.length;
-		await closeTabs(duplicates.map((t) => t.id));
+		await closeTabs(duplicates.map((tab) => tab.id));
 		setSelected([]);
 		await refresh();
-		toast(`${num(n, fa)} تب تکراری بسته شد`);
+		toast(t("bookmarks.tabs.duplicatesClosed", { count: n, n: num(n, fa) }));
 	};
 
 	return (
@@ -294,51 +305,63 @@ function OpenTabsBody({ items, refresh, fa, toast }) {
 			<PanelToolbar
 				query={query}
 				onQuery={setQuery}
-				placeholder="جست‌وجو در تب‌های باز…"
+				placeholder={t("bookmarks.tabs.search")}
 			>
 				<PillBtn
 					onClick={toggleAllVisible}
 					disabled={visible.length === 0}
-					title={allVisibleSelected ? "لغو انتخاب همه" : "انتخاب همه"}
+					title={t(
+						allVisibleSelected
+							? "bookmarks.tabs.deselectAllTitle"
+							: "bookmarks.tabs.selectAllTitle",
+					)}
 				>
 					<Icons.check className="w-3 h-3" />
-					{allVisibleSelected ? "لغو انتخاب" : "انتخاب همه"}
+					{t(
+						allVisibleSelected
+							? "bookmarks.tabs.deselectAll"
+							: "bookmarks.tabs.selectAll",
+					)}
 				</PillBtn>
 				<PillBtn
 					tone="danger"
 					onClick={closeSelected}
 					disabled={liveSelected.length === 0}
-					title="بستن تب‌های انتخاب‌شده"
+					title={t("bookmarks.tabs.closeSelectedTitle")}
 				>
 					<Icons.close className="w-3 h-3" />
-					بستن ({num(liveSelected.length, fa)})
+					{t("bookmarks.tabs.closeSelected", {
+						n: num(liveSelected.length, fa),
+					})}
 				</PillBtn>
 				<PillBtn
 					tone="danger"
 					onClick={closeDuplicates}
 					disabled={duplicates.length === 0}
-					title="بستن تب‌های تکراری"
+					title={t("bookmarks.tabs.closeDuplicatesTitle")}
 				>
 					<Icons.trash className="w-3 h-3" />
-					تکراری‌ها ({num(duplicates.length, fa)})
+					{t("bookmarks.tabs.duplicates", { n: num(duplicates.length, fa) })}
 				</PillBtn>
 			</PanelToolbar>
 
 			{visible.length === 0 ? (
 				<EmptyNote>
-					{items.length === 0 ? "تب بازی نیست." : "با این جست‌وجو چیزی نبود."}
+					{items.length === 0
+						? t("bookmarks.tabs.empty")
+						: t("bookmarks.noMatch")}
 				</EmptyNote>
 			) : (
 				<ScrollArea>
-					{visible.map((t) => {
-						const isSelected = liveSelected.includes(t.id);
+					{visible.map((tab) => {
+						const isSelected = liveSelected.includes(tab.id);
 						return (
 							<div
-								key={t.id}
+								key={tab.id}
 								className={`group flex items-center gap-2.5 p-2.5 rounded-xl border transition ${
 									isSelected
 										? "bg-emerald-500/10 border-emerald-500/50"
-										: t.active
+										: tab.active
 											? "bg-emerald-500/5 border-emerald-500/30"
 											: "bg-surface hover:bg-elevated border-borderDark"
 								}`}
@@ -347,8 +370,12 @@ function OpenTabsBody({ items, refresh, fa, toast }) {
 								    without overlapping the title. */}
 								<button
 									type="button"
-									onClick={() => toggle(t.id)}
-									title={isSelected ? "لغو انتخاب" : "انتخاب تب"}
+									onClick={() => toggle(tab.id)}
+									title={t(
+										isSelected
+											? "bookmarks.tabs.deselect"
+											: "bookmarks.tabs.select",
+									)}
 									aria-pressed={isSelected}
 									className={`w-4 h-4 shrink-0 grid place-items-center rounded border transition ${
 										isSelected
@@ -360,11 +387,11 @@ function OpenTabsBody({ items, refresh, fa, toast }) {
 								</button>
 								<button
 									type="button"
-									onClick={() => focusTab(t.id)}
-									className="min-w-0 flex-1 text-right flex items-center gap-2.5"
+									onClick={() => focusTab(tab.id)}
+									className="min-w-0 flex-1 text-start flex items-center gap-2.5"
 								>
 									<img
-										src={t.favIconUrl || faviconUrl(t.url, 32)}
+										src={tab.favIconUrl || faviconUrl(tab.url, 32)}
 										alt=""
 										className="w-4 h-4 shrink-0 rounded"
 										onError={(e) => {
@@ -373,13 +400,13 @@ function OpenTabsBody({ items, refresh, fa, toast }) {
 									/>
 									<span className="min-w-0 flex-1">
 										<span className="block text-xs font-semibold text-fg truncate">
-											{t.title}
+											{tab.title}
 										</span>
 										<span
 											className="block text-[10px] text-fgMuted truncate"
 											dir="ltr"
 										>
-											{hostOf(t.url)}
+											{hostOf(tab.url)}
 										</span>
 									</span>
 								</button>
@@ -396,6 +423,7 @@ function OpenTabsBody({ items, refresh, fa, toast }) {
 
 /** Shared body for the bookmarks and top-sites panels: search plus per-row copy. */
 function LinkListBody({ items, toast, placeholder, emptyText }) {
+	const t = useT();
 	const [query, setQuery] = useState("");
 
 	const visible = useMemo(
@@ -405,7 +433,7 @@ function LinkListBody({ items, toast, placeholder, emptyText }) {
 
 	const copyOne = async (url) => {
 		await copyToClipboard(url);
-		toast("آدرس کپی شد");
+		toast(t("bookmarks.link.copied"));
 	};
 
 	return (
@@ -418,7 +446,7 @@ function LinkListBody({ items, toast, placeholder, emptyText }) {
 
 			{visible.length === 0 ? (
 				<EmptyNote>
-					{items.length === 0 ? emptyText : "با این جست‌وجو چیزی نبود."}
+					{items.length === 0 ? emptyText : t("bookmarks.noMatch")}
 				</EmptyNote>
 			) : (
 				<ScrollArea>
@@ -439,6 +467,7 @@ function LinkListBody({ items, toast, placeholder, emptyText }) {
 /* ------------------------------------------------------------------ tab -- */
 
 export default function Bookmarks() {
+	const t = useT();
 	const { state } = useStore();
 	const toast = useToast();
 	const fa = state.settings.faDigits;
@@ -452,20 +481,25 @@ export default function Bookmarks() {
 			<Card className="p-6 sm:p-8 space-y-6">
 				<CardHead
 					icon="🔖"
-					title="مدیریت تب‌ها و بوکمارک‌ها"
-					subtitle="تب‌های باز مرورگر، نشانک‌ها و پربازدیدها — با جست‌وجو و عملیات گروهی"
+					title={t("bookmarks.title")}
+					subtitle={t("bookmarks.subtitle")}
 				/>
 
 				{/* `items-stretch` keeps the three panels the same height even though
 				    their toolbars and row counts differ. */}
 				<div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
 					<LivePanel
-						title="تب‌های باز مرورگر"
+						title={t("bookmarks.panels.tabs.title")}
 						accentName="emerald"
 						permission="tabs"
-						emptyHint="برای نمایش تب‌های باز، اجازه دسترسی به تب‌ها لازم است."
+						emptyHint={t("bookmarks.panels.tabs.hint")}
 						load={loadTabs}
-						count={(items) => `${num(items.length, fa)} تب`}
+						count={(items) =>
+							t("bookmarks.panels.tabs.count", {
+								count: items.length,
+								n: num(items.length, fa),
+							})
+						}
 						toolbar={({ items, refresh }) => (
 							<OpenTabsBody
 								items={items}
@@ -477,35 +511,45 @@ export default function Bookmarks() {
 					/>
 
 					<LivePanel
-						title="نشانک‌های اخیر مرورگر"
+						title={t("bookmarks.panels.bookmarks.title")}
 						accentName="amber"
 						permission="bookmarks"
-						emptyHint="برای خواندن نشانک‌های کروم، اجازه دسترسی لازم است."
+						emptyHint={t("bookmarks.panels.bookmarks.hint")}
 						load={loadBm}
-						count={(items) => `${num(items.length, fa)} نشانک`}
+						count={(items) =>
+							t("bookmarks.panels.bookmarks.count", {
+								count: items.length,
+								n: num(items.length, fa),
+							})
+						}
 						toolbar={({ items }) => (
 							<LinkListBody
 								items={items}
 								toast={toast}
-								placeholder="جست‌وجو در نشانک‌ها…"
-								emptyText="نشانکی یافت نشد."
+								placeholder={t("bookmarks.panels.bookmarks.search")}
+								emptyText={t("bookmarks.panels.bookmarks.empty")}
 							/>
 						)}
 					/>
 
 					<LivePanel
-						title="پربازدیدترین سایت‌ها"
+						title={t("bookmarks.panels.top.title")}
 						accentName="cyan"
 						permission="topSites"
-						emptyHint="برای نمایش سایت‌های پربازدید، اجازه دسترسی لازم است."
+						emptyHint={t("bookmarks.panels.top.hint")}
 						load={loadTop}
-						count={(items) => `${num(items.length, fa)} سایت`}
+						count={(items) =>
+							t("bookmarks.panels.top.count", {
+								count: items.length,
+								n: num(items.length, fa),
+							})
+						}
 						toolbar={({ items }) => (
 							<LinkListBody
 								items={items}
 								toast={toast}
-								placeholder="جست‌وجو در پربازدیدها…"
-								emptyText="موردی یافت نشد."
+								placeholder={t("bookmarks.panels.top.search")}
+								emptyText={t("bookmarks.panels.top.empty")}
 							/>
 						)}
 					/>

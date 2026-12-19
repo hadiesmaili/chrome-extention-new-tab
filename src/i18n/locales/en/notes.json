@@ -1,0 +1,145 @@
+{
+	"colors": {
+		"none": "No color",
+		"yellow": "Yellow",
+		"orange": "Orange",
+		"rose": "Red",
+		"purple": "Purple",
+		"blue": "Blue",
+		"cyan": "Turquoise",
+		"emerald": "Green"
+	},
+	"highlights": {
+		"emerald": "Green",
+		"cyan": "Turquoise",
+		"blue": "Blue",
+		"amber": "Amber",
+		"rose": "Red",
+		"purple": "Purple"
+	},
+	"sorts": {
+		"manual": "Manual order",
+		"updated": "Last edited",
+		"created": "Date created",
+		"color": "Color"
+	},
+	"views": {
+		"cozy": "Large cards",
+		"compact": "Compact cards"
+	},
+	"fonts": {
+		"sans": "Vazirmatn",
+		"mono": "JetBrains Mono",
+		"system": "System sans-serif",
+		"serif": "Serif"
+	},
+	"sizes": {
+		"sm": "Small",
+		"md": "Normal",
+		"lg": "Large",
+		"xl": "Extra large"
+	},
+	"card": {
+		"untitled": "Untitled",
+		"pin": "Pin",
+		"unpin": "Unpin",
+		"moreItems": "{n} more",
+		"color": "Background color",
+		"duplicate": "Duplicate",
+		"archive": "Archive",
+		"restore": "Restore",
+		"delete": "Delete"
+	},
+	"editor": {
+		"title": "Note",
+		"saving": "Saving…",
+		"edited": "Edited {when}",
+		"autosave": "Autosaves",
+		"close": "Close",
+		"checklistMode": "Checklist mode",
+		"titlePlaceholder": "Title (leave empty to use the first line of the text)",
+		"newLabel": "New label…",
+		"addLabel": "Add",
+		"font": "Note font",
+		"size": "Text size",
+		"rtl": "Right to left",
+		"ltr": "Left to right",
+		"bold": "Bold (Ctrl+B)",
+		"italic": "Italic (Ctrl+I)",
+		"underline": "Underline (Ctrl+U)",
+		"strike": "Strikethrough",
+		"bullets": "Bulleted list",
+		"numbers": "Numbered list",
+		"alignRight": "Align right",
+		"alignCenter": "Align center",
+		"alignLeft": "Align left",
+		"highlight": "Highlight {color}",
+		"clearHighlight": "Remove highlight",
+		"clearFormat": "Clear formatting",
+		"body": "Note text",
+		"placeholderChecklist": "Each line is one checklist item…",
+		"placeholder": "Write whatever is on your mind here…",
+		"pasteNote": "Images and scripts are removed when pasting."
+	},
+	"quickAdd": {
+		"new": "New note",
+		"placeholder": "Write… (Enter to save, Shift+Enter for a new line)",
+		"fullEditor": "Full editor",
+		"save": "Save"
+	},
+	"toasts": {
+		"maxNotes": "You can't have more than {n} notes",
+		"deleted": "Note deleted",
+		"undo": "Undo",
+		"duplicated": "Note duplicated",
+		"full": "The note limit has been reached",
+		"labelsFull": "Could not create the label; the label limit has been reached",
+		"archived": "Moved to the archive",
+		"unarchived": "Restored from the archive",
+		"bulkDeleted": "Notes deleted"
+	},
+	"bulkDelete": {
+		"title": "Delete the selected notes?",
+		"body_one": "{n} note will be deleted permanently and cannot be recovered. If you need it, back up from Settings first.",
+		"body_other": "{n} notes will be deleted permanently and cannot be recovered. If you need them, back up from Settings first.",
+		"confirm": "Yes, delete"
+	},
+	"toolbar": {
+		"search": "Search notes and labels…",
+		"sort": "Sort",
+		"layout": "Layout",
+		"board": "Board",
+		"archive": "Archive",
+		"labels": "Labels",
+		"all": "All"
+	},
+	"bulk": {
+		"selected": "{n} selected",
+		"pin": "Pin",
+		"unpin": "Unpin",
+		"addLabel": "Add label",
+		"addLabelOption": "Add label…",
+		"cancel": "Cancel"
+	},
+	"sections": {
+		"pinned": "Pinned",
+		"others": "Others"
+	},
+	"empty": {
+		"archive": "The archive is empty.",
+		"noMatch": "No notes match this search.",
+		"board": "You have no notes yet; start with the \"New note\" card."
+	},
+	"labels": {
+		"title": "Labels",
+		"removeLabel": "Delete label {name}",
+		"newName": "New label name",
+		"none": "You haven't created any labels yet.",
+		"deleteTitle": "Delete label?",
+		"deleteBody": "The label \"{name}\" will be removed from every note that has it. The notes themselves are not deleted.",
+		"deleteConfirm": "Yes, delete"
+	},
+	"confirm": {
+		"ok": "Confirm"
+	}
+}

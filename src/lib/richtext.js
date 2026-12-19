@@ -206,25 +206,33 @@ export function sanitizeHtml(html) {
 // Only the two bundled families plus generic stacks — a web font would need a
 // network request the extension does not make.
 export const NOTE_FONTS = [
-	{ key: "sans", label: "وزیرمتن", css: '"Vazirmatn", system-ui, sans-serif' },
+	{
+		key: "sans",
+		labelKey: "notes.fonts.sans",
+		css: '"Vazirmatn", system-ui, sans-serif',
+	},
 	{
 		key: "mono",
-		label: "جت‌برینز مونو",
+		labelKey: "notes.fonts.mono",
 		css: '"JetBrains Mono", ui-monospace, monospace',
 	},
 	{
 		key: "system",
-		label: "سن‌سریف سیستم",
+		labelKey: "notes.fonts.system",
 		css: 'system-ui, -apple-system, "Segoe UI", sans-serif',
 	},
-	{ key: "serif", label: "سریف", css: 'Georgia, "Times New Roman", serif' },
+	{
+		key: "serif",
+		labelKey: "notes.fonts.serif",
+		css: 'Georgia, "Times New Roman", serif',
+	},
 ];
 
 export const NOTE_SIZES = [
-	{ key: "sm", label: "کوچک", css: "0.75rem" },
-	{ key: "md", label: "عادی", css: "0.8125rem" },
-	{ key: "lg", label: "بزرگ", css: "0.9375rem" },
-	{ key: "xl", label: "خیلی بزرگ", css: "1.0625rem" },
+	{ key: "sm", labelKey: "notes.sizes.sm", css: "0.75rem" },
+	{ key: "md", labelKey: "notes.sizes.md", css: "0.8125rem" },
+	{ key: "lg", labelKey: "notes.sizes.lg", css: "0.9375rem" },
+	{ key: "xl", labelKey: "notes.sizes.xl", css: "1.0625rem" },
 ];
 
 export const fontCss = (key) =>

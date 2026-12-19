@@ -163,7 +163,7 @@ export async function syncTaskReminders(tasks) {
 
 /* ------------------------------------------------------ due-date alarms -- */
 
-// Alarms for «سررسید». Named `devtab-due:<instalmentId>:<alertId>` so one
+// Alarms for due dates. Named `devtab-due:<instalmentId>:<alertId>` so one
 // instalment can hold several rules ("a week before" and "the day before")
 // and each can be cleared independently. `public/background.js` matches the
 // same prefix and reads the row back out of IndexedDB before it notifies.

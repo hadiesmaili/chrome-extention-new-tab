@@ -1,10 +1,11 @@
-// Data model for the «یادداشت‌ها» tab: a wall of sticky cards, each one a
+// Data model for the Notes tab: a wall of sticky cards, each one a
 // rich-text note with a background colour, labels, a pin and an archive flag.
 //
 // The HTML itself is still sanitized by lib/richtext.js — this module owns only
 // the shape around it (ids, order, colours, labels) and keeps every decision a
 // pure function so tests can exercise it without a DOM.
 
+import { getDir } from "../i18n/index.js";
 // Extensions spelled out: tests/noteboard.test.mjs imports this module under
 // bare node, which does not resolve extensionless specifiers the way Vite does.
 import { isBlankHtml, sanitizeHtml } from "./richtext.js";
@@ -28,56 +29,56 @@ export const MAX_NOTE_LABELS = 6;
 export const NOTE_COLORS = [
 	{
 		key: "default",
-		label: "بدون رنگ",
+		labelKey: "notes.colors.none",
 		bg: "rgba(148, 163, 184, 0.10)",
 		border: "rgba(148, 163, 184, 0.28)",
 		dot: "bg-slate-400",
 	},
 	{
 		key: "yellow",
-		label: "زرد",
+		labelKey: "notes.colors.yellow",
 		bg: "rgba(250, 204, 21, 0.16)",
 		border: "rgba(250, 204, 21, 0.38)",
 		dot: "bg-yellow-400",
 	},
 	{
 		key: "orange",
-		label: "نارنجی",
+		labelKey: "notes.colors.orange",
 		bg: "rgba(251, 146, 60, 0.16)",
 		border: "rgba(251, 146, 60, 0.38)",
 		dot: "bg-orange-400",
 	},
 	{
 		key: "rose",
-		label: "سرخ",
+		labelKey: "notes.colors.rose",
 		bg: "rgba(251, 113, 133, 0.16)",
 		border: "rgba(251, 113, 133, 0.38)",
 		dot: "bg-rose-400",
 	},
 	{
 		key: "purple",
-		label: "بنفش",
+		labelKey: "notes.colors.purple",
 		bg: "rgba(192, 132, 252, 0.16)",
 		border: "rgba(192, 132, 252, 0.38)",
 		dot: "bg-purple-400",
 	},
 	{
 		key: "blue",
-		label: "آبی",
+		labelKey: "notes.colors.blue",
 		bg: "rgba(96, 165, 250, 0.16)",
 		border: "rgba(96, 165, 250, 0.38)",
 		dot: "bg-blue-400",
 	},
 	{
 		key: "cyan",
-		label: "فیروزه‌ای",
+		labelKey: "notes.colors.cyan",
 		bg: "rgba(34, 211, 238, 0.16)",
 		border: "rgba(34, 211, 238, 0.38)",
 		dot: "bg-cyan-400",
 	},
 	{
 		key: "emerald",
-		label: "سبز",
+		labelKey: "notes.colors.emerald",
 		bg: "rgba(52, 211, 153, 0.16)",
 		border: "rgba(52, 211, 153, 0.38)",
 		dot: "bg-emerald-400",
@@ -95,17 +96,17 @@ export const isNoteColor = (key) => NOTE_COLORS.some((c) => c.key === key);
 export const LABEL_COLORS = NOTE_COLORS.filter((c) => c.key !== "default");
 
 export const SORTS = [
-	{ key: "manual", label: "ترتیب دستی" },
-	{ key: "updated", label: "آخرین ویرایش" },
-	{ key: "created", label: "تاریخ ساخت" },
-	{ key: "color", label: "رنگ" },
+	{ key: "manual", labelKey: "notes.sorts.manual" },
+	{ key: "updated", labelKey: "notes.sorts.updated" },
+	{ key: "created", labelKey: "notes.sorts.created" },
+	{ key: "color", labelKey: "notes.sorts.color" },
 ];
 
 export const isSort = (key) => SORTS.some((s) => s.key === key);
 
 export const VIEWS = [
-	{ key: "cozy", label: "کارت‌های بزرگ" },
-	{ key: "compact", label: "کارت‌های جمع‌وجور" },
+	{ key: "cozy", labelKey: "notes.views.cozy" },
+	{ key: "compact", labelKey: "notes.views.compact" },
 ];
 
 export const isView = (key) => VIEWS.some((v) => v.key === key);
@@ -131,7 +132,8 @@ export function makeNote(patch = {}) {
 		checklist: false,
 		font: "sans",
 		size: "md",
-		dir: "rtl",
+		// A new note starts in the UI language's direction; the user can flip it.
+		dir: getDir(),
 		createdAt: now,
 		updatedAt: now,
 		...patch,
@@ -282,7 +284,7 @@ export function normalizeBoard(raw) {
 }
 
 /**
- * One-time migration of the single scratchpad note that lived under the تمرکز
+ * One-time migration of the single scratchpad note that lived under the Focus
  * tab (`state.note`) into the board's first card. Returns the board unchanged
  * when there is nothing to carry over, so it is safe to run on every load.
  */
@@ -483,7 +485,7 @@ export function addLabel(board, name, color) {
 	const trimmed = clampText(name, MAX_LABEL_NAME).trim();
 	if (!trimmed || board.labels.length >= MAX_LABELS)
 		return { board, label: null };
-	// Case-insensitive, so «کار» and «کار » do not become two chips.
+	// Case-insensitive, so "work" and "work " do not become two chips.
 	const existing = board.labels.find(
 		(l) => l.name.toLowerCase() === trimmed.toLowerCase(),
 	);
