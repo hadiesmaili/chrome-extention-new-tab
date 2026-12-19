@@ -1,6 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { applyDocumentLocale, setLocale } from "./i18n/index.js";
+import { I18nProvider } from "./i18n/react.jsx";
 import { applyAppFont } from "./lib/fonts";
 import { paintLockBackdrop } from "./lib/lockscreen";
 import { readShellSync } from "./lib/storage";
@@ -15,12 +17,16 @@ import "./index.css";
 const shell = readShellSync();
 if (shell?.theme) document.documentElement.dataset.theme = shell.theme;
 if (shell?.appFont) applyAppFont(shell.appFont);
+setLocale(shell?.locale);
+applyDocumentLocale();
 paintLockBackdrop();
 
 createRoot(document.getElementById("root")).render(
 	<StrictMode>
 		<StoreProvider>
-			<App />
+			<I18nProvider>
+				<App />
+			</I18nProvider>
 		</StoreProvider>
 	</StrictMode>,
 );

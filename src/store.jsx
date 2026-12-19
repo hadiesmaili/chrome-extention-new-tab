@@ -6,6 +6,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { DEFAULT_LOCALE, isLocale } from "./i18n/index.js";
 import { defaultDashboard, normalizeDashboard } from "./lib/dashboard";
 import { DEFAULT_APP_FONT, isAppFont } from "./lib/fonts";
 import { defaultHero, normalizeHero } from "./lib/hero";
@@ -29,6 +30,8 @@ export const SCHEMA_VERSION = 1;
 export const defaultState = () => ({
 	version: SCHEMA_VERSION,
 	settings: {
+		// UI language (see src/i18n). English is the default for new installs.
+		locale: DEFAULT_LOCALE,
 		theme: "obsidian",
 		// The app-wide typeface, stored as a font-family name. A name that is
 		// not installed falls back through the stack in lib/fonts.js.
@@ -49,19 +52,19 @@ export const defaultState = () => ({
 		// Which tab the next new tab opens on; written on every tab click.
 		activeTab: "dashboard",
 		focusTaskId: null,
-		// «تمرکز»: which layout the task card opens in — the linear list or the
+		// The Focus tab: which layout the task card opens in — the linear list or the
 		// kanban board — and whether the Pomodoro card is collapsed into the
 		// corner dock. The board always docks it; this flag is what the linear
 		// view's collapse button writes.
 		tasksView: "list",
 		pomodoroDocked: false,
-		// «سررسید»: the unit amounts are labelled with, the view the tab reopens
+		// The Schedules tab: the unit amounts are labelled with, the view the tab reopens
 		// on, and the alert offset a new plan starts with. Amounts themselves are
 		// stored as plain numbers, so changing this only relabels them.
 		currency: "toman",
 		schedulesView: "cards",
 		dueAlertDefault: { days: 3, hour: 10, minute: 0 },
-		// «داشبورد»: which side cards show beside the hero, on which side and in
+		// The Dashboard tab: which side cards show beside the hero, on which side and in
 		// what order. Shape and repair live in lib/dashboard.js.
 		dashboard: defaultDashboard(),
 		// The hero card's parts and aurora backdrop. Shape in lib/hero.js.
@@ -127,11 +130,11 @@ export const defaultState = () => ({
 	// The rich-text scratchpad under the pomodoro timer. `html` is sanitized on
 	// the way in and out (lib/richtext.js); font, size and dir are
 	// document-level settings the toolbar writes.
-	// The scratchpad that used to sit under the pomodoro timer. The «یادداشت‌ها»
+	// The scratchpad that used to sit under the pomodoro timer. The Notes
 	// tab replaced it; the field stays so an install from before that move — or
 	// a backup taken then — can have its text migrated into `noteBoard` once.
 	note: { html: "", font: "sans", size: "md", dir: "rtl", updatedAt: null },
-	// The sticky-note wall behind the «یادداشت‌ها» tab. Shape and invariants
+	// The sticky-note wall behind the Notes tab. Shape and invariants
 	// live in lib/noteboard.js, which also repairs a restored backup.
 	noteBoard: emptyBoard(),
 	scratch: {
@@ -223,6 +226,9 @@ export function mergeState(incoming) {
 			appFont: isAppFont(incoming.settings?.appFont)
 				? incoming.settings.appFont
 				: base.settings.appFont,
+			locale: isLocale(incoming.settings?.locale)
+				? incoming.settings.locale
+				: base.settings.locale,
 			pomodoro: { ...base.settings.pomodoro, ...incoming.settings?.pomodoro },
 			dueAlertDefault: {
 				...base.settings.dueAlertDefault,

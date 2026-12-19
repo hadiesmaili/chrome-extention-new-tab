@@ -1,0 +1,14 @@
+{
+	"extName": {
+		"message": "DevTab — New Tab Dashboard",
+		"description": "Extension name shown in the browser"
+	},
+	"extDescription": {
+		"message": "A productivity dashboard for your new tab: focus timer, tasks, notes, developer tools, schedules and more — offline-first.",
+		"description": "Extension description in the store and extensions page"
+	},
+	"actionTitle": {
+		"message": "DevTab",
+		"description": "Toolbar button tooltip"
+	}
+}

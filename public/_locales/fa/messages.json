@@ -1,0 +1,14 @@
+{
+	"extName": {
+		"message": "DevTab — داشبورد تب جدید",
+		"description": "Extension name shown in the browser"
+	},
+	"extDescription": {
+		"message": "داشبورد بهره‌وری برای تب جدید: تایمر تمرکز، تسک‌ها، یادداشت‌ها، ابزارهای توسعه‌دهنده، سررسیدها و بیشتر — آفلاین.",
+		"description": "Extension description in the store and extensions page"
+	},
+	"actionTitle": {
+		"message": "DevTab",
+		"description": "Toolbar button tooltip"
+	}
+}
